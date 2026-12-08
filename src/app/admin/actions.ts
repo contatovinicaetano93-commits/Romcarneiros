@@ -34,6 +34,11 @@ export async function settleRestanteAction(formData: FormData) {
   const reservationId = String(formData.get("reservationId") ?? "");
   const amountRaw = String(formData.get("amountBrl") ?? "").trim();
   const nsu = String(formData.get("nsu") ?? "").trim();
+  const channelRaw = String(formData.get("channel") ?? "card_machine").trim();
+  const channel =
+    channelRaw === "pix_rede" || channelRaw === "pix_conta" || channelRaw === "manual"
+      ? channelRaw
+      : "card_machine";
 
   let amountCents: number | undefined;
   if (amountRaw) {
@@ -49,7 +54,7 @@ export async function settleRestanteAction(formData: FormData) {
     reservationId,
     amountCents,
     nsu: nsu || undefined,
-    channel: "card_machine",
+    channel,
   });
 
   if (!result.ok) {

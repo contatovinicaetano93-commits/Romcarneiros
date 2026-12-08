@@ -1,24 +1,136 @@
 import type { CreateChargeInput, CreateChargeResult, PaymentProvider } from "@/lib/payments/types";
 
+const DEFAULT_TOKEN_URL = "https://sts.itau.com.br/api/oauth/token";
+const DEFAULT_API_BASE = "https://secure.api.cloud.itau.com.br";
+
 /**
- * Cliente Itaú Conta Digital — stub até credenciais/API da reunião técnica.
- * Sinal (PIX) e restante (máquina) liquidam na mesma conta.
+ * Cliente PIX Conta Digital Itaú (BKL).
+ * Credenciais via env — nunca commitadas.
+ * mTLS: opcional com ITAU_CERT_PEM + ITAU_KEY_PEM (quando o gateway exigir).
  */
 export function isItauConfigured(): boolean {
   return Boolean(
     process.env.ITAU_CLIENT_ID &&
       process.env.ITAU_CLIENT_SECRET &&
-      process.env.ITAU_ACCOUNT_ID,
+      process.env.ITAU_PIX_KEY,
   );
 }
 
+async function getAccessToken(): Promise<string> {
+  const clientId = process.env.ITAU_CLIENT_ID!;
+  const clientSecret = process.env.ITAU_CLIENT_SECRET!;
+  const tokenUrl = process.env.ITAU_TOKEN_URL || DEFAULT_TOKEN_URL;
+
+  const body = new URLSearchParams({
+    grant_type: "client_credentials",
+    client_id: clientId,
+    client_secret: clientSecret,
+  });
+
+  const response = await fetch(tokenUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
+  });
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new Error(`Itaú token falhou (${response.status}): ${text.slice(0, 200)}`);
+  }
+
+  const json = (await response.json()) as { access_token?: string };
+  if (!json.access_token) throw new Error("Itaú token sem access_token");
+  return json.access_token;
+}
+
+/**
+ * Cria cobrança PIX imediata (cob) com txid = externalReference.
+ * Endpoint configurável — path padrão alinhado ao produto PIX Recebimentos.
+ */
 export async function createItauCharge(input: CreateChargeInput): Promise<CreateChargeResult> {
-  // Quando a API estiver disponível: criar PIX dinâmico (sinal) ou registrar expectativa de TEF/máquina (restante).
-  return {
-    providerPaymentId: `itau_stub_${input.kind}_${Date.now()}`,
-    paymentUrl: null,
-    externalReference: input.externalReference,
-  };
+  if (!isItauConfigured()) {
+    return {
+      providerPaymentId: `itau_stub_${input.kind}_${Date.now()}`,
+      paymentUrl: null,
+      externalReference: input.externalReference,
+      live: false,
+    };
+  }
+
+  if (input.amountCents <= 0) {
+    return {
+      providerPaymentId: `itau_pending_${input.externalReference}`,
+      paymentUrl: null,
+      externalReference: input.externalReference,
+      live: false,
+    };
+  }
+
+  try {
+    const token = await getAccessToken();
+    const base = (process.env.ITAU_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
+    const pixKey = process.env.ITAU_PIX_KEY!;
+    const valor = (input.amountCents / 100).toFixed(2);
+    const txid = input.externalReference;
+
+    const cobBase = (process.env.ITAU_PIX_COB_PATH || "/pix_recebimentos/v2/cob").replace(
+      /\/$/,
+      "",
+    );
+    const cobPath = `${cobBase}/${encodeURIComponent(txid)}`;
+
+    const response = await fetch(`${base}${cobPath}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        calendario: { expiracao: Number(process.env.ITAU_PIX_EXPIRACAO_SEGUNDOS || 3600) },
+        valor: { original: valor },
+        chave: pixKey,
+        solicitacaoPagador: `Rom Carneiros — ${input.kind} ${input.customerName}`.slice(0, 140),
+        infoAdicionais: [
+          { nome: "reserva", valor: input.reservationId },
+          { nome: "tipo", valor: input.kind },
+        ],
+      }),
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      console.error("[itau cob]", response.status, text.slice(0, 500));
+      return {
+        providerPaymentId: `itau_error_${Date.now()}`,
+        paymentUrl: null,
+        externalReference: input.externalReference,
+        live: false,
+      };
+    }
+
+    const json = (await response.json()) as {
+      txid?: string;
+      pixCopiaECola?: string;
+      location?: string;
+      loc?: { location?: string };
+    };
+
+    return {
+      providerPaymentId: json.txid || txid,
+      paymentUrl: json.pixCopiaECola || json.location || json.loc?.location || null,
+      externalReference: input.externalReference,
+      live: true,
+    };
+  } catch (error) {
+    console.error("[itau cob]", error);
+    return {
+      providerPaymentId: `itau_error_${Date.now()}`,
+      paymentUrl: null,
+      externalReference: input.externalReference,
+      live: false,
+    };
+  }
 }
 
 export const itauProvider: PaymentProvider = {

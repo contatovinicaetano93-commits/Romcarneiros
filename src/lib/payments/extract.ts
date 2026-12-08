@@ -3,13 +3,12 @@ import {
   listLedgerEntries,
   markLedgerReconciled,
 } from "@/lib/store";
-import type { ExtractMatchResult, ExtractRow, LedgerEntry } from "@/lib/types";
+import type { ExtractMatchResult, ExtractRow, LedgerEntry, PaymentChannel } from "@/lib/types";
 
 function parseAmountToCents(raw: string): number | null {
   const cleaned = raw.trim().replace(/R\$\s?/i, "").replace(/\s/g, "");
   if (!cleaned) return null;
 
-  // 1.234,56 ou 1234,56 (BR) | 1234.56 (US)
   if (cleaned.includes(",")) {
     const normalized = cleaned.replace(/\./g, "").replace(",", ".");
     const value = Number(normalized);
@@ -18,7 +17,6 @@ function parseAmountToCents(raw: string): number | null {
 
   const value = Number(cleaned);
   if (!Number.isFinite(value)) return null;
-  // Se for inteiro grande sem decimal, assume reais; se tiver ponto, decimais
   if (cleaned.includes(".")) return Math.round(value * 100);
   return Math.round(value * 100);
 }
@@ -34,12 +32,7 @@ function splitCsvLine(line: string): string[] {
       inQuotes = !inQuotes;
       continue;
     }
-    if (ch === "," && !inQuotes) {
-      cells.push(current.trim());
-      current = "";
-      continue;
-    }
-    if (ch === ";" && !inQuotes) {
+    if ((ch === "," || ch === ";") && !inQuotes) {
       cells.push(current.trim());
       current = "";
       continue;
@@ -59,10 +52,25 @@ function headerIndex(headers: string[], aliases: string[]): number {
   return -1;
 }
 
+function mapSourceToChannel(source: string | null): PaymentChannel | null {
+  if (!source) return null;
+  const s = source.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  if (s.includes("pix") && (s.includes("rede") || s.includes("maquina") || s.includes("máquina"))) {
+    return "pix_rede";
+  }
+  if (s.includes("pix") || s.includes("conta") || s.includes("chave") || s.includes("bkl")) {
+    return "pix_conta";
+  }
+  if (s.includes("credito") || s.includes("debito") || s.includes("cartao") || s.includes("card")) {
+    return "card_machine";
+  }
+  return null;
+}
+
 /**
- * CSV diário Itaú (flexível).
- * Cabeçalhos aceitos: data/date, valor/amount, nsu, referencia/external_reference
- * Separador: vírgula ou ponto-e-vírgula.
+ * CSV diário das 3 fontes (PIX conta, PIX Rede, crédito/débito).
+ * Cabeçalhos: data, valor, nsu, referencia, fonte
+ * fonte exemplos: pix_conta | pix_rede | credito | debito
  */
 export function parseExtractCsv(csvText: string): ExtractRow[] {
   const lines = csvText
@@ -75,8 +83,9 @@ export function parseExtractCsv(csvText: string): ExtractRow[] {
   const headers = splitCsvLine(lines[0]!);
   const dateIdx = headerIndex(headers, ["data", "date", "dt"]);
   const amountIdx = headerIndex(headers, ["valor", "amount", "value", "vl"]);
-  const nsuIdx = headerIndex(headers, ["nsu", "autorizacao", "authorization"]);
-  const refIdx = headerIndex(headers, ["referencia", "reference", "external_reference", "ref"]);
+  const nsuIdx = headerIndex(headers, ["nsu", "autorizacao", "authorization", "endtoend"]);
+  const refIdx = headerIndex(headers, ["referencia", "reference", "external_reference", "ref", "txid"]);
+  const sourceIdx = headerIndex(headers, ["fonte", "source", "canal", "tipo", "modalidade"]);
 
   if (amountIdx < 0) {
     throw new Error("CSV precisa de coluna de valor (valor / amount)");
@@ -93,6 +102,7 @@ export function parseExtractCsv(csvText: string): ExtractRow[] {
       amountCents,
       nsu: nsuIdx >= 0 ? cells[nsuIdx] || null : null,
       externalReference: refIdx >= 0 ? cells[refIdx] || null : null,
+      source: sourceIdx >= 0 ? cells[sourceIdx] || null : null,
       raw: line,
     });
   }
@@ -101,6 +111,8 @@ export function parseExtractCsv(csvText: string): ExtractRow[] {
 }
 
 function findCandidateForRow(row: ExtractRow, pool: LedgerEntry[]): LedgerEntry | undefined {
+  const preferredChannel = mapSourceToChannel(row.source);
+
   if (row.externalReference) {
     const byRef = findLedgerByExternalReference(row.externalReference);
     if (byRef) return byRef;
@@ -111,8 +123,11 @@ function findCandidateForRow(row: ExtractRow, pool: LedgerEntry[]): LedgerEntry 
     if (byNsu) return byNsu;
   }
 
-  // Prioriza restante pago (baixa manual da Amanda) ainda não conciliado
-  const paidRestante = pool.find(
+  const channelPool = preferredChannel
+    ? pool.filter((e) => e.channel === preferredChannel)
+    : pool;
+
+  const paidRestante = channelPool.find(
     (e) =>
       e.kind === "restante" &&
       e.status === "paid" &&
@@ -121,14 +136,13 @@ function findCandidateForRow(row: ExtractRow, pool: LedgerEntry[]): LedgerEntry 
   );
   if (paidRestante) return paidRestante;
 
-  return pool.find(
+  return channelPool.find(
     (e) => e.status === "paid" && !e.reconciledAt && e.amountCents === row.amountCents,
   );
 }
 
 /**
- * Concilia o extrato do dia com o Caixa.
- * Marca `reconciledAt` nas linhas que baterem (ref, NSU ou valor).
+ * Concilia extrato do dia (3 fontes) com o Caixa.
  */
 export function reconcileDailyExtract(csvText: string): {
   ok: boolean;
@@ -170,7 +184,7 @@ export function reconcileDailyExtract(csvText: string): {
         row,
         status: "unmatched",
         ledgerEntryId: null,
-        message: "Sem correspondente no Caixa",
+        message: `Sem correspondente${row.source ? ` (${row.source})` : ""}`,
       });
       continue;
     }

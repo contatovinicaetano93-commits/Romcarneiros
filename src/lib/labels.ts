@@ -14,8 +14,9 @@ export const PAYMENT_KIND_LABEL: Record<PaymentKind, string> = {
 };
 
 export const PAYMENT_CHANNEL_LABEL: Record<PaymentChannel, string> = {
-  pix: "PIX Conta Digital",
-  card_machine: "Maquininha",
+  pix_conta: "PIX Conta (chave Itaú)",
+  pix_rede: "PIX Maquininha Rede",
+  card_machine: "Crédito/Débito máquina",
   manual: "Manual",
 };
 
