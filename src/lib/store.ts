@@ -40,6 +40,17 @@ export function findLedgerByExternalReference(externalReference: string): Ledger
   return ledger.find((e) => e.externalReference === externalReference);
 }
 
+export function findLedgerByProviderPaymentId(providerPaymentId: string): LedgerEntry | undefined {
+  return ledger.find((e) => e.providerPaymentId === providerPaymentId);
+}
+
+/** Resolve lançamento por txid Itaú (externalReference ou providerPaymentId). */
+export function findLedgerByTxid(txid: string): LedgerEntry | undefined {
+  return (
+    findLedgerByExternalReference(txid) || findLedgerByProviderPaymentId(txid) || undefined
+  );
+}
+
 export function updateLedgerStatus(
   id: string,
   status: PaymentStatus,

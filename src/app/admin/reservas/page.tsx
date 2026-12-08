@@ -95,6 +95,14 @@ export default async function ReservasPage({
                               }
                               className="rounded-lg border border-ink/10 bg-mist px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
                             />
+                            <select
+                              name="channel"
+                              defaultValue="card_machine"
+                              className="rounded-lg border border-ink/10 bg-mist px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
+                            >
+                              <option value="card_machine">Crédito/Débito</option>
+                              <option value="pix_rede">PIX Rede</option>
+                            </select>
                             <input
                               name="nsu"
                               placeholder="NSU (opcional)"

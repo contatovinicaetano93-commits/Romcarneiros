@@ -13,12 +13,14 @@ export type SettleRestanteInput = {
   /** Em centavos. Se omitido, usa o valor do lançamento pendente ou total − sinal. */
   amountCents?: number;
   nsu?: string;
-  channel?: Extract<PaymentChannel, "card_machine" | "manual" | "pix">;
+  channel?: PaymentChannel;
 };
 
 /**
- * Baixa manual do restante (70%) — Amanda na chegada do cliente.
- * Débito/crédito na maquininha não entram por webhook; a gestora confirma aqui.
+ * Baixa manual do restante — Amanda na chegada.
+ * Use channel:
+ * - card_machine → crédito/débito (concilia no extrato diário)
+ * - pix_rede → PIX pago na maquininha Rede
  */
 export function settleRestanteManually(input: SettleRestanteInput): {
   ok: boolean;

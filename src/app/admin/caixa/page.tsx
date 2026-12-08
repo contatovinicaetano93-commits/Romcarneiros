@@ -31,7 +31,7 @@ export default async function CaixaPage({
     <div className="space-y-8">
       <PageHeader
         title="Caixa"
-        description="Sinal PIX automático · restante com baixa manual · conciliação pelo extrato diário Itaú."
+        description="3 fontes: PIX Conta (Itaú/BKL) · PIX Rede · crédito/débito máquina (extrato diário)."
       />
 
       {baixa === "ok" ? (
@@ -59,8 +59,8 @@ export default async function CaixaPage({
       <section className="rounded-2xl border border-ink/10 bg-foam p-5">
         <h2 className="font-sans text-lg font-semibold text-ink">Pendências de restante</h2>
         <p className="mt-1 text-sm text-ink/55">
-          Amanda: quando o cliente pagar débito/crédito na máquina, dê a baixa aqui (ou em
-          Reservas).
+          Amanda: na chegada, escolha se o restante foi PIX Rede ou crédito/débito e dê a baixa
+          (NSU opcional).
         </p>
         {pendingRestante.length === 0 ? (
           <p className="mt-4 text-sm text-ink/45">Nenhuma pendência de restante agora.</p>
@@ -85,6 +85,17 @@ export default async function CaixaPage({
                     <input type="hidden" name="reservationId" value={entry.reservationId} />
                     <input type="hidden" name="amountBrl" value={(entry.amountCents / 100).toFixed(2)} />
                     <label className="text-xs text-ink/55">
+                      Canal
+                      <select
+                        name="channel"
+                        defaultValue="card_machine"
+                        className="mt-1 block rounded-lg border border-ink/10 bg-foam px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
+                      >
+                        <option value="card_machine">Crédito/Débito</option>
+                        <option value="pix_rede">PIX Rede</option>
+                      </select>
+                    </label>
+                    <label className="text-xs text-ink/55">
                       NSU
                       <input
                         name="nsu"
@@ -106,8 +117,9 @@ export default async function CaixaPage({
       <section className="rounded-2xl border border-ink/10 bg-foam p-5">
         <h2 className="font-sans text-lg font-semibold text-ink">Importar extrato do dia</h2>
         <p className="mt-1 text-sm text-ink/55">
-          CSV com colunas: <code className="text-xs">data,valor,nsu,referencia</code> (vírgula ou
-          ponto-e-vírgula). Bate por referência, NSU ou valor com baixas manuais.
+          Exporte crédito/débito (e PIX máquina, se vier no arquivo) e importe aqui. Colunas:{" "}
+          <code className="text-xs">data;valor;nsu;referencia;fonte</code> — fonte:{" "}
+          <code className="text-xs">pix_conta | pix_rede | credito | debito</code>.
         </p>
         <form action={importExtractAction} className="mt-4 space-y-3">
           <label className="block text-sm text-ink/60">
@@ -124,7 +136,9 @@ export default async function CaixaPage({
             <textarea
               name="extractText"
               rows={5}
-              placeholder={"data;valor;nsu;referencia\n25/11/2026;150,00;NSU123;"}
+              placeholder={
+                "data;valor;nsu;referencia;fonte\n25/11/2026;150,00;NSU123;;credito\n25/11/2026;45,00;;TXIDABC;pix_rede"
+              }
               className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2 font-mono text-xs outline-none ring-olive focus:ring-2"
             />
           </label>

@@ -1,8 +1,8 @@
 const STEPS = [
   { title: "Reserva", detail: "Site / WhatsApp" },
-  { title: "Sinal 30%", detail: "PIX Itaú (automático)" },
-  { title: "Atendimento", detail: "Baixa manual do restante" },
-  { title: "Caixa", detail: "Extrato diário / conciliação" },
+  { title: "Sinal 30%", detail: "PIX Conta Itaú (BKL)" },
+  { title: "Restante", detail: "PIX Rede ou cartão" },
+  { title: "Caixa", detail: "Extrato 3 fontes / dia" },
 ] as const;
 
 export function OperationFlow() {

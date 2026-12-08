@@ -38,8 +38,14 @@ export type Reservation = {
 /** Tipo do lançamento no Caixa — sinal online ou restante no local. */
 export type PaymentKind = "sinal" | "restante";
 
-/** Canal de liquidação na Conta Digital Itaú. */
-export type PaymentChannel = "pix" | "card_machine" | "manual";
+/**
+ * Canais / 3 fontes de entrada:
+ * - pix_conta: PIX via chave/API Conta Digital Itaú (BKL)
+ * - pix_rede: PIX na maquininha Rede
+ * - card_machine: crédito/débito na máquina (baixa manual + extrato diário)
+ * - manual: ajuste operacional
+ */
+export type PaymentChannel = "pix_conta" | "pix_rede" | "card_machine" | "manual";
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded" | "cancelled";
 
@@ -69,6 +75,8 @@ export type ExtractRow = {
   amountCents: number;
   nsu: string | null;
   externalReference: string | null;
+  /** Fonte do extrato: pix_conta | pix_rede | credito | debito | card */
+  source: string | null;
   raw: string;
 };
 
