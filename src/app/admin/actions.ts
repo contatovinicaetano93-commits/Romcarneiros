@@ -4,14 +4,19 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ADMIN_COOKIE, hasAdminSession, passwordMatches, sessionToken } from "@/lib/admin-auth";
 import { reconcileDailyExtract } from "@/lib/payments/extract";
+import { parsePriceBrlToCents } from "@/lib/pricing";
 import { settleRestanteManually } from "@/lib/payments/settle";
+import { ensureStoreReady, setServicePriceOverride } from "@/lib/store";
+import { SERVICES } from "@/lib/catalog";
 
 export async function signInAdmin(formData: FormData) {
   const given = String(formData.get("password") ?? "");
   const token = sessionToken();
+  const nextRaw = String(formData.get("next") ?? "/admin");
+  const next = nextRaw.startsWith("/admin") ? nextRaw : "/admin";
 
   if (!token || !passwordMatches(given)) {
-    redirect(token ? "/admin/reservas?erro=1" : "/admin/reservas?erro=config");
+    redirect(token ? `/admin/login?erro=1&next=${encodeURIComponent(next)}` : "/admin/login?erro=config");
   }
 
   const jar = await cookies();
@@ -23,13 +28,21 @@ export async function signInAdmin(formData: FormData) {
     maxAge: 60 * 60 * 12,
   });
 
-  redirect("/admin/reservas");
+  redirect(next);
+}
+
+export async function signOutAdmin() {
+  const jar = await cookies();
+  jar.delete(ADMIN_COOKIE);
+  redirect("/admin/login");
 }
 
 export async function settleRestanteAction(formData: FormData) {
   if (!(await hasAdminSession())) {
-    redirect("/admin/reservas?erro=1");
+    redirect("/admin/login?erro=1");
   }
+
+  await ensureStoreReady();
 
   const reservationId = String(formData.get("reservationId") ?? "");
   const amountRaw = String(formData.get("amountBrl") ?? "").trim();
@@ -68,8 +81,10 @@ export async function settleRestanteAction(formData: FormData) {
 
 export async function importExtractAction(formData: FormData) {
   if (!(await hasAdminSession())) {
-    redirect("/admin/caixa?erro=1");
+    redirect("/admin/login?erro=1");
   }
+
+  await ensureStoreReady();
 
   const file = formData.get("extract");
   let csvText = String(formData.get("extractText") ?? "").trim();
@@ -93,4 +108,36 @@ export async function importExtractAction(formData: FormData) {
   redirect(
     `/admin/caixa?extrato=ok&matched=${result.matched}&unmatched=${result.unmatched}`,
   );
+}
+
+export async function saveServicePricesAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  await ensureStoreReady();
+
+  for (const service of SERVICES) {
+    const priceRaw = String(formData.get(`price_${service.id}`) ?? "").trim();
+    const durationRaw = String(formData.get(`duration_${service.id}`) ?? "").trim();
+    const priceCents = priceRaw ? parsePriceBrlToCents(priceRaw) : null;
+    const durationMinutes = durationRaw ? Number(durationRaw) : null;
+
+    if (priceRaw && priceCents == null) {
+      redirect(`/admin/servicos?erro=${encodeURIComponent(`Preço inválido em ${service.name}`)}`);
+    }
+    if (durationRaw && (!Number.isFinite(durationMinutes) || (durationMinutes ?? 0) < 0)) {
+      redirect(`/admin/servicos?erro=${encodeURIComponent(`Duração inválida em ${service.name}`)}`);
+    }
+
+    setServicePriceOverride(service.id, {
+      priceCents,
+      durationMinutes:
+        durationMinutes != null && Number.isFinite(durationMinutes)
+          ? Math.round(durationMinutes)
+          : null,
+    });
+  }
+
+  redirect("/admin/servicos?ok=1");
 }

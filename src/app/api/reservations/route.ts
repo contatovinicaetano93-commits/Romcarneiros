@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import { hasAdminSession } from "@/lib/admin-auth";
-import { OPERATION } from "@/lib/constants";
 import { createCharge, depositExternalReference } from "@/lib/payments";
-import { addLedgerEntry, addReservation, listReservations } from "@/lib/store";
+import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
+import {
+  addLedgerEntry,
+  addReservation,
+  ensureStoreReady,
+  listReservations,
+} from "@/lib/store";
 import type { LedgerEntry, Reservation } from "@/lib/types";
 
 export async function GET() {
+  await ensureStoreReady();
+
   if (!(await hasAdminSession())) {
     return NextResponse.json(
       { error: "Não autorizado" },
@@ -20,6 +27,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  await ensureStoreReady();
+
   const body = (await request.json()) as Partial<Reservation> & {
     customerName?: string;
     customerPhone?: string;
@@ -34,9 +43,8 @@ export async function POST(request: Request) {
   }
 
   const reservationId = `res_${Date.now()}`;
-  const totalCents = body.totalCents ?? null;
-  const depositCents =
-    totalCents != null ? Math.round((totalCents * OPERATION.depositPercent) / 100) : 0;
+  const totalCents = body.totalCents ?? sumServicesTotalCents(body.serviceIds);
+  const depositCents = depositFromTotalCents(totalCents);
   const externalReference = depositExternalReference(reservationId);
 
   const charge = await createCharge({

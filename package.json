@@ -9,6 +9,7 @@
     "lint": "echo \"Lint: use eslint when config is updated for Next 16\""
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "next": "^16.3.8",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

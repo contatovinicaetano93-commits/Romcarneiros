@@ -1,4 +1,5 @@
 import { OperationFlow } from "@/components/admin/OperationFlow";
+import { OpsChecklist } from "@/components/admin/OpsChecklist";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { KpiCard } from "@/components/admin/KpiCard";
 import { formatBRL } from "@/lib/format";
@@ -16,13 +17,17 @@ export default function AdminHomePage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Visão geral" description="Painel da operação Rom Carneiros." />
+      <PageHeader
+        title="Visão geral"
+        description="Painel da operação Rom Carneiros — Amanda no comando do chão de loja."
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard label="Reservas" value={String(reservations.length)} />
         <KpiCard label="Confirmadas" value={String(confirmed)} />
         <KpiCard label="Sinal recebido" value={formatBRL(depositPaid)} />
         <KpiCard label="No-shows" value={String(noShows)} />
       </div>
+      <OpsChecklist />
       <OperationFlow />
     </div>
   );

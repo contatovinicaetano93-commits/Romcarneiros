@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { BRAND, OPERATION } from "@/lib/constants";
+import { getBrand } from "@/lib/brand";
+import { OPERATION } from "@/lib/constants";
 
 export function ReserveCta() {
+  const brand = getBrand();
   return (
     <section id="reservar" className="relative overflow-hidden bg-olive-deep px-5 py-20 text-foam md:px-8 md:py-28">
       <div className="ocean-dots pointer-events-none absolute inset-0 opacity-20" />
@@ -25,7 +27,7 @@ export function ReserveCta() {
             </span>
           </Link>
           <a
-            href={`https://wa.me/${BRAND.whatsappE164}?text=${encodeURIComponent(
+            href={`https://wa.me/${brand.whatsappE164}?text=${encodeURIComponent(
               "Olá! Quero reservar um horário no Rom Carneiros.",
             )}`}
             target="_blank"

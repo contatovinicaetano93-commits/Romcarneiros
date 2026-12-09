@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { applyItauPaymentEvent, parseItauPixWebhook } from "@/lib/payments/reconcile";
+import { ensureStoreReady } from "@/lib/store";
 
 /**
  * Webhook PIX Recebimentos Itaú (COM sufixo /pix).
@@ -16,6 +17,8 @@ import { applyItauPaymentEvent, parseItauPixWebhook } from "@/lib/payments/recon
  * }
  */
 export async function POST(request: Request) {
+  await ensureStoreReady();
+
   const token = process.env.ITAU_WEBHOOK_TOKEN;
   if (token) {
     const header =
