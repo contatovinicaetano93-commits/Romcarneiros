@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { Footer } from "@/components/site/Footer";
 import { ReserveForm } from "@/components/site/ReserveForm";
-import { BRAND, OPERATION } from "@/lib/constants";
+import { getBrand } from "@/lib/brand";
+import { OPERATION } from "@/lib/constants";
 import { LOGO_SRC } from "@/lib/images";
 
 export const metadata: Metadata = {
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function ReservarPage() {
+  const brand = getBrand();
   return (
     <main className="min-h-screen bg-sand-light">
       <header className="border-b border-ink/10 bg-foam">
@@ -25,7 +27,7 @@ export default function ReservarPage() {
             />
           </Link>
           <a
-            href={`https://wa.me/${BRAND.whatsappE164}`}
+            href={`https://wa.me/${brand.whatsappE164}`}
             className="text-sm text-olive"
             target="_blank"
             rel="noreferrer"

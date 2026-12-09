@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isItauConfigured } from "@/lib/payments/itau/client";
 import { isRedeConfigured } from "@/lib/payments/rede/client";
+import { isStoreDurable } from "@/lib/store";
 
 export function GET() {
   return NextResponse.json({
@@ -10,6 +11,14 @@ export function GET() {
       pixContaItau: isItauConfigured(),
       pixRede: isRedeConfigured(),
       cardExtract: true,
+    },
+    ops: {
+      adminPassword: Boolean(process.env.ADMIN_PASSWORD),
+      durableStore: isStoreDurable(),
+      whatsappConfigured: Boolean(
+        process.env.NEXT_PUBLIC_WHATSAPP &&
+          process.env.NEXT_PUBLIC_WHATSAPP.replace(/\D/g, "") !== "5581999999999",
+      ),
     },
     webhooks: {
       itauRegister: "/api/webhooks/itau",

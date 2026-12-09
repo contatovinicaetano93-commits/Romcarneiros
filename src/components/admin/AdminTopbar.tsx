@@ -1,8 +1,12 @@
 import Link from "next/link";
-import { BRAND, OPERATION } from "@/lib/constants";
+import { signOutAdmin } from "@/app/admin/actions";
+import { getBrand } from "@/lib/brand";
+import { OPERATION } from "@/lib/constants";
 import { formatDate } from "@/lib/format";
 
 export function AdminTopbar() {
+  const brand = getBrand();
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-foam/80 px-4 py-3 backdrop-blur md:px-10">
       <div>
@@ -13,23 +17,28 @@ export function AdminTopbar() {
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <span className="rounded-full bg-lagoon/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sea">
-          Apresentação
-        </span>
         <Link
           href="/reservar"
           className="rounded-full bg-sea px-3 py-1.5 text-xs font-semibold text-foam hover:bg-lagoon"
         >
-          Simular reserva
+          Nova reserva
         </Link>
         <a
-          href={`https://wa.me/${BRAND.whatsappE164}`}
+          href={`https://wa.me/${brand.whatsappE164}`}
           className="hidden rounded-full border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink/70 hover:border-ink/40 sm:inline"
           target="_blank"
           rel="noreferrer"
         >
           WhatsApp
         </a>
+        <form action={signOutAdmin}>
+          <button
+            type="submit"
+            className="rounded-full border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink/70 hover:border-ink/40"
+          >
+            Sair
+          </button>
+        </form>
       </div>
     </div>
   );

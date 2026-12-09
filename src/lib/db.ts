@@ -1,0 +1,47 @@
+import { neon } from "@neondatabase/serverless";
+
+export function hasDatabaseUrl(): boolean {
+  return Boolean(process.env.DATABASE_URL?.trim());
+}
+
+export function getSql() {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) return null;
+  return neon(url);
+}
+
+let schemaReady: Promise<void> | null = null;
+
+export async function ensureSchema(): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await sql`
+        CREATE TABLE IF NOT EXISTS reservations (
+          id TEXT PRIMARY KEY,
+          payload TEXT NOT NULL
+        )
+      `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS ledger_entries (
+          id TEXT PRIMARY KEY,
+          payload TEXT NOT NULL
+        )
+      `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS service_prices (
+          service_id TEXT PRIMARY KEY,
+          price_cents INTEGER,
+          duration_minutes INTEGER
+        )
+      `;
+    })().catch((error) => {
+      schemaReady = null;
+      throw error;
+    });
+  }
+
+  await schemaReady;
+}

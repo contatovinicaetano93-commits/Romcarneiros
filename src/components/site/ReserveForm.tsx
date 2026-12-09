@@ -2,15 +2,27 @@
 
 import { useMemo, useState } from "react";
 import { SERVICE_CATEGORIES, SERVICES } from "@/lib/catalog";
-import { BRAND, OPERATION } from "@/lib/constants";
+import { getBrand } from "@/lib/brand";
+import { OPERATION } from "@/lib/constants";
+import { formatBRL } from "@/lib/format";
+
+type DepositResult = {
+  paymentUrl: string | null;
+  amountCents: number;
+  live: boolean;
+  externalReference: string;
+};
 
 export function ReserveForm() {
+  const brand = getBrand();
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("10:00");
-  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [deposit, setDeposit] = useState<DepositResult | null>(null);
   const [whatsappUrl, setWhatsappUrl] = useState("");
 
   const selectedServices = useMemo(
@@ -24,7 +36,10 @@ export function ReserveForm() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name || !phone || !date || selected.length === 0) return;
+    if (!name || !phone || !date || selected.length === 0 || sending) return;
+
+    setSending(true);
+    setError(null);
 
     const payload = {
       customerName: name,
@@ -36,21 +51,37 @@ export function ReserveForm() {
 
     const serviceNames = selectedServices.map((s) => s.name).join(", ");
     const text = `Olá! Quero reservar no Rom Carneiros.\nNome: ${name}\nTelefone: ${phone}\nData: ${date} ${time}\nServiços: ${serviceNames}`;
-    const nextWhatsappUrl = `https://wa.me/${BRAND.whatsappE164}?text=${encodeURIComponent(text)}`;
-    window.open(nextWhatsappUrl, "_blank", "noopener,noreferrer");
+    const nextWhatsappUrl = `https://wa.me/${brand.whatsappE164}?text=${encodeURIComponent(text)}`;
+    setWhatsappUrl(nextWhatsappUrl);
 
     try {
-      await fetch("/api/reservations", {
+      const response = await fetch("/api/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-    } catch {
-      // o link da confirmação abre a mesma mensagem
-    }
+      const json = (await response.json().catch(() => null)) as {
+        error?: string;
+        deposit?: DepositResult;
+      } | null;
 
-    setWhatsappUrl(nextWhatsappUrl);
-    setSent(true);
+      if (!response.ok || !json?.deposit) {
+        setError(json?.error || "Não foi possível registrar a reserva. Fale no WhatsApp.");
+        setSending(false);
+        return;
+      }
+
+      setDeposit(json.deposit);
+      if (json.deposit.paymentUrl) {
+        // Mantém a cliente na página com o PIX; WhatsApp fica como apoio.
+      } else {
+        window.open(nextWhatsappUrl, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      setError("Falha de conexão. Tente de novo ou fale no WhatsApp.");
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -140,20 +171,56 @@ export function ReserveForm() {
 
       <button
         type="submit"
-        disabled={selected.length === 0}
+        disabled={selected.length === 0 || sending}
         className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
       >
-        Continuar com sinal de {OPERATION.depositPercent}%
+        {sending ? "Registrando…" : `Continuar com sinal de ${OPERATION.depositPercent}%`}
       </button>
 
-      {sent ? (
-        <p className="text-center text-sm text-olive-deep">
-          Pedido registrado. Se o WhatsApp não abriu, fale conosco pelo{" "}
-          <a href={whatsappUrl} className="font-medium underline" target="_blank" rel="noreferrer">
-            {BRAND.whatsappDisplay}
-          </a>
-          .
-        </p>
+      {error ? <p className="text-center text-sm text-coral">{error}</p> : null}
+
+      {deposit ? (
+        <div className="space-y-3 rounded-2xl border border-olive/25 bg-olive/5 p-4 text-sm text-ink">
+          <p className="font-medium">Reserva registrada.</p>
+          {deposit.amountCents > 0 ? (
+            <p>
+              Sinal: <strong>{formatBRL(deposit.amountCents)}</strong>
+              {deposit.live ? "" : " (PIX ao vivo assim que a API Itaú estiver ligada)."}
+            </p>
+          ) : (
+            <p>
+              Os preços ainda estão sendo definidos no catálogo — confirme o sinal com a operação no
+              WhatsApp.
+            </p>
+          )}
+          {deposit.paymentUrl ? (
+            <div className="space-y-2">
+              <p className="text-ink/60">PIX copia e cola</p>
+              <textarea
+                readOnly
+                value={deposit.paymentUrl}
+                className="w-full rounded-xl border border-ink/10 bg-mist px-3 py-2 font-mono text-xs"
+                rows={4}
+              />
+              <button
+                type="button"
+                className="rounded-full border border-ink/15 px-4 py-2 text-xs font-semibold"
+                onClick={() => navigator.clipboard.writeText(deposit.paymentUrl || "")}
+              >
+                Copiar PIX
+              </button>
+            </div>
+          ) : (
+            <a
+              href={whatsappUrl}
+              className="inline-flex rounded-full bg-sea px-4 py-2 text-xs font-semibold text-foam"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Confirmar no WhatsApp ({brand.whatsappDisplay})
+            </a>
+          )}
+        </div>
       ) : null}
     </form>
   );
