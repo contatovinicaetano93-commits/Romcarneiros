@@ -1,35 +1,115 @@
 import type { Service, ServiceCategory } from "./types";
 
-const base = (
+const svc = (
   slug: string,
   name: string,
   category: ServiceCategory,
   description: string,
+  priceCents: number,
 ): Service => ({
   id: `svc_${slug}`,
   slug,
   name,
   category,
   description,
-  priceCents: null,
+  priceCents,
   durationMinutes: null,
   active: true,
 });
 
+/** Catálogo Amanda — temporada Carneiros (valores base da tabela). */
 export const SERVICES: Service[] = [
-  base("escova", "Escova", "cabelo", "Finalização com movimento e brilho de verão."),
-  base("corte", "Corte", "cabelo", "Corte sob medida para o clima da praia."),
-  base("lavagem", "Lavagem de cabelo", "cabelo", "Higienização e cuidado antes dos serviços."),
-  base("hidratacao", "Hidratação", "cabelo", "Reposição profunda pós-sol e sal."),
-  base("tintura", "Tintura / cor", "cabelo", "Cor vibrante com protocolo de proteção."),
-  base("mega", "Mega hair", "cabelo", "Volume e comprimento com aplicação cuidadosa."),
-  base("penteado", "Penteado", "cabelo", "Penteado para evento, praia e fim de ano."),
-  base("barba", "Barba", "rosto", "Design e acabamento masculino."),
-  base("maquiagem", "Maquilagem", "rosto", "Glow natural para luz de Carneiros."),
-  base("sobrancelha", "Sobrancelha", "rosto", "Design que valoriza o olhar."),
-  base("unha", "Unha", "unhas", "Manicure com acabamento de verão."),
-  base("pe-mao", "Pé e mão", "unhas", "Cuidado completo mãos e pés."),
-  base("esmaltacao-gel", "Esmaltação em gel", "unhas", "Gel de longa duração com brilho de verão."),
+  // Cabelo
+  svc("escova", "Escova", "cabelo", "Finalização com movimento e brilho de verão.", 43000),
+  svc(
+    "escova-babyliss",
+    "Escova + Babyliss",
+    "cabelo",
+    "Escova com babyliss para ondas e volume.",
+    54000,
+  ),
+  svc("penteado", "Penteado", "cabelo", "Penteado para evento, praia e fim de ano.", 63000),
+  svc("hidratacao", "Hidratação", "cabelo", "Reposição profunda pós-sol e sal.", 43000),
+  svc("corte", "Corte", "cabelo", "Corte sob medida para o clima da praia.", 65000),
+
+  // Barbearia
+  svc("corte-masculino", "Corte Masculino", "barbearia", "Corte masculino completo.", 50000),
+  svc("barba", "Barba", "barbearia", "Design e acabamento de barba.", 30000),
+  svc(
+    "hidratacao-barbearia",
+    "Hidratação",
+    "barbearia",
+    "Hidratação no protocolo de barbearia.",
+    19000,
+  ),
+  svc("celagem", "Celagem", "barbearia", "Celagem para brilho e proteção.", 65000),
+  svc("tonalizante", "Tonalizante", "barbearia", "Tonalização e correção de cor.", 38500),
+
+  // Maquiagem / rosto
+  svc("maquiagem-social", "Maquiagem Social", "rosto", "Maquiagem social com glow natural.", 75000),
+  svc(
+    "maquiagem-festival",
+    "Maquiagem Festival",
+    "rosto",
+    "Maquiagem para festa e réveillon.",
+    80000,
+  ),
+  svc("lash-lifting", "Lash Lifting", "rosto", "Curvatura e definição dos cílios.", 52000),
+  svc(
+    "brow-lamination",
+    "Brow Lamination",
+    "rosto",
+    "Alinhamento e fixação das sobrancelhas.",
+    59000,
+  ),
+  svc(
+    "design-sobrancelha",
+    "Design Sobrancelha",
+    "rosto",
+    "Design que valoriza o olhar.",
+    35000,
+  ),
+  svc(
+    "depilacao-rosto",
+    "Depilação facial com linha (rosto)",
+    "rosto",
+    "Depilação facial com linha — rosto completo.",
+    40000,
+  ),
+  svc(
+    "depilacao-buco",
+    "Depilação facial com linha (buço)",
+    "rosto",
+    "Depilação facial com linha — buço.",
+    20000,
+  ),
+  svc(
+    "depilacao-queixo",
+    "Depilação facial com linha (queixo)",
+    "rosto",
+    "Depilação facial com linha — queixo.",
+    15000,
+  ),
+  svc(
+    "tintura-sobrancelhas",
+    "Tintura de Sobrancelhas",
+    "rosto",
+    "Tintura para definição das sobrancelhas.",
+    25000,
+  ),
+
+  // Unhas
+  svc("mao-e-pe", "Mão e Pé", "unhas", "Cuidado completo mãos e pés.", 40000),
+  svc("mao", "Mão", "unhas", "Manicure com acabamento de verão.", 20000),
+  svc("pe", "Pé", "unhas", "Pedicure com acabamento de verão.", 22000),
+  svc(
+    "esmaltacao-gel",
+    "Esmaltação em Gel",
+    "unhas",
+    "Gel de longa duração com brilho de verão.",
+    43000,
+  ),
+  svc("blindagem", "Blindagem 300", "unhas", "Blindagem para proteção e resistência.", 46000),
 ];
 
 export const SERVICE_CATEGORIES: {
@@ -41,19 +121,29 @@ export const SERVICE_CATEGORIES: {
   {
     id: "cabelo",
     label: "Cabelo",
-    blurb: "Escova, corte, cor, mega, hidratação, lavagem e penteado.",
+    blurb: "Escova, babyliss, penteado, hidratação e corte.",
     image: "/images/svc-cabelo.jpg",
   },
   {
+    id: "barbearia",
+    label: "Barbearia",
+    blurb: "Corte masculino, barba, hidratação, celagem e tonalizante.",
+    image: "/images/svc-rosto.jpg",
+  },
+  {
     id: "rosto",
-    label: "Rosto",
-    blurb: "Maquilagem, sobrancelha e barba.",
+    label: "Maquiagem",
+    blurb: "Maquiagem, cílios, sobrancelha e depilação facial.",
     image: "/images/svc-rosto.jpg",
   },
   {
     id: "unhas",
     label: "Unhas",
-    blurb: "Unha, pé e mão e esmaltação em gel.",
+    blurb: "Mão, pé, gel e blindagem.",
     image: "/images/svc-unhas.jpg",
   },
 ];
+
+export function listActiveServices(): Service[] {
+  return SERVICES.filter((service) => service.active);
+}
