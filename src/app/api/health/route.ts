@@ -18,6 +18,11 @@ export function GET() {
       clientSecret: Boolean(process.env.ITAU_CLIENT_SECRET),
       pixKey: Boolean(process.env.ITAU_PIX_KEY),
       mtls: hasItauMtls(),
+      bklClientId: Boolean(process.env.ITAU_BKL_CLIENT_ID),
+    },
+    rede: {
+      clientId: Boolean(process.env.REDE_CLIENT_ID),
+      clientSecret: Boolean(process.env.REDE_CLIENT_SECRET),
     },
     ops: {
       adminPassword: Boolean(process.env.ADMIN_PASSWORD),
