@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { SERVICE_CATEGORIES, SERVICES } from "@/lib/catalog";
+import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
-import { OPERATION } from "@/lib/constants";
+import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL } from "@/lib/format";
 
 type DepositResult = {
@@ -12,6 +12,8 @@ type DepositResult = {
   live: boolean;
   externalReference: string;
 };
+
+const SERVICES = listActiveServices();
 
 export function ReserveForm() {
   const brand = getBrand();
@@ -30,6 +32,19 @@ export function ReserveForm() {
     [selected],
   );
 
+  const multiplier = priceMultiplierForDate(date);
+  const estimateCents = useMemo(() => {
+    if (selectedServices.length === 0) return null;
+    if (selectedServices.some((s) => s.priceCents == null)) return null;
+    const base = selectedServices.reduce((sum, s) => sum + (s.priceCents ?? 0), 0);
+    return Math.round(base * multiplier);
+  }, [selectedServices, multiplier]);
+
+  const estimateDepositCents =
+    estimateCents == null
+      ? null
+      : Math.round((estimateCents * OPERATION.depositPercent) / 100);
+
   function toggle(id: string) {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
@@ -37,6 +52,11 @@ export function ReserveForm() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name || !phone || !date || selected.length === 0 || sending) return;
+
+    if (!isOperationOpenDate(date)) {
+      setError("Atendimento só nos dias 26/12 a 31/12 e 02/01.");
+      return;
+    }
 
     setSending(true);
     setError(null);
@@ -88,6 +108,9 @@ export function ReserveForm() {
     <form onSubmit={onSubmit} className="space-y-8 rounded-2xl bg-foam p-6 shadow-sm md:p-8">
       <div>
         <h2 className="font-sans text-xl font-semibold text-ink">1. Escolha os serviços</h2>
+        <p className="mt-2 text-xs text-ink/50">
+          Valores da tabela Amanda. No dia 31/12 aplica-se +20%.
+        </p>
         <div className="mt-4 space-y-6">
           {SERVICE_CATEGORIES.map((category) => (
             <div key={category.id}>
@@ -97,6 +120,10 @@ export function ReserveForm() {
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {SERVICES.filter((s) => s.category === category.id).map((service) => {
                   const active = selected.includes(service.id);
+                  const shownCents =
+                    service.priceCents == null
+                      ? null
+                      : Math.round(service.priceCents * multiplier);
                   return (
                     <li key={service.id}>
                       <button
@@ -113,7 +140,14 @@ export function ReserveForm() {
                             active ? "bg-olive" : "bg-ink/20"
                           }`}
                         />
-                        {service.name}
+                        <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+                          <span className="truncate">{service.name}</span>
+                          {shownCents != null ? (
+                            <span className="shrink-0 text-xs text-ink/55">
+                              {formatBRL(shownCents)}
+                            </span>
+                          ) : null}
+                        </span>
                       </button>
                     </li>
                   );
@@ -166,6 +200,14 @@ export function ReserveForm() {
           />
         </label>
       </div>
+
+      {estimateCents != null && estimateDepositCents != null ? (
+        <p className="text-sm text-ink/70">
+          Total estimado: <strong>{formatBRL(estimateCents)}</strong>
+          {multiplier > 1 ? " (já com +20% do dia 31/12)" : ""} · sinal{" "}
+          {OPERATION.depositPercent}%: <strong>{formatBRL(estimateDepositCents)}</strong>
+        </p>
+      ) : null}
 
       <p className="text-xs leading-relaxed text-ink/45">{OPERATION.lateToleranceNote}</p>
 

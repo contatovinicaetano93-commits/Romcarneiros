@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasAdminSession } from "@/lib/admin-auth";
+import { isOperationOpenDate } from "@/lib/constants";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
 import {
@@ -42,8 +43,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dados incompletos" }, { status: 400 });
   }
 
+  if (!isOperationOpenDate(body.date)) {
+    return NextResponse.json(
+      { error: "Data fora dos dias de atendimento (26/12–31/12 e 02/01)." },
+      { status: 400 },
+    );
+  }
+
   const reservationId = `res_${Date.now()}`;
-  const totalCents = body.totalCents ?? sumServicesTotalCents(body.serviceIds);
+  const totalCents = body.totalCents ?? sumServicesTotalCents(body.serviceIds, body.date);
   const depositCents = depositFromTotalCents(totalCents);
   const externalReference = depositExternalReference(reservationId);
 

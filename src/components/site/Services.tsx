@@ -1,8 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { SERVICE_CATEGORIES, SERVICES } from "@/lib/catalog";
+import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 
 export function Services() {
+  const services = listActiveServices();
+
   return (
     <section id="servicos" className="bg-greige px-5 py-20 md:px-8 md:py-28">
       <div className="mx-auto max-w-6xl">
@@ -12,12 +14,13 @@ export function Services() {
           O que você encontra na temporada
         </h2>
         <p className="mt-4 max-w-lg text-ink/60">
-          Catálogo completo no painel. Sinal de 30% em todos os serviços — o restante no local.
+          Tabela Amanda: 26–30/12 e 02/01 no valor da lista; 31/12 com +20%. Sinal de 30% — o
+          restante no local.
         </p>
 
         <div className="mt-14 grid gap-12 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-14">
           {SERVICE_CATEGORIES.map((category) => {
-            const items = SERVICES.filter((s) => s.category === category.id);
+            const items = services.filter((s) => s.category === category.id);
             return (
               <article key={category.id} className="group">
                 {/* Mesmo padrão oval da foto do Romeu — pronto para fotos reais da campanha */}

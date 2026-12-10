@@ -14,7 +14,7 @@ export default async function ServicosAdminPage({
     <div>
       <PageHeader
         title="Serviços"
-        description="Amanda define preço e duração — o sinal de 30% usa esses valores."
+        description="Tabela base Amanda. No dia 31/12 o sistema aplica +20% automaticamente no total/sinal."
       />
       {params.ok ? (
         <p className="mt-4 rounded-xl border border-olive/30 bg-olive/10 px-3 py-2 text-sm text-ink">

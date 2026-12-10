@@ -1,14 +1,15 @@
-import { SERVICES } from "@/lib/catalog";
-import { OPERATION } from "@/lib/constants";
+import { listActiveServices, SERVICES } from "@/lib/catalog";
+import { OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { getServicePriceOverrides } from "@/lib/store";
 import type { Service } from "@/lib/types";
 
 export type PricedService = Service & { priceCents: number | null; durationMinutes: number | null };
 
 /** Catálogo com overrides de preço/duração definidos pela Amanda no admin. */
-export function listPricedServices(): PricedService[] {
+export function listPricedServices(options?: { activeOnly?: boolean }): PricedService[] {
   const overrides = getServicePriceOverrides();
-  return SERVICES.map((service) => {
+  const source = options?.activeOnly ? listActiveServices() : SERVICES;
+  return source.map((service) => {
     const override = overrides[service.id];
     return {
       ...service,
@@ -22,8 +23,11 @@ export function getPricedService(id: string): PricedService | undefined {
   return listPricedServices().find((s) => s.id === id);
 }
 
-export function sumServicesTotalCents(serviceIds: string[]): number | null {
-  const priced = listPricedServices();
+export function sumServicesTotalCents(
+  serviceIds: string[],
+  date?: string | null,
+): number | null {
+  const priced = listPricedServices({ activeOnly: true });
   let total = 0;
   let missing = false;
 
@@ -37,7 +41,8 @@ export function sumServicesTotalCents(serviceIds: string[]): number | null {
   }
 
   if (missing || serviceIds.length === 0) return null;
-  return total;
+  const multiplier = priceMultiplierForDate(date);
+  return Math.round(total * multiplier);
 }
 
 export function depositFromTotalCents(totalCents: number | null): number {
@@ -60,3 +65,5 @@ export function parsePriceBrlToCents(raw: string): number | null {
   if (!Number.isFinite(value) || value < 0) return null;
   return Math.round(value * 100);
 }
+
+export { priceMultiplierForDate };
