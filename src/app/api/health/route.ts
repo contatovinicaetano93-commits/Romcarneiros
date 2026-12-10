@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isItauConfigured } from "@/lib/payments/itau/client";
+import { hasItauMtls } from "@/lib/payments/itau/mtls";
 import { isRedeConfigured } from "@/lib/payments/rede/client";
 import { isStoreDurable } from "@/lib/store";
 
@@ -11,6 +12,12 @@ export function GET() {
       pixContaItau: isItauConfigured(),
       pixRede: isRedeConfigured(),
       cardExtract: true,
+    },
+    itau: {
+      clientId: Boolean(process.env.ITAU_CLIENT_ID),
+      clientSecret: Boolean(process.env.ITAU_CLIENT_SECRET),
+      pixKey: Boolean(process.env.ITAU_PIX_KEY),
+      mtls: hasItauMtls(),
     },
     ops: {
       adminPassword: Boolean(process.env.ADMIN_PASSWORD),

@@ -1,18 +1,20 @@
+import { hasItauMtls, itauFetch } from "@/lib/payments/itau/mtls";
 import type { CreateChargeInput, CreateChargeResult, PaymentProvider } from "@/lib/payments/types";
 
 const DEFAULT_TOKEN_URL = "https://sts.itau.com.br/api/oauth/token";
 const DEFAULT_API_BASE = "https://secure.api.cloud.itau.com.br";
 
 /**
- * Cliente PIX Conta Digital Itaú (BKL).
+ * Cliente PIX Conta Digital Itaú.
  * Credenciais via env — nunca commitadas.
- * mTLS: opcional com ITAU_CERT_PEM + ITAU_KEY_PEM (quando o gateway exigir).
+ * mTLS: ITAU_CERT_PEM + ITAU_KEY_PEM (certificado dinâmico).
  */
 export function isItauConfigured(): boolean {
   return Boolean(
     process.env.ITAU_CLIENT_ID &&
       process.env.ITAU_CLIENT_SECRET &&
-      process.env.ITAU_PIX_KEY,
+      process.env.ITAU_PIX_KEY &&
+      hasItauMtls(),
   );
 }
 
@@ -27,10 +29,10 @@ async function getAccessToken(): Promise<string> {
     client_secret: clientSecret,
   });
 
-  const response = await fetch(tokenUrl, {
+  const response = await itauFetch(tokenUrl, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
+    body: body.toString(),
   });
 
   if (!response.ok) {
@@ -79,7 +81,7 @@ export async function createItauCharge(input: CreateChargeInput): Promise<Create
     );
     const cobPath = `${cobBase}/${encodeURIComponent(txid)}`;
 
-    const response = await fetch(`${base}${cobPath}`, {
+    const response = await itauFetch(`${base}${cobPath}`, {
       method: "PUT",
       headers: {
         Authorization: `Bearer ${token}`,
