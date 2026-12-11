@@ -9,7 +9,7 @@ export function AdminTopbar() {
   const brand = getBrand();
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-foam/80 px-4 py-3 backdrop-blur md:px-10">
+    <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-foam px-4 py-3 md:px-10">
       <div className="flex min-w-0 items-center gap-3">
         <AdminMobileNav />
         <div className="min-w-0">

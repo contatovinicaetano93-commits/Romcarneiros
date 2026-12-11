@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { AdminMobileBottomNav } from "@/components/admin/AdminMobileBottomNav";
 import { AdminTopbar } from "@/components/admin/AdminTopbar";
 import { Sidebar } from "@/components/admin/Sidebar";
 
@@ -14,7 +15,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <Sidebar />
       <div className="md:pl-[260px]">
         <AdminTopbar />
-        <main className="px-4 py-6 md:px-10 md:py-8">{children}</main>
+        <main className="px-4 py-6 pb-24 md:px-10 md:py-8 md:pb-8">{children}</main>
+        <AdminMobileBottomNav />
       </div>
     </div>
   );
