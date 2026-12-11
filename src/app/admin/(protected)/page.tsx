@@ -9,6 +9,8 @@ import {
   sumPaidDepositCents,
 } from "@/lib/store";
 
+export const dynamic = "force-dynamic";
+
 export default function AdminHomePage() {
   const reservations = listReservations();
   const confirmed = countReservationsByStatus("confirmed");

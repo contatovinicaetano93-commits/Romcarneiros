@@ -103,6 +103,7 @@ export async function POST(request: Request) {
     {
       reservation,
       deposit: {
+        reservationId,
         externalReference,
         providerPaymentId: charge.providerPaymentId,
         paymentUrl: charge.paymentUrl,
