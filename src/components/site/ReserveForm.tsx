@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, formatDate } from "@/lib/format";
 
 type DepositResult = {
   reservationId: string;
@@ -15,6 +15,56 @@ type DepositResult = {
 };
 
 const SERVICES = listActiveServices();
+
+function buildReservationWhatsappText({
+  customerName,
+  customerPhone,
+  date,
+  time,
+  serviceNames,
+  depositCents,
+  paymentConfirmed,
+}: {
+  customerName: string;
+  customerPhone: string;
+  date: string;
+  time: string;
+  serviceNames: string;
+  depositCents?: number | null;
+  paymentConfirmed: boolean;
+}) {
+  const when = `${formatDate(date)} às ${time}`;
+  const depositLine =
+    depositCents != null && depositCents > 0
+      ? `\nSinal: ${formatBRL(depositCents)}`
+      : "";
+
+  if (paymentConfirmed) {
+    return [
+      `Olá! Sou ${customerName}.`,
+      "Já paguei o sinal da minha reserva no Rom Carneiros e estou entrando em contato para confirmar.",
+      "",
+      `Nome: ${customerName}`,
+      `Telefone: ${customerPhone}`,
+      `Data: ${when}`,
+      `Serviços: ${serviceNames}${depositLine}`,
+      "",
+      "Fico por aqui no WhatsApp caso ainda surjam dúvidas.",
+    ].join("\n");
+  }
+
+  return [
+    `Olá! Sou ${customerName}.`,
+    "Quero confirmar minha reserva no Rom Carneiros.",
+    "",
+    `Nome: ${customerName}`,
+    `Telefone: ${customerPhone}`,
+    `Data: ${when}`,
+    `Serviços: ${serviceNames}${depositLine}`,
+    "",
+    "Fico por aqui no WhatsApp caso ainda surjam dúvidas.",
+  ].join("\n");
+}
 
 export function ReserveForm() {
   const brand = getBrand();
@@ -70,6 +120,10 @@ export function ReserveForm() {
 
         if (cancelled) return;
         if (json?.confirmed) {
+          const paidCents =
+            typeof json.deposit?.amountCents === "number"
+              ? json.deposit.amountCents
+              : deposit!.amountCents;
           setPaymentConfirmed(true);
           setWaitingPayment(false);
           setPaidAt(json.deposit?.paidAt ?? new Date().toISOString());
@@ -78,6 +132,19 @@ export function ReserveForm() {
               prev ? { ...prev, amountCents: json.deposit!.amountCents as number } : prev,
             );
           }
+          const serviceNames = selectedServices.map((s) => s.name).join(", ");
+          const confirmedText = buildReservationWhatsappText({
+            customerName: name,
+            customerPhone: phone,
+            date,
+            time,
+            serviceNames,
+            depositCents: paidCents,
+            paymentConfirmed: true,
+          });
+          setWhatsappUrl(
+            `https://wa.me/${brand.whatsappE164}?text=${encodeURIComponent(confirmedText)}`,
+          );
           return;
         }
       } catch {
@@ -96,7 +163,7 @@ export function ReserveForm() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [deposit, paymentConfirmed]);
+  }, [brand.whatsappE164, date, deposit, name, paymentConfirmed, phone, selectedServices, time]);
 
   function toggle(id: string) {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -125,7 +192,15 @@ export function ReserveForm() {
     };
 
     const serviceNames = selectedServices.map((s) => s.name).join(", ");
-    const text = `Olá! Quero reservar no Rom Carneiros.\nNome: ${name}\nTelefone: ${phone}\nData: ${date} ${time}\nServiços: ${serviceNames}`;
+    const text = buildReservationWhatsappText({
+      customerName: name,
+      customerPhone: phone,
+      date,
+      time,
+      serviceNames,
+      depositCents: estimateDepositCents,
+      paymentConfirmed: false,
+    });
     const nextWhatsappUrl = `https://wa.me/${brand.whatsappE164}?text=${encodeURIComponent(text)}`;
     setWhatsappUrl(nextWhatsappUrl);
 
@@ -225,7 +300,7 @@ export function ReserveForm() {
           target="_blank"
           rel="noreferrer"
         >
-          Falar no WhatsApp da operação
+          Confirmar reserva no WhatsApp
         </a>
       </div>
     );
