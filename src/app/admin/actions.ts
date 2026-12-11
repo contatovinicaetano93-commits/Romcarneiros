@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ADMIN_COOKIE, hasAdminSession, passwordMatches, sessionToken } from "@/lib/admin-auth";
 import { reconcileDailyExtract } from "@/lib/payments/extract";
+import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { parsePriceBrlToCents } from "@/lib/pricing";
 import { settleRestanteManually } from "@/lib/payments/settle";
 import { ensureStoreReady, setServicePriceOverride } from "@/lib/store";
@@ -106,7 +107,29 @@ export async function importExtractAction(formData: FormData) {
   }
 
   redirect(
-    `/admin/caixa?extrato=ok&matched=${result.matched}&unmatched=${result.unmatched}`,
+    `/admin/caixa?extrato=ok&matched=${result.matched}&settled=${result.settled}&unmatched=${result.unmatched}`,
+  );
+}
+
+export async function syncRedeDayAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  await ensureStoreReady();
+
+  const dateRaw = String(formData.get("date") ?? "").trim();
+  const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : todayIsoSaoPaulo();
+  const result = await syncRedeSalesForDate(dateIso);
+
+  if (!result.ok) {
+    redirect(
+      `/admin/caixa?rede=erro&msg=${encodeURIComponent(result.error ?? "Falha ao sincronizar Rede")}`,
+    );
+  }
+
+  redirect(
+    `/admin/caixa?rede=ok&fetched=${result.fetched}&matched=${result.matched}&settled=${result.settled}&unmatched=${result.unmatched}`,
   );
 }
 

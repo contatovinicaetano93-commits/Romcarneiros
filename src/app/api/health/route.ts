@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isItauConfigured } from "@/lib/payments/itau/client";
 import { hasItauMtls } from "@/lib/payments/itau/mtls";
-import { isRedeConfigured } from "@/lib/payments/rede/client";
+import { isRedeConfigured, isRedeSalesConfigured } from "@/lib/payments/rede/client";
 import { isStoreDurable } from "@/lib/store";
 
 export function GET() {
@@ -11,6 +11,7 @@ export function GET() {
     sources: {
       pixContaItau: isItauConfigured(),
       pixRede: isRedeConfigured(),
+      redeSales: isRedeSalesConfigured(),
       cardExtract: true,
     },
     itau: {
@@ -23,6 +24,8 @@ export function GET() {
     rede: {
       clientId: Boolean(process.env.REDE_CLIENT_ID),
       clientSecret: Boolean(process.env.REDE_CLIENT_SECRET),
+      pv: Boolean(process.env.REDE_PV || process.env.REDE_COMPANY_NUMBER),
+      salesReady: isRedeSalesConfigured(),
     },
     ops: {
       adminPassword: Boolean(process.env.ADMIN_PASSWORD),
@@ -35,6 +38,7 @@ export function GET() {
     webhooks: {
       itauRegister: "/api/webhooks/itau",
       itauPixNotify: "/api/webhooks/itau/pix",
+      redePixNotify: "/api/webhooks/rede",
     },
     timestamp: new Date().toISOString(),
   });

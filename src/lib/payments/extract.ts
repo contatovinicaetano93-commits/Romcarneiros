@@ -1,6 +1,8 @@
+import { settleRestanteManually } from "@/lib/payments/settle";
 import {
   findLedgerByExternalReference,
   listLedgerEntries,
+  listPendingRestante,
   markLedgerReconciled,
 } from "@/lib/store";
 import type { ExtractMatchResult, ExtractRow, LedgerEntry, PaymentChannel } from "@/lib/types";
@@ -44,7 +46,9 @@ function splitCsvLine(line: string): string[] {
 }
 
 function headerIndex(headers: string[], aliases: string[]): number {
-  const normalized = headers.map((h) => h.toLowerCase().normalize("NFD").replace(/\p{M}/gu, ""));
+  const normalized = headers.map((h) =>
+    h.toLowerCase().normalize("NFD").replace(/\p{M}/gu, ""),
+  );
   for (const alias of aliases) {
     const idx = normalized.findIndex((h) => h === alias || h.includes(alias));
     if (idx >= 0) return idx;
@@ -52,16 +56,31 @@ function headerIndex(headers: string[], aliases: string[]): number {
   return -1;
 }
 
-function mapSourceToChannel(source: string | null): PaymentChannel | null {
+export function mapSourceToChannel(source: string | null): PaymentChannel | null {
   if (!source) return null;
   const s = source.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  if (s.includes("pix") && (s.includes("rede") || s.includes("maquina") || s.includes("máquina"))) {
-    return "pix_rede";
-  }
-  if (s.includes("pix") || s.includes("conta") || s.includes("chave") || s.includes("bkl")) {
+
+  if (s.includes("pix_conta") || s.includes("bkl") || (s.includes("pix") && s.includes("conta"))) {
     return "pix_conta";
   }
-  if (s.includes("credito") || s.includes("debito") || s.includes("cartao") || s.includes("card")) {
+  if (
+    s.includes("pix_rede") ||
+    (s.includes("pix") && (s.includes("rede") || s.includes("maquina"))) ||
+    s === "pix"
+  ) {
+    return "pix_rede";
+  }
+  if (s.includes("pix") || s.includes("chave")) {
+    return "pix_conta";
+  }
+  if (
+    s.includes("credito") ||
+    s.includes("debito") ||
+    s.includes("cartao") ||
+    s.includes("card") ||
+    s.includes("credit") ||
+    s.includes("debit")
+  ) {
     return "card_machine";
   }
   return null;
@@ -69,8 +88,7 @@ function mapSourceToChannel(source: string | null): PaymentChannel | null {
 
 /**
  * CSV diário das 3 fontes (PIX conta, PIX Rede, crédito/débito).
- * Cabeçalhos: data, valor, nsu, referencia, fonte
- * fonte exemplos: pix_conta | pix_rede | credito | debito
+ * Aceita cabeçalhos do nosso modelo e aliases comuns de export Rede/adquirente.
  */
 export function parseExtractCsv(csvText: string): ExtractRow[] {
   const lines = csvText
@@ -81,14 +99,53 @@ export function parseExtractCsv(csvText: string): ExtractRow[] {
   if (lines.length < 2) return [];
 
   const headers = splitCsvLine(lines[0]!);
-  const dateIdx = headerIndex(headers, ["data", "date", "dt"]);
-  const amountIdx = headerIndex(headers, ["valor", "amount", "value", "vl"]);
-  const nsuIdx = headerIndex(headers, ["nsu", "autorizacao", "authorization", "endtoend"]);
-  const refIdx = headerIndex(headers, ["referencia", "reference", "external_reference", "ref", "txid"]);
-  const sourceIdx = headerIndex(headers, ["fonte", "source", "canal", "tipo", "modalidade"]);
+  const dateIdx = headerIndex(headers, [
+    "data",
+    "date",
+    "dt",
+    "data da venda",
+    "data venda",
+    "sale date",
+  ]);
+  const amountIdx = headerIndex(headers, [
+    "valor",
+    "amount",
+    "value",
+    "vl",
+    "valor bruto",
+    "valor da venda",
+    "gross",
+  ]);
+  const nsuIdx = headerIndex(headers, [
+    "nsu",
+    "autorizacao",
+    "authorization",
+    "endtoend",
+    "host nsu",
+    "nsu host",
+  ]);
+  const refIdx = headerIndex(headers, [
+    "referencia",
+    "reference",
+    "external_reference",
+    "ref",
+    "txid",
+    "tid",
+    "pedido",
+  ]);
+  const sourceIdx = headerIndex(headers, [
+    "fonte",
+    "source",
+    "canal",
+    "tipo",
+    "modalidade",
+    "produto",
+    "forma de pagamento",
+    "payment method",
+  ]);
 
   if (amountIdx < 0) {
-    throw new Error("CSV precisa de coluna de valor (valor / amount)");
+    throw new Error("CSV precisa de coluna de valor (valor / amount / valor bruto)");
   }
 
   const rows: ExtractRow[] = [];
@@ -110,7 +167,7 @@ export function parseExtractCsv(csvText: string): ExtractRow[] {
   return rows;
 }
 
-function findCandidateForRow(row: ExtractRow, pool: LedgerEntry[]): LedgerEntry | undefined {
+function findPaidCandidate(row: ExtractRow, pool: LedgerEntry[]): LedgerEntry | undefined {
   const preferredChannel = mapSourceToChannel(row.source);
 
   if (row.externalReference) {
@@ -141,13 +198,138 @@ function findCandidateForRow(row: ExtractRow, pool: LedgerEntry[]): LedgerEntry 
   );
 }
 
+function findPendingRestanteCandidate(
+  row: ExtractRow,
+  pendingPool: LedgerEntry[],
+): LedgerEntry | undefined {
+  const preferredChannel = mapSourceToChannel(row.source);
+  const sameAmount = pendingPool.filter((e) => e.amountCents === row.amountCents);
+  if (sameAmount.length === 0) return undefined;
+
+  if (preferredChannel) {
+    const channelMatch = sameAmount.filter(
+      (e) => e.channel === preferredChannel || e.channel === "card_machine",
+    );
+    if (channelMatch.length === 1) return channelMatch[0];
+    if (channelMatch.length > 1) return undefined;
+  }
+
+  return sameAmount.length === 1 ? sameAmount[0] : undefined;
+}
+
+export type ReconcileExtractOptions = {
+  /** Se true, baixa restante pendente com valor único correspondente. */
+  settlePendingRestante?: boolean;
+};
+
 /**
- * Concilia extrato do dia (3 fontes) com o Caixa.
+ * Concilia linhas de extrato (CSV ou API Rede) com o Caixa.
+ */
+export function reconcileExtractRows(
+  rows: ExtractRow[],
+  options: ReconcileExtractOptions = {},
+): {
+  ok: boolean;
+  results: ExtractMatchResult[];
+  matched: number;
+  settled: number;
+  unmatched: number;
+  error?: string;
+} {
+  if (rows.length === 0) {
+    return {
+      ok: false,
+      results: [],
+      matched: 0,
+      settled: 0,
+      unmatched: 0,
+      error: "Nenhuma linha útil no extrato",
+    };
+  }
+
+  const pool = listLedgerEntries();
+  const used = new Set<string>();
+  const results: ExtractMatchResult[] = [];
+  let matched = 0;
+  let settled = 0;
+  let unmatched = 0;
+
+  for (const row of rows) {
+    const available = pool.filter((e) => !used.has(e.id));
+    const paidCandidate = findPaidCandidate(row, available);
+
+    if (paidCandidate) {
+      if (paidCandidate.reconciledAt) {
+        used.add(paidCandidate.id);
+        results.push({
+          row,
+          status: "already_reconciled",
+          ledgerEntryId: paidCandidate.id,
+          message: "Já conciliado anteriormente",
+        });
+        continue;
+      }
+
+      markLedgerReconciled(paidCandidate.id);
+      used.add(paidCandidate.id);
+      matched += 1;
+      results.push({
+        row,
+        status: "matched",
+        ledgerEntryId: paidCandidate.id,
+        message: `Conciliado com ${paidCandidate.externalReference}`,
+      });
+      continue;
+    }
+
+    if (options.settlePendingRestante) {
+      const pendingAvailable = listPendingRestante().filter((e) => !used.has(e.id));
+      const pending = findPendingRestanteCandidate(row, pendingAvailable);
+      if (pending) {
+        const channel = mapSourceToChannel(row.source) ?? "card_machine";
+        const settledResult = settleRestanteManually({
+          reservationId: pending.reservationId,
+          amountCents: row.amountCents,
+          nsu: row.nsu || undefined,
+          channel: channel === "pix_conta" ? "pix_rede" : channel,
+        });
+
+        if (settledResult.ok && settledResult.entry) {
+          markLedgerReconciled(settledResult.entry.id);
+          used.add(settledResult.entry.id);
+          settled += 1;
+          matched += 1;
+          results.push({
+            row,
+            status: "matched",
+            ledgerEntryId: settledResult.entry.id,
+            message: `Restante baixado e conciliado (${channel})`,
+          });
+          continue;
+        }
+      }
+    }
+
+    unmatched += 1;
+    results.push({
+      row,
+      status: "unmatched",
+      ledgerEntryId: null,
+      message: `Sem correspondente${row.source ? ` (${row.source})` : ""}`,
+    });
+  }
+
+  return { ok: true, results, matched, settled, unmatched };
+}
+
+/**
+ * Concilia extrato CSV do dia (3 fontes) com o Caixa.
  */
 export function reconcileDailyExtract(csvText: string): {
   ok: boolean;
   results: ExtractMatchResult[];
   matched: number;
+  settled: number;
   unmatched: number;
   error?: string;
 } {
@@ -159,57 +341,11 @@ export function reconcileDailyExtract(csvText: string): {
       ok: false,
       results: [],
       matched: 0,
+      settled: 0,
       unmatched: 0,
       error: error instanceof Error ? error.message : "CSV inválido",
     };
   }
 
-  if (rows.length === 0) {
-    return { ok: false, results: [], matched: 0, unmatched: 0, error: "Nenhuma linha útil no extrato" };
-  }
-
-  const pool = listLedgerEntries();
-  const used = new Set<string>();
-  const results: ExtractMatchResult[] = [];
-  let matched = 0;
-  let unmatched = 0;
-
-  for (const row of rows) {
-    const available = pool.filter((e) => !used.has(e.id));
-    const candidate = findCandidateForRow(row, available);
-
-    if (!candidate) {
-      unmatched += 1;
-      results.push({
-        row,
-        status: "unmatched",
-        ledgerEntryId: null,
-        message: `Sem correspondente${row.source ? ` (${row.source})` : ""}`,
-      });
-      continue;
-    }
-
-    if (candidate.reconciledAt) {
-      used.add(candidate.id);
-      results.push({
-        row,
-        status: "already_reconciled",
-        ledgerEntryId: candidate.id,
-        message: "Já conciliado anteriormente",
-      });
-      continue;
-    }
-
-    markLedgerReconciled(candidate.id);
-    used.add(candidate.id);
-    matched += 1;
-    results.push({
-      row,
-      status: "matched",
-      ledgerEntryId: candidate.id,
-      message: `Conciliado com ${candidate.externalReference}`,
-    });
-  }
-
-  return { ok: true, results, matched, unmatched };
+  return reconcileExtractRows(rows, { settlePendingRestante: true });
 }
