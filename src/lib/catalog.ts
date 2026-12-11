@@ -19,6 +19,15 @@ const svc = (
 
 /** Catálogo Amanda — temporada Carneiros (valores base da tabela). */
 export const SERVICES: Service[] = [
+  // Teste de fluxo PIX — R$ 3,33 → sinal 30% = R$ 1,00
+  svc(
+    "teste",
+    "Teste",
+    "cabelo",
+    "Produto de teste do fluxo de sinal PIX (remover depois).",
+    333,
+  ),
+
   // Cabelo
   svc("escova", "Escova", "cabelo", "Finalização com movimento e brilho de verão.", 43000),
   svc(
