@@ -45,6 +45,75 @@ async function getAccessToken(): Promise<string> {
   return json.access_token;
 }
 
+function cobPathFor(txid: string): string {
+  const base = (process.env.ITAU_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
+  const cobBase = (process.env.ITAU_PIX_COB_PATH || "/pix_recebimentos/v2/cob").replace(/\/$/, "");
+  return `${base}${cobBase}/${encodeURIComponent(txid)}`;
+}
+
+export type ItauCobStatus = {
+  txid: string;
+  status: string;
+  paid: boolean;
+  amountCents: number | null;
+  paidAt: string | null;
+  endToEndId: string | null;
+};
+
+/**
+ * Consulta cobrança imediata (GET cob/{txid}) — usado para confirmar pagamento
+ * quando o webhook atrasa ou falha (ex.: mTLS de entrada no Vercel).
+ */
+export async function getItauCobStatus(txid: string): Promise<ItauCobStatus | null> {
+  if (!isItauConfigured() || !txid) return null;
+
+  try {
+    const token = await getAccessToken();
+    const response = await itauFetch(cobPathFor(txid), {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      console.error("[itau cob get]", response.status, text.slice(0, 300));
+      return null;
+    }
+
+    const json = (await response.json()) as {
+      txid?: string;
+      status?: string;
+      valor?: { original?: string };
+      pix?: Array<{
+        endToEndId?: string;
+        endToEndid?: string;
+        valor?: string;
+        horario?: string;
+      }>;
+    };
+
+    const paid = (json.status || "").toUpperCase() === "CONCLUIDA";
+    const pix = json.pix?.[0];
+    const valorRaw = pix?.valor || json.valor?.original;
+    const valor = valorRaw ? Number(String(valorRaw).replace(",", ".")) : NaN;
+
+    return {
+      txid: json.txid || txid,
+      status: json.status || "DESCONHECIDO",
+      paid,
+      amountCents: Number.isFinite(valor) ? Math.round(valor * 100) : null,
+      paidAt: pix?.horario || null,
+      endToEndId: pix?.endToEndId || pix?.endToEndid || null,
+    };
+  } catch (error) {
+    console.error("[itau cob get]", error);
+    return null;
+  }
+}
+
 /**
  * Cria cobrança PIX imediata (cob) com txid = externalReference.
  * Endpoint configurável — path padrão alinhado ao produto PIX Recebimentos.
@@ -70,18 +139,11 @@ export async function createItauCharge(input: CreateChargeInput): Promise<Create
 
   try {
     const token = await getAccessToken();
-    const base = (process.env.ITAU_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
     const pixKey = process.env.ITAU_PIX_KEY!;
     const valor = (input.amountCents / 100).toFixed(2);
     const txid = input.externalReference;
 
-    const cobBase = (process.env.ITAU_PIX_COB_PATH || "/pix_recebimentos/v2/cob").replace(
-      /\/$/,
-      "",
-    );
-    const cobPath = `${cobBase}/${encodeURIComponent(txid)}`;
-
-    const response = await itauFetch(`${base}${cobPath}`, {
+    const response = await itauFetch(cobPathFor(txid), {
       method: "PUT",
       headers: {
         Authorization: `Bearer ${token}`,

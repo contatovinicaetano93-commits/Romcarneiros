@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL } from "@/lib/format";
 
 type DepositResult = {
+  reservationId: string;
   paymentUrl: string | null;
   amountCents: number;
   live: boolean;
@@ -26,6 +27,9 @@ export function ReserveForm() {
   const [error, setError] = useState<string | null>(null);
   const [deposit, setDeposit] = useState<DepositResult | null>(null);
   const [whatsappUrl, setWhatsappUrl] = useState("");
+  const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [paidAt, setPaidAt] = useState<string | null>(null);
+  const [waitingPayment, setWaitingPayment] = useState(false);
 
   const selectedServices = useMemo(
     () => SERVICES.filter((s) => selected.includes(s.id)),
@@ -45,6 +49,55 @@ export function ReserveForm() {
       ? null
       : Math.round((estimateCents * OPERATION.depositPercent) / 100);
 
+  useEffect(() => {
+    if (!deposit?.reservationId || paymentConfirmed || !deposit.paymentUrl) return;
+
+    setWaitingPayment(true);
+    let cancelled = false;
+    let attempts = 0;
+
+    async function poll() {
+      attempts += 1;
+      try {
+        const response = await fetch(
+          `/api/reservations/${encodeURIComponent(deposit!.reservationId)}/deposit-status`,
+          { cache: "no-store" },
+        );
+        const json = (await response.json().catch(() => null)) as {
+          confirmed?: boolean;
+          deposit?: { paidAt?: string | null; amountCents?: number };
+        } | null;
+
+        if (cancelled) return;
+        if (json?.confirmed) {
+          setPaymentConfirmed(true);
+          setWaitingPayment(false);
+          setPaidAt(json.deposit?.paidAt ?? new Date().toISOString());
+          if (typeof json.deposit?.amountCents === "number") {
+            setDeposit((prev) =>
+              prev ? { ...prev, amountCents: json.deposit!.amountCents as number } : prev,
+            );
+          }
+          return;
+        }
+      } catch {
+        // Mantém polling — falha de rede temporária.
+      }
+
+      if (!cancelled && attempts < 120) {
+        window.setTimeout(poll, 2500);
+      } else if (!cancelled) {
+        setWaitingPayment(false);
+      }
+    }
+
+    const timer = window.setTimeout(poll, 1500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [deposit, paymentConfirmed]);
+
   function toggle(id: string) {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
@@ -60,6 +113,8 @@ export function ReserveForm() {
 
     setSending(true);
     setError(null);
+    setPaymentConfirmed(false);
+    setPaidAt(null);
 
     const payload = {
       customerName: name,
@@ -82,7 +137,8 @@ export function ReserveForm() {
       });
       const json = (await response.json().catch(() => null)) as {
         error?: string;
-        deposit?: DepositResult;
+        reservation?: { id?: string };
+        deposit?: Omit<DepositResult, "reservationId"> & { reservationId?: string };
       } | null;
 
       if (!response.ok || !json?.deposit) {
@@ -91,10 +147,22 @@ export function ReserveForm() {
         return;
       }
 
-      setDeposit(json.deposit);
-      if (json.deposit.paymentUrl) {
-        // Mantém a cliente na página com o PIX; WhatsApp fica como apoio.
-      } else {
+      const reservationId = json.deposit.reservationId || json.reservation?.id;
+      if (!reservationId) {
+        setError("Reserva criada sem identificador. Fale no WhatsApp.");
+        setSending(false);
+        return;
+      }
+
+      setDeposit({
+        reservationId,
+        paymentUrl: json.deposit.paymentUrl,
+        amountCents: json.deposit.amountCents,
+        live: json.deposit.live,
+        externalReference: json.deposit.externalReference,
+      });
+
+      if (!json.deposit.paymentUrl) {
         window.open(nextWhatsappUrl, "_blank", "noopener,noreferrer");
       }
     } catch {
@@ -102,6 +170,65 @@ export function ReserveForm() {
     } finally {
       setSending(false);
     }
+  }
+
+  function formatPaidAt(iso: string | null): string {
+    if (!iso) return "";
+    try {
+      return new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(iso));
+    } catch {
+      return iso;
+    }
+  }
+
+  if (paymentConfirmed && deposit) {
+    return (
+      <div className="space-y-5 rounded-2xl bg-foam p-6 shadow-sm md:p-8">
+        <div className="flex flex-col items-center text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-olive text-2xl font-bold text-foam">
+            ✓
+          </span>
+          <h2 className="mt-4 font-sans text-2xl font-bold text-ink">Pagamento realizado!</h2>
+          <p className="mt-2 text-sm text-ink/60">Seu sinal foi confirmado. Reserva garantida.</p>
+        </div>
+
+        <div className="rounded-2xl border border-ink/10 bg-mist px-4 py-4 text-sm text-ink">
+          <p>
+            <span className="text-ink/50">Valor</span>
+            <br />
+            <strong>{formatBRL(deposit.amountCents)} via Pix</strong>
+          </p>
+          <p className="mt-3">
+            <span className="text-ink/50">Para</span>
+            <br />
+            <strong>Rom Carneiros</strong>
+          </p>
+          {paidAt ? (
+            <p className="mt-3">
+              <span className="text-ink/50">Data</span>
+              <br />
+              <strong>{formatPaidAt(paidAt)}</strong>
+            </p>
+          ) : null}
+        </div>
+
+        <a
+          href={whatsappUrl || `https://wa.me/${brand.whatsappE164}`}
+          className="cta-green inline-flex w-full items-center justify-center rounded-full px-5 py-3 text-sm font-semibold"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Falar no WhatsApp da operação
+        </a>
+      </div>
+    );
   }
 
   return (
@@ -213,7 +340,7 @@ export function ReserveForm() {
 
       <button
         type="submit"
-        disabled={selected.length === 0 || sending}
+        disabled={selected.length === 0 || sending || Boolean(deposit?.paymentUrl)}
         className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
       >
         {sending ? "Registrando…" : `Continuar com sinal de ${OPERATION.depositPercent}%`}
@@ -251,6 +378,11 @@ export function ReserveForm() {
               >
                 Copiar PIX
               </button>
+              <p className="text-xs text-ink/55">
+                {waitingPayment
+                  ? "Aguardando confirmação do pagamento…"
+                  : "Pague o PIX e deixe esta tela aberta — avisamos assim que confirmar."}
+              </p>
             </div>
           ) : (
             <a

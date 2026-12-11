@@ -61,15 +61,24 @@ async function hydrateFromDb(): Promise<void> {
   store.hydrated = true;
 }
 
-/** Garante snapshot em memória (e hidrata do Postgres se DATABASE_URL existir). */
+/**
+ * Garante snapshot em memória.
+ * Com DATABASE_URL, sempre relê o Postgres — no Vercel a memória aquecida
+ * ficava stale e o painel não via sinal pago por outro isolate.
+ */
 export async function ensureStoreReady(): Promise<void> {
   const store = memory();
-  if (store.hydrated) return;
-  if (!store.hydrating) {
-    store.hydrating = hydrateFromDb().finally(() => {
-      store.hydrating = null;
-    });
+  if (!hasDatabaseUrl()) {
+    store.hydrated = true;
+    return;
   }
+  if (store.hydrating) {
+    await store.hydrating;
+    return;
+  }
+  store.hydrating = hydrateFromDb().finally(() => {
+    store.hydrating = null;
+  });
   await store.hydrating;
 }
 
