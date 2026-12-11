@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { signOutAdmin } from "@/app/admin/actions";
+import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { getBrand } from "@/lib/brand";
 import { OPERATION } from "@/lib/constants";
 import { formatDate } from "@/lib/format";
@@ -9,12 +10,15 @@ export function AdminTopbar() {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 bg-foam/80 px-4 py-3 backdrop-blur md:px-10">
-      <div>
-        <p className="text-sm font-semibold text-ink">{OPERATION.unitName}</p>
-        <p className="text-xs text-ink/50">
-          {OPERATION.city} · {formatDate(OPERATION.startDate)} – {formatDate(OPERATION.endDate)} ·{" "}
-          {OPERATION.openHour}h–{OPERATION.closeHour}h
-        </p>
+      <div className="flex min-w-0 items-center gap-3">
+        <AdminMobileNav />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">{OPERATION.unitName}</p>
+          <p className="text-xs text-ink/50">
+            {OPERATION.city} · {formatDate(OPERATION.startDate)} – {formatDate(OPERATION.endDate)} ·{" "}
+            {OPERATION.openHour}h–{OPERATION.closeHour}h
+          </p>
+        </div>
       </div>
       <div className="flex items-center gap-2">
         <Link
