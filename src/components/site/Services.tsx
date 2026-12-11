@@ -13,10 +13,6 @@ export function Services() {
         <h2 className="mt-3 max-w-xl font-sans text-3xl font-bold tracking-tight text-ink md:text-5xl">
           O que você encontra na temporada
         </h2>
-        <p className="mt-4 max-w-lg text-ink/60">
-          Tabela Amanda: 26–30/12 e 02/01 no valor da lista; 31/12 com +20%. Sinal de 30% — o
-          restante no local.
-        </p>
 
         <div className="mt-14 grid gap-12 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-14">
           {SERVICE_CATEGORIES.map((category) => {
