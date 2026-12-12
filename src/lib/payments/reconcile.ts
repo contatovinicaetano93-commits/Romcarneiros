@@ -20,14 +20,18 @@ export type ItauPaymentEvent = {
   channel?: PaymentChannel;
 };
 
-function ensureRestanteEntry(reservationId: string, totalCents: number, depositCents: number) {
+async function ensureRestanteEntry(
+  reservationId: string,
+  totalCents: number,
+  depositCents: number,
+) {
   const externalReference = balanceExternalReference(reservationId);
   if (findLedgerByExternalReference(externalReference)) return;
 
   const amountCents = Math.max(totalCents - depositCents, 0);
   if (amountCents <= 0) return;
 
-  addLedgerEntry({
+  await addLedgerEntry({
     id: `led_${Date.now()}_rest`,
     reservationId,
     kind: "restante",
@@ -49,11 +53,11 @@ export { ensureRestanteEntry };
  * Aplica evento de pagamento (webhook Itaú/Rede ou conciliação) ao ledger e à reserva.
  * `externalReference` / txid no formato gerado por toPixTxid.
  */
-export function applyItauPaymentEvent(event: ItauPaymentEvent): {
+export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
   ok: boolean;
   entry?: LedgerEntry;
   error?: string;
-} {
+}> {
   const entry =
     findLedgerByTxid(event.externalReference) ||
     (event.providerPaymentId ? findLedgerByTxid(event.providerPaymentId) : undefined);
@@ -64,7 +68,7 @@ export function applyItauPaymentEvent(event: ItauPaymentEvent): {
 
   const paidAt = event.status === "paid" ? (event.paidAt ?? new Date().toISOString()) : null;
 
-  const updated = updateLedgerStatus(entry.id, event.status, {
+  const updated = await updateLedgerStatus(entry.id, event.status, {
     paidAt,
     nsu: event.nsu ?? entry.nsu,
     providerPaymentId: event.providerPaymentId ?? entry.providerPaymentId,
@@ -77,13 +81,13 @@ export function applyItauPaymentEvent(event: ItauPaymentEvent): {
   }
 
   if (event.status === "paid" && updated.kind === "sinal") {
-    updateReservation(updated.reservationId, {
+    await updateReservation(updated.reservationId, {
       status: "confirmed",
       depositCents: event.amountCents ?? updated.amountCents,
     });
     const reservation = getReservation(updated.reservationId);
     if (reservation?.totalCents != null) {
-      ensureRestanteEntry(
+      await ensureRestanteEntry(
         updated.reservationId,
         reservation.totalCents,
         event.amountCents ?? updated.amountCents,
@@ -94,12 +98,12 @@ export function applyItauPaymentEvent(event: ItauPaymentEvent): {
   if (event.status === "paid" && updated.kind === "restante") {
     const reservation = getReservation(updated.reservationId);
     if (reservation && (reservation.status === "confirmed" || reservation.status === "pending_deposit")) {
-      updateReservation(updated.reservationId, { status: "completed" });
+      await updateReservation(updated.reservationId, { status: "completed" });
     }
   }
 
   if (event.status === "refunded" && updated.kind === "sinal") {
-    updateReservation(updated.reservationId, {
+    await updateReservation(updated.reservationId, {
       status: "cancelled",
       depositCents: 0,
     });

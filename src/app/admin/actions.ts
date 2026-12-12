@@ -64,7 +64,7 @@ export async function settleRestanteAction(formData: FormData) {
     amountCents = Math.round(value * 100);
   }
 
-  const result = settleRestanteManually({
+  const result = await settleRestanteManually({
     reservationId,
     amountCents,
     nsu: nsu || undefined,
@@ -99,7 +99,7 @@ export async function importExtractAction(formData: FormData) {
     redirect(`/admin/caixa?extrato=erro&msg=${encodeURIComponent("Cole ou envie o CSV do dia")}`);
   }
 
-  const result = reconcileDailyExtract(csvText);
+  const result = await reconcileDailyExtract(csvText);
   if (!result.ok) {
     redirect(
       `/admin/caixa?extrato=erro&msg=${encodeURIComponent(result.error ?? "Falha na conciliação")}`,
@@ -153,7 +153,7 @@ export async function saveServicePricesAction(formData: FormData) {
       redirect(`/admin/servicos?erro=${encodeURIComponent(`Duração inválida em ${service.name}`)}`);
     }
 
-    setServicePriceOverride(service.id, {
+    await setServicePriceOverride(service.id, {
       priceCents,
       durationMinutes:
         durationMinutes != null && Number.isFinite(durationMinutes)

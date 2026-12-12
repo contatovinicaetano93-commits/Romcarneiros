@@ -36,7 +36,7 @@ export async function GET(_request: Request, context: RouteContext) {
   if (status !== "paid" && reservation.depositExternalReference) {
     const cob = await getItauCobStatus(reservation.depositExternalReference);
     if (cob?.paid) {
-      const result = applyItauPaymentEvent({
+      const result = await applyItauPaymentEvent({
         status: "paid",
         externalReference: reservation.depositExternalReference,
         providerPaymentId: cob.endToEndId || cob.txid,

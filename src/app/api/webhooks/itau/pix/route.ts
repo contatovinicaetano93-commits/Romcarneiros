@@ -41,7 +41,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true, applied: 0, warning: "pix[] vazio ou sem txid" });
     }
 
-    const results = events.map((event) => applyItauPaymentEvent(event));
+    const results = [];
+    for (const event of events) {
+      results.push(await applyItauPaymentEvent(event));
+    }
     const failed = results.filter((r) => !r.ok);
     return NextResponse.json({
       received: true,
@@ -75,7 +78,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Status inválido" }, { status: 400 });
   }
 
-  const result = applyItauPaymentEvent({
+  const result = await applyItauPaymentEvent({
     status,
     externalReference: normalized.externalReference,
     providerPaymentId: normalized.providerPaymentId,

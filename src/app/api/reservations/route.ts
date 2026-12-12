@@ -81,7 +81,7 @@ export async function POST(request: Request) {
     createdAt: new Date().toISOString(),
   };
 
-  addReservation(reservation);
+  await addReservation(reservation);
 
   const ledgerEntry: LedgerEntry = {
     id: `led_${Date.now()}`,
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     reconciledAt: null,
     createdAt: new Date().toISOString(),
   };
-  addLedgerEntry(ledgerEntry);
+  await addLedgerEntry(ledgerEntry);
 
   return NextResponse.json(
     {

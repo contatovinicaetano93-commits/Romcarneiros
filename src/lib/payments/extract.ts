@@ -225,17 +225,17 @@ export type ReconcileExtractOptions = {
 /**
  * Concilia linhas de extrato (CSV ou API Rede) com o Caixa.
  */
-export function reconcileExtractRows(
+export async function reconcileExtractRows(
   rows: ExtractRow[],
   options: ReconcileExtractOptions = {},
-): {
+): Promise<{
   ok: boolean;
   results: ExtractMatchResult[];
   matched: number;
   settled: number;
   unmatched: number;
   error?: string;
-} {
+}> {
   if (rows.length === 0) {
     return {
       ok: false,
@@ -270,7 +270,7 @@ export function reconcileExtractRows(
         continue;
       }
 
-      markLedgerReconciled(paidCandidate.id);
+      await markLedgerReconciled(paidCandidate.id);
       used.add(paidCandidate.id);
       matched += 1;
       results.push({
@@ -287,7 +287,7 @@ export function reconcileExtractRows(
       const pending = findPendingRestanteCandidate(row, pendingAvailable);
       if (pending) {
         const channel = mapSourceToChannel(row.source) ?? "card_machine";
-        const settledResult = settleRestanteManually({
+        const settledResult = await settleRestanteManually({
           reservationId: pending.reservationId,
           amountCents: row.amountCents,
           nsu: row.nsu || undefined,
@@ -295,7 +295,7 @@ export function reconcileExtractRows(
         });
 
         if (settledResult.ok && settledResult.entry) {
-          markLedgerReconciled(settledResult.entry.id);
+          await markLedgerReconciled(settledResult.entry.id);
           used.add(settledResult.entry.id);
           settled += 1;
           matched += 1;
@@ -325,14 +325,14 @@ export function reconcileExtractRows(
 /**
  * Concilia extrato CSV do dia (3 fontes) com o Caixa.
  */
-export function reconcileDailyExtract(csvText: string): {
+export async function reconcileDailyExtract(csvText: string): Promise<{
   ok: boolean;
   results: ExtractMatchResult[];
   matched: number;
   settled: number;
   unmatched: number;
   error?: string;
-} {
+}> {
   let rows: ExtractRow[];
   try {
     rows = parseExtractCsv(csvText);

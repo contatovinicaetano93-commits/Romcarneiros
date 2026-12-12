@@ -12,6 +12,7 @@ type MemoryStore = {
   servicePrices: Record<string, ServicePriceOverride>;
   hydrated: boolean;
   hydrating: Promise<void> | null;
+  hydrateGeneration: number;
 };
 
 declare global {
@@ -27,9 +28,17 @@ function memory(): MemoryStore {
       servicePrices: {},
       hydrated: false,
       hydrating: null,
+      hydrateGeneration: 0,
     };
   }
   return globalThis.__romStore;
+}
+
+function parseJsonPayload<T>(raw: unknown): T {
+  if (raw && typeof raw === "object") {
+    return raw as T;
+  }
+  return JSON.parse(String(raw)) as T;
 }
 
 async function hydrateFromDb(): Promise<void> {
@@ -39,6 +48,7 @@ async function hydrateFromDb(): Promise<void> {
     return;
   }
 
+  const generation = ++memory().hydrateGeneration;
   await ensureSchema();
   const [reservations, ledger, prices] = await Promise.all([
     sql`SELECT payload FROM reservations`,
@@ -47,8 +57,13 @@ async function hydrateFromDb(): Promise<void> {
   ]);
 
   const store = memory();
-  store.reservations = reservations.map((row) => JSON.parse(String(row.payload)) as Reservation);
-  store.ledger = ledger.map((row) => JSON.parse(String(row.payload)) as LedgerEntry);
+  // Outra hidratação mais nova já começou — não sobrescrever.
+  if (generation !== store.hydrateGeneration) {
+    return;
+  }
+
+  store.reservations = reservations.map((row) => parseJsonPayload<Reservation>(row.payload));
+  store.ledger = ledger.map((row) => parseJsonPayload<LedgerEntry>(row.payload));
   store.servicePrices = Object.fromEntries(
     prices.map((row) => [
       String(row.service_id),
@@ -63,8 +78,8 @@ async function hydrateFromDb(): Promise<void> {
 
 /**
  * Garante snapshot em memória.
- * Com DATABASE_URL, sempre relê o Postgres — no Vercel a memória aquecida
- * ficava stale e o painel não via sinal pago por outro isolate.
+ * Com DATABASE_URL, sempre relê o Postgres — no Vercel cada isolate
+ * precisa do snapshot fresco; escritas agora aguardam o banco.
  */
 export async function ensureStoreReady(): Promise<void> {
   const store = memory();
@@ -72,13 +87,26 @@ export async function ensureStoreReady(): Promise<void> {
     store.hydrated = true;
     return;
   }
+
+  // Se já há hidratação em curso, espera; se falhou, tenta de novo abaixo.
   if (store.hydrating) {
-    await store.hydrating;
-    return;
+    try {
+      await store.hydrating;
+      if (store.hydrated) return;
+    } catch {
+      // segue para nova tentativa
+    }
   }
-  store.hydrating = hydrateFromDb().finally(() => {
-    store.hydrating = null;
-  });
+
+  store.hydrated = false;
+  store.hydrating = hydrateFromDb()
+    .catch((error) => {
+      console.error("[store] falha ao hidratar do Postgres", error);
+      throw error;
+    })
+    .finally(() => {
+      store.hydrating = null;
+    });
   await store.hydrating;
 }
 
@@ -124,6 +152,46 @@ export function isStoreDurable(): boolean {
   return hasDatabaseUrl();
 }
 
+/** Contagens diretas no Postgres (diagnóstico — não usa memória). */
+export async function getDurableStoreCounts(): Promise<{
+  durable: boolean;
+  reservations: number | null;
+  ledger: number | null;
+  prices: number | null;
+  error?: string;
+}> {
+  if (!hasDatabaseUrl()) {
+    return { durable: false, reservations: null, ledger: null, prices: null };
+  }
+  try {
+    const sql = getSql();
+    if (!sql) {
+      return { durable: false, reservations: null, ledger: null, prices: null };
+    }
+    await ensureSchema();
+    const [row] = await sql`
+      SELECT
+        (SELECT COUNT(*)::int FROM reservations) AS reservations,
+        (SELECT COUNT(*)::int FROM ledger_entries) AS ledger,
+        (SELECT COUNT(*)::int FROM service_prices) AS prices
+    `;
+    return {
+      durable: true,
+      reservations: Number(row?.reservations ?? 0),
+      ledger: Number(row?.ledger ?? 0),
+      prices: Number(row?.prices ?? 0),
+    };
+  } catch (error) {
+    return {
+      durable: true,
+      reservations: null,
+      ledger: null,
+      prices: null,
+      error: error instanceof Error ? error.message : "db_error",
+    };
+  }
+}
+
 export function listReservations(): Reservation[] {
   return [...memory().reservations].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -132,22 +200,22 @@ export function getReservation(id: string): Reservation | undefined {
   return memory().reservations.find((r) => r.id === id);
 }
 
-export function addReservation(reservation: Reservation): Reservation {
+export async function addReservation(reservation: Reservation): Promise<Reservation> {
   memory().reservations.unshift(reservation);
-  void upsertReservationRow(reservation);
+  await upsertReservationRow(reservation);
   return reservation;
 }
 
-export function updateReservation(
+export async function updateReservation(
   id: string,
   patch: Partial<
     Pick<Reservation, "status" | "depositCents" | "totalCents" | "depositExternalReference">
   >,
-): Reservation | undefined {
+): Promise<Reservation | undefined> {
   const current = memory().reservations.find((r) => r.id === id);
   if (!current) return undefined;
   Object.assign(current, patch);
-  void upsertReservationRow(current);
+  await upsertReservationRow(current);
   return current;
 }
 
@@ -155,9 +223,9 @@ export function listLedgerEntries(): LedgerEntry[] {
   return [...memory().ledger].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-export function addLedgerEntry(entry: LedgerEntry): LedgerEntry {
+export async function addLedgerEntry(entry: LedgerEntry): Promise<LedgerEntry> {
   memory().ledger.unshift(entry);
-  void upsertLedgerRow(entry);
+  await upsertLedgerRow(entry);
   return entry;
 }
 
@@ -176,7 +244,7 @@ export function findLedgerByTxid(txid: string): LedgerEntry | undefined {
   );
 }
 
-export function updateLedgerStatus(
+export async function updateLedgerStatus(
   id: string,
   status: PaymentStatus,
   extras?: {
@@ -187,7 +255,7 @@ export function updateLedgerStatus(
     amountCents?: number;
     reconciledAt?: string | null;
   },
-): LedgerEntry | undefined {
+): Promise<LedgerEntry | undefined> {
   const entry = memory().ledger.find((e) => e.id === id);
   if (!entry) return undefined;
   entry.status = status;
@@ -199,7 +267,7 @@ export function updateLedgerStatus(
   if (extras?.channel !== undefined) entry.channel = extras.channel;
   if (extras?.amountCents !== undefined) entry.amountCents = extras.amountCents;
   if (extras?.reconciledAt !== undefined) entry.reconciledAt = extras.reconciledAt;
-  void upsertLedgerRow(entry);
+  await upsertLedgerRow(entry);
   return entry;
 }
 
@@ -213,14 +281,14 @@ export function listPendingRestante(): LedgerEntry[] {
   return listLedgerEntries().filter((e) => e.kind === "restante" && e.status === "pending");
 }
 
-export function markLedgerReconciled(
+export async function markLedgerReconciled(
   id: string,
   reconciledAt = new Date().toISOString(),
-): LedgerEntry | undefined {
+): Promise<LedgerEntry | undefined> {
   const entry = memory().ledger.find((e) => e.id === id);
   if (!entry) return undefined;
   entry.reconciledAt = reconciledAt;
-  void upsertLedgerRow(entry);
+  await upsertLedgerRow(entry);
   return entry;
 }
 
@@ -238,12 +306,12 @@ export function getServicePriceOverrides(): Record<string, ServicePriceOverride>
   return { ...memory().servicePrices };
 }
 
-export function setServicePriceOverride(
+export async function setServicePriceOverride(
   serviceId: string,
   override: ServicePriceOverride,
-): ServicePriceOverride {
+): Promise<ServicePriceOverride> {
   memory().servicePrices[serviceId] = override;
-  void upsertServicePriceRow(serviceId, override);
+  await upsertServicePriceRow(serviceId, override);
   return override;
 }
 

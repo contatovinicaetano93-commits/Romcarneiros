@@ -22,11 +22,11 @@ export type SettleRestanteInput = {
  * - card_machine → crédito/débito (concilia no extrato diário)
  * - pix_rede → PIX pago na maquininha Rede
  */
-export function settleRestanteManually(input: SettleRestanteInput): {
+export async function settleRestanteManually(input: SettleRestanteInput): Promise<{
   ok: boolean;
   entry?: LedgerEntry;
   error?: string;
-} {
+}> {
   const reservation = getReservation(input.reservationId);
   if (!reservation) {
     return { ok: false, error: "Reserva não encontrada" };
@@ -53,7 +53,7 @@ export function settleRestanteManually(input: SettleRestanteInput): {
       };
     }
 
-    entry = addLedgerEntry({
+    entry = await addLedgerEntry({
       id: `led_${Date.now()}_rest`,
       reservationId: input.reservationId,
       kind: "restante",
@@ -70,7 +70,7 @@ export function settleRestanteManually(input: SettleRestanteInput): {
   }
 
   const amountCents = input.amountCents ?? entry.amountCents;
-  const updated = updateLedgerStatus(entry.id, "paid", {
+  const updated = await updateLedgerStatus(entry.id, "paid", {
     paidAt: new Date().toISOString(),
     nsu: input.nsu?.trim() || entry.nsu,
     channel,
@@ -81,6 +81,6 @@ export function settleRestanteManually(input: SettleRestanteInput): {
     return { ok: false, error: "Falha ao baixar o restante" };
   }
 
-  updateReservation(input.reservationId, { status: "completed" });
+  await updateReservation(input.reservationId, { status: "completed" });
   return { ok: true, entry: updated };
 }

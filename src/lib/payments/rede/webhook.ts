@@ -38,13 +38,12 @@ export async function applyRedePixWebhook(body: RedePixWebhookBody): Promise<{
   if (hasRefundPixEvent(body.events)) {
     const tid = body.data?.id?.trim();
     if (!tid) return { ok: false, error: "Refund PIX sem TID" };
-    const result = applyItauPaymentEvent({
+    return applyItauPaymentEvent({
       status: "refunded",
       externalReference: tid,
       providerPaymentId: tid,
       channel: "pix_rede",
     });
-    return result;
   }
 
   if (!hasPaidPixEvent(body.events)) {
@@ -69,7 +68,7 @@ export async function applyRedePixWebhook(body: RedePixWebhookBody): Promise<{
   }
 
   if (reference) {
-    const byRef = applyItauPaymentEvent({
+    const byRef = await applyItauPaymentEvent({
       status: "paid",
       externalReference: reference,
       providerPaymentId: tid || reference,
@@ -85,7 +84,7 @@ export async function applyRedePixWebhook(body: RedePixWebhookBody): Promise<{
     const pending = listPendingRestante().filter((e) => e.amountCents === amountCents);
     if (pending.length === 1) {
       const only = pending[0]!;
-      const settled = settleRestanteManually({
+      const settled = await settleRestanteManually({
         reservationId: only.reservationId,
         amountCents,
         nsu,

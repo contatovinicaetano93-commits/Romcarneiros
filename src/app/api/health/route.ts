@@ -2,9 +2,13 @@ import { NextResponse } from "next/server";
 import { isItauConfigured } from "@/lib/payments/itau/client";
 import { hasItauMtls } from "@/lib/payments/itau/mtls";
 import { isRedeConfigured, isRedeSalesConfigured } from "@/lib/payments/rede/client";
-import { isStoreDurable } from "@/lib/store";
+import { getDurableStoreCounts, isStoreDurable } from "@/lib/store";
 
-export function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const store = await getDurableStoreCounts();
+
   return NextResponse.json({
     ok: true,
     service: "rom-carneiros",
@@ -34,6 +38,7 @@ export function GET() {
         process.env.NEXT_PUBLIC_WHATSAPP &&
           process.env.NEXT_PUBLIC_WHATSAPP.replace(/\D/g, "") !== "5581999999999",
       ),
+      store,
     },
     webhooks: {
       itauRegister: "/api/webhooks/itau",
