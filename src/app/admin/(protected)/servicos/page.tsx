@@ -1,12 +1,16 @@
 import { saveServicePricesAction } from "@/app/admin/actions";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { formatPriceInput, listPricedServices } from "@/lib/pricing";
+import { ensureStoreReady } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
 
 export default async function ServicosAdminPage({
   searchParams,
 }: {
   searchParams: Promise<{ ok?: string; erro?: string }>;
 }) {
+  await ensureStoreReady();
   const params = await searchParams;
   const services = listPricedServices();
 

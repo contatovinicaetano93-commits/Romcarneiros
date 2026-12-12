@@ -3,14 +3,17 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { formatBRL } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { OPERATION } from "@/lib/constants";
-import { findPendingRestante, listReservations } from "@/lib/store";
+import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
 
 function suggestedRestanteCents(totalCents: number | null, depositCents: number): number | null {
   if (totalCents == null) return null;
   return Math.max(totalCents - depositCents, 0);
 }
 
-export default function ReservasPage() {
+export default async function ReservasPage() {
+  await ensureStoreReady();
   const reservations = listReservations();
 
   return (

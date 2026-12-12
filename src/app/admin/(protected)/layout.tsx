@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { hasAdminSession } from "@/lib/admin-auth";
 import { ensureStoreReady } from "@/lib/store";
 
+export const dynamic = "force-dynamic";
+
 export default async function ProtectedAdminLayout({ children }: { children: ReactNode }) {
+  // Hidratação também roda em cada page — o App Router pode paralelizar layout+page.
   await ensureStoreReady();
 
   if (!(await hasAdminSession())) {

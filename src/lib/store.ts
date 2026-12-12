@@ -11,8 +11,8 @@ type MemoryStore = {
   ledger: LedgerEntry[];
   servicePrices: Record<string, ServicePriceOverride>;
   hydrated: boolean;
-  hydrating: Promise<void> | null;
-  hydrateGeneration: number;
+  /** Fila serializada de hidratações — evita race entre isolates/requests. */
+  hydrateChain: Promise<void>;
 };
 
 declare global {
@@ -27,8 +27,7 @@ function memory(): MemoryStore {
       ledger: [],
       servicePrices: {},
       hydrated: false,
-      hydrating: null,
-      hydrateGeneration: 0,
+      hydrateChain: Promise.resolve(),
     };
   }
   return globalThis.__romStore;
@@ -41,29 +40,41 @@ function parseJsonPayload<T>(raw: unknown): T {
   return JSON.parse(String(raw)) as T;
 }
 
-async function hydrateFromDb(): Promise<void> {
+async function hydrateFromDbOnce(): Promise<void> {
   const sql = getSql();
   if (!sql) {
     memory().hydrated = true;
     return;
   }
 
-  const generation = ++memory().hydrateGeneration;
   await ensureSchema();
   const [reservations, ledger, prices] = await Promise.all([
-    sql`SELECT payload FROM reservations`,
-    sql`SELECT payload FROM ledger_entries`,
+    sql`SELECT id, payload FROM reservations`,
+    sql`SELECT id, payload FROM ledger_entries`,
     sql`SELECT service_id, price_cents, duration_minutes FROM service_prices`,
   ]);
 
   const store = memory();
-  // Outra hidratação mais nova já começou — não sobrescrever.
-  if (generation !== store.hydrateGeneration) {
-    return;
+  const parsedReservations: Reservation[] = [];
+  for (const row of reservations) {
+    try {
+      parsedReservations.push(parseJsonPayload<Reservation>(row.payload));
+    } catch (error) {
+      console.error("[store] payload inválido em reservations", row.id, error);
+    }
   }
 
-  store.reservations = reservations.map((row) => parseJsonPayload<Reservation>(row.payload));
-  store.ledger = ledger.map((row) => parseJsonPayload<LedgerEntry>(row.payload));
+  const parsedLedger: LedgerEntry[] = [];
+  for (const row of ledger) {
+    try {
+      parsedLedger.push(parseJsonPayload<LedgerEntry>(row.payload));
+    } catch (error) {
+      console.error("[store] payload inválido em ledger_entries", row.id, error);
+    }
+  }
+
+  store.reservations = parsedReservations;
+  store.ledger = parsedLedger;
   store.servicePrices = Object.fromEntries(
     prices.map((row) => [
       String(row.service_id),
@@ -74,12 +85,18 @@ async function hydrateFromDb(): Promise<void> {
     ]),
   );
   store.hydrated = true;
+
+  // Se o COUNT no banco diverge do que parseamos, tenta uma segunda leitura.
+  if (parsedReservations.length === 0 && reservations.length > 0) {
+    console.error("[store] SELECT retornou linhas mas parse ficou vazio — relendo");
+    const [retry] = await Promise.all([sql`SELECT payload FROM reservations`]);
+    store.reservations = retry.map((row) => parseJsonPayload<Reservation>(row.payload));
+  }
 }
 
 /**
  * Garante snapshot em memória.
- * Com DATABASE_URL, sempre relê o Postgres — no Vercel cada isolate
- * precisa do snapshot fresco; escritas agora aguardam o banco.
+ * Hidratações são serializadas (fila) para não se anularem no Vercel.
  */
 export async function ensureStoreReady(): Promise<void> {
   const store = memory();
@@ -88,26 +105,12 @@ export async function ensureStoreReady(): Promise<void> {
     return;
   }
 
-  // Se já há hidratação em curso, espera; se falhou, tenta de novo abaixo.
-  if (store.hydrating) {
-    try {
-      await store.hydrating;
-      if (store.hydrated) return;
-    } catch {
-      // segue para nova tentativa
-    }
-  }
-
-  store.hydrated = false;
-  store.hydrating = hydrateFromDb()
-    .catch((error) => {
-      console.error("[store] falha ao hidratar do Postgres", error);
-      throw error;
-    })
-    .finally(() => {
-      store.hydrating = null;
-    });
-  await store.hydrating;
+  const run = store.hydrateChain.then(() => hydrateFromDbOnce());
+  // Mantém a fila viva mesmo se uma tentativa falhar.
+  store.hydrateChain = run.catch((error) => {
+    console.error("[store] falha ao hidratar do Postgres", error);
+  });
+  await run;
 }
 
 async function upsertReservationRow(reservation: Reservation): Promise<void> {
