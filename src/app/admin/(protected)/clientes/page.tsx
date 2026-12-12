@@ -1,8 +1,11 @@
 import { PageHeader } from "@/components/admin/PageHeader";
 import { formatDate } from "@/lib/format";
-import { listCustomersFromReservations } from "@/lib/store";
+import { ensureStoreReady, listCustomersFromReservations } from "@/lib/store";
 
-export default function ClientesPage() {
+export const dynamic = "force-dynamic";
+
+export default async function ClientesPage() {
+  await ensureStoreReady();
   const customers = listCustomersFromReservations();
 
   return (

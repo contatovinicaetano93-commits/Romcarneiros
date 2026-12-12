@@ -1,9 +1,12 @@
 import { AgendaBoard } from "@/components/admin/AgendaBoard";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { OPERATION } from "@/lib/constants";
-import { listReservations } from "@/lib/store";
+import { ensureStoreReady, listReservations } from "@/lib/store";
 
-export default function AdminAgendaPage() {
+export const dynamic = "force-dynamic";
+
+export default async function AdminAgendaPage() {
+  await ensureStoreReady();
   const reservations = listReservations().filter(
     (r) => r.status !== "cancelled" && r.status !== "no_show",
   );

@@ -12,7 +12,14 @@ import {
 } from "@/lib/labels";
 import { isRedeSalesConfigured } from "@/lib/payments/rede/client";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
-import { getReservation, listLedgerEntries, listPendingRestante } from "@/lib/store";
+import {
+  ensureStoreReady,
+  getReservation,
+  listLedgerEntries,
+  listPendingRestante,
+} from "@/lib/store";
+
+export const dynamic = "force-dynamic";
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -23,6 +30,7 @@ export default async function CaixaPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await ensureStoreReady();
   const params = await searchParams;
   const entries = listLedgerEntries();
   const pendingRestante = listPendingRestante();
