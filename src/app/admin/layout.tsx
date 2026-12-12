@@ -4,6 +4,8 @@ import { AdminMobileBottomNav } from "@/components/admin/AdminMobileBottomNav";
 import { AdminTopbar } from "@/components/admin/AdminTopbar";
 import { Sidebar } from "@/components/admin/Sidebar";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Operação",
   robots: { index: false, follow: false },

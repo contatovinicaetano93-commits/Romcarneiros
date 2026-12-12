@@ -51,7 +51,7 @@ export async function syncRedeSalesForDate(dateIso: string): Promise<{
   }
 
   const rows = redeSalesToExtractRows(fetched.rows);
-  const result = reconcileExtractRows(rows, { settlePendingRestante: true });
+  const result = await reconcileExtractRows(rows, { settlePendingRestante: true });
 
   return {
     ok: result.ok,
