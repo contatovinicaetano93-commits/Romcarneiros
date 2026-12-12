@@ -3,6 +3,7 @@ import { hasAdminSession } from "@/lib/admin-auth";
 import { isOperationOpenDate } from "@/lib/constants";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
+import { assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
   addReservation,
@@ -50,6 +51,17 @@ export async function POST(request: Request) {
     );
   }
 
+  const startTime = body.startTime?.trim() || "10:00";
+  const slotCheck = assertSlotAvailable({
+    date: body.date,
+    startTime,
+    serviceIds: body.serviceIds,
+    reservations: listReservations(),
+  });
+  if (!slotCheck.ok) {
+    return NextResponse.json({ error: slotCheck.error }, { status: 409 });
+  }
+
   const reservationId = `res_${Date.now()}`;
   const totalCents = body.totalCents ?? sumServicesTotalCents(body.serviceIds, body.date);
   const depositCents = depositFromTotalCents(totalCents);
@@ -72,7 +84,7 @@ export async function POST(request: Request) {
     customerEmail: body.customerEmail,
     serviceIds: body.serviceIds,
     date: body.date,
-    startTime: body.startTime ?? "10:00",
+    startTime,
     status: "pending_deposit",
     depositCents,
     totalCents,
@@ -80,6 +92,18 @@ export async function POST(request: Request) {
     notes: body.notes,
     createdAt: new Date().toISOString(),
   };
+
+  // Relê o banco e revalida (corrida entre dois clientes / isolates).
+  await ensureStoreReady();
+  const slotRecheck = assertSlotAvailable({
+    date: body.date,
+    startTime,
+    serviceIds: body.serviceIds,
+    reservations: listReservations(),
+  });
+  if (!slotRecheck.ok) {
+    return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
+  }
 
   await addReservation(reservation);
 

@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { isOperationOpenDate } from "@/lib/constants";
+import { listAvailableSlots, sumServicesDurationMinutes } from "@/lib/scheduling";
+import { ensureStoreReady, listReservations } from "@/lib/store";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/availability?date=YYYY-MM-DD&serviceIds=svc_a,svc_b
+ * Retorna horários livres considerando duração dos serviços e reservas ativas.
+ */
+export async function GET(request: Request) {
+  await ensureStoreReady();
+
+  const { searchParams } = new URL(request.url);
+  const date = searchParams.get("date")?.trim() ?? "";
+  const serviceIds = (searchParams.get("serviceIds") ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+
+  if (!date) {
+    return NextResponse.json({ error: "Informe a data" }, { status: 400 });
+  }
+
+  if (!isOperationOpenDate(date)) {
+    return NextResponse.json(
+      {
+        date,
+        serviceIds,
+        durationMinutes: sumServicesDurationMinutes(serviceIds),
+        slots: [],
+        error: "Data fora dos dias de atendimento",
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (serviceIds.length === 0) {
+    return NextResponse.json(
+      {
+        date,
+        serviceIds,
+        durationMinutes: 0,
+        slots: [],
+        error: "Selecione ao menos um serviço",
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const slots = listAvailableSlots({
+    date,
+    serviceIds,
+    reservations: listReservations(),
+  });
+
+  return NextResponse.json(
+    {
+      date,
+      serviceIds,
+      durationMinutes: sumServicesDurationMinutes(serviceIds),
+      slots,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

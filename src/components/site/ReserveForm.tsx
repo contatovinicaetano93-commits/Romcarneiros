@@ -72,7 +72,10 @@ export function ReserveForm() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [date, setDate] = useState("");
-  const [time, setTime] = useState("10:00");
+  const [time, setTime] = useState("");
+  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsDurationMinutes, setSlotsDurationMinutes] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deposit, setDeposit] = useState<DepositResult | null>(null);
@@ -98,6 +101,55 @@ export function ReserveForm() {
     estimateCents == null
       ? null
       : Math.round((estimateCents * OPERATION.depositPercent) / 100);
+
+  useEffect(() => {
+    if (!date || selected.length === 0 || !isOperationOpenDate(date)) {
+      setAvailableSlots([]);
+      setSlotsDurationMinutes(null);
+      setTime("");
+      return;
+    }
+
+    let cancelled = false;
+    setSlotsLoading(true);
+
+    async function loadSlots() {
+      try {
+        const params = new URLSearchParams({
+          date,
+          serviceIds: selected.join(","),
+        });
+        const response = await fetch(`/api/availability?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const json = (await response.json().catch(() => null)) as {
+          slots?: string[];
+          durationMinutes?: number;
+          error?: string;
+        } | null;
+        if (cancelled) return;
+
+        const slots = Array.isArray(json?.slots) ? json.slots : [];
+        setAvailableSlots(slots);
+        setSlotsDurationMinutes(
+          typeof json?.durationMinutes === "number" ? json.durationMinutes : null,
+        );
+        setTime((current) => (current && slots.includes(current) ? current : slots[0] ?? ""));
+      } catch {
+        if (!cancelled) {
+          setAvailableSlots([]);
+          setTime("");
+        }
+      } finally {
+        if (!cancelled) setSlotsLoading(false);
+      }
+    }
+
+    void loadSlots();
+    return () => {
+      cancelled = true;
+    };
+  }, [date, selected]);
 
   useEffect(() => {
     if (!deposit?.reservationId || paymentConfirmed || !deposit.paymentUrl) return;
@@ -171,10 +223,15 @@ export function ReserveForm() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name || !phone || !date || selected.length === 0 || sending) return;
+    if (!name || !phone || !date || !time || selected.length === 0 || sending) return;
 
     if (!isOperationOpenDate(date)) {
       setError("Atendimento só nos dias 26/12 a 31/12 e 02/01.");
+      return;
+    }
+
+    if (!availableSlots.includes(time)) {
+      setError("Escolha um horário disponível na lista.");
       return;
     }
 
@@ -393,13 +450,37 @@ export function ReserveForm() {
         </label>
         <label className="block text-sm">
           <span className="text-ink/60">Horário</span>
-          <input
+          <select
             required
-            type="time"
             value={time}
             onChange={(e) => setTime(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2"
-          />
+            disabled={
+              !date || selected.length === 0 || slotsLoading || availableSlots.length === 0
+            }
+            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2 disabled:opacity-50"
+          >
+            {slotsLoading ? (
+              <option value="">Carregando horários…</option>
+            ) : availableSlots.length === 0 ? (
+              <option value="">
+                {!date || selected.length === 0
+                  ? "Escolha serviços e data"
+                  : "Sem horários livres neste dia"}
+              </option>
+            ) : (
+              availableSlots.map((slot) => (
+                <option key={slot} value={slot}>
+                  {slot}
+                </option>
+              ))
+            )}
+          </select>
+          {slotsDurationMinutes != null && selected.length > 0 ? (
+            <span className="mt-1 block text-xs text-ink/45">
+              Duração estimada: {slotsDurationMinutes} min · horários já reservados ficam
+              bloqueados.
+            </span>
+          ) : null}
         </label>
       </div>
 
@@ -415,7 +496,15 @@ export function ReserveForm() {
 
       <button
         type="submit"
-        disabled={selected.length === 0 || sending || Boolean(deposit?.paymentUrl)}
+        disabled={
+          selected.length === 0 ||
+          !date ||
+          !time ||
+          slotsLoading ||
+          availableSlots.length === 0 ||
+          sending ||
+          Boolean(deposit?.paymentUrl)
+        }
         className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
       >
         {sending ? "Registrando…" : `Continuar com sinal de ${OPERATION.depositPercent}%`}
