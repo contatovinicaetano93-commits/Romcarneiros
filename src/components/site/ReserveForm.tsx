@@ -71,6 +71,7 @@ export function ReserveForm() {
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("10:00");
   const [sending, setSending] = useState(false);
@@ -171,10 +172,16 @@ export function ReserveForm() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name || !phone || !date || selected.length === 0 || sending) return;
+    if (!name || !phone || !email || !date || selected.length === 0 || sending) return;
 
     if (!isOperationOpenDate(date)) {
       setError("Atendimento só nos dias 26/12 a 31/12 e 02/01.");
+      return;
+    }
+
+    const normalizedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError("Informe um e-mail válido para receber a confirmação.");
       return;
     }
 
@@ -186,6 +193,7 @@ export function ReserveForm() {
     const payload = {
       customerName: name,
       customerPhone: phone,
+      customerEmail: normalizedEmail,
       serviceIds: selected,
       date,
       startTime: time,
@@ -271,7 +279,10 @@ export function ReserveForm() {
             ✓
           </span>
           <h2 className="mt-4 font-sans text-2xl font-bold text-ink">Pagamento realizado!</h2>
-          <p className="mt-2 text-sm text-ink/60">Seu sinal foi confirmado. Reserva garantida.</p>
+          <p className="mt-2 text-sm text-ink/60">
+            Seu sinal foi confirmado. Reserva garantida
+            {email.trim() ? ` — enviamos a confirmação para ${email.trim()}` : ""}.
+          </p>
         </div>
 
         <div className="rounded-2xl border border-ink/10 bg-mist px-4 py-4 text-sm text-ink">
@@ -376,6 +387,18 @@ export function ReserveForm() {
             required
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2"
+          />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          <span className="text-ink/60">E-mail</span>
+          <input
+            required
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="para confirmação da reserva"
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2"
           />
         </label>

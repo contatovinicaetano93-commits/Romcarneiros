@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { hasAdminSession } from "@/lib/admin-auth";
 import { isOperationOpenDate } from "@/lib/constants";
+import { isValidEmail } from "@/lib/email/resend";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
 import {
@@ -43,6 +44,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dados incompletos" }, { status: 400 });
   }
 
+  const customerEmail = body.customerEmail?.trim();
+  if (!customerEmail || !isValidEmail(customerEmail)) {
+    return NextResponse.json(
+      { error: "Informe um e-mail válido para a confirmação da reserva." },
+      { status: 400 },
+    );
+  }
+
   if (!isOperationOpenDate(body.date)) {
     return NextResponse.json(
       { error: "Data fora dos dias de atendimento (26/12–31/12 e 02/01)." },
@@ -69,7 +78,7 @@ export async function POST(request: Request) {
     id: reservationId,
     customerName: body.customerName,
     customerPhone: body.customerPhone,
-    customerEmail: body.customerEmail,
+    customerEmail,
     serviceIds: body.serviceIds,
     date: body.date,
     startTime: body.startTime ?? "10:00",

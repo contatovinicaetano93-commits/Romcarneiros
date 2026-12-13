@@ -1,3 +1,4 @@
+import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { balanceExternalReference } from "@/lib/payments/types";
 import {
   addLedgerEntry,
@@ -66,6 +67,7 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
     return { ok: false, error: "Lançamento não encontrado para a referência/txid" };
   }
 
+  const wasAlreadyPaid = entry.status === "paid";
   const paidAt = event.status === "paid" ? (event.paidAt ?? new Date().toISOString()) : null;
 
   const updated = await updateLedgerStatus(entry.id, event.status, {
@@ -92,6 +94,13 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
         reservation.totalCents,
         event.amountCents ?? updated.amountCents,
       );
+    }
+
+    if (!wasAlreadyPaid && reservation) {
+      void sendReservationConfirmationEmail({
+        reservation,
+        depositCents: event.amountCents ?? updated.amountCents,
+      });
     }
   }
 
