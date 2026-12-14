@@ -15,7 +15,7 @@ export function Location() {
       <div className="relative mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
         <p className="text-sm font-medium uppercase tracking-[0.2em] text-lagoon">Local</p>
         <h2 className="mt-3 max-w-lg font-display text-4xl md:text-5xl">Praia dos Carneiros</h2>
-        <p className="mt-4 max-w-md text-foam/80">
+        <p className="landing-prose mt-4 max-w-md font-medium text-foam">
           {OPERATION.city}. Operação de {OPERATION.startDate.slice(8)}/
           {OPERATION.startDate.slice(5, 7)} a {OPERATION.endDate.slice(8)}/
           {OPERATION.endDate.slice(5, 7)}/2027, das {OPERATION.openHour}h às {OPERATION.closeHour}h.

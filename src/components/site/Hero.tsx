@@ -45,7 +45,7 @@ export function Hero() {
               priority
             />
           </div>
-          <p className="animate-rise text-[11px] font-semibold uppercase tracking-[0.16em] text-beige/90 md:text-xs">
+          <p className="hero-copy animate-rise text-[11px] font-semibold uppercase tracking-[0.16em] md:text-xs">
             {SITE_COPY.seasonBadge}
           </p>
           <h1 className="hero-copy animate-rise-delay mt-4 max-w-xl font-sans text-3xl font-bold leading-tight tracking-tight md:text-5xl">
@@ -54,7 +54,7 @@ export function Hero() {
           <p className="hero-copy animate-rise-delay mt-4 max-w-md text-base font-medium leading-relaxed md:text-lg">
             {SITE_COPY.hero.support}
           </p>
-          <p className="animate-rise-delay mt-3 max-w-md text-sm leading-relaxed text-beige/80">
+          <p className="hero-copy animate-rise-delay mt-3 max-w-md text-sm font-medium leading-relaxed">
             {SITE_COPY.hero.placeLine}
           </p>
           <div className="animate-rise-delay-2 mt-8">

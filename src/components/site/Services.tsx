@@ -15,7 +15,7 @@ export function Services() {
         <h2 className="mt-3 max-w-2xl font-sans text-3xl font-bold tracking-tight text-ink md:text-5xl">
           {SITE_COPY.services.title}
         </h2>
-        <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink/65 md:text-lg">
+        <p className="landing-prose mt-4 max-w-2xl text-base leading-relaxed text-ink/90 md:text-lg">
           {SITE_COPY.services.subtitle}
         </p>
 
@@ -38,23 +38,23 @@ export function Services() {
                   {category.label}
                 </h3>
                 <p className="mt-2 text-sm font-medium text-olive">{card.call}</p>
-                <p className="mt-2 text-sm text-ink/65">{category.blurb}</p>
-                <ul className="mt-4 space-y-2 text-sm text-ink/80">
+                <p className="landing-prose mt-2 text-sm text-ink/85">{category.blurb}</p>
+                <ul className="mt-4 space-y-2 text-sm text-ink/90">
                   {items.map((service) => (
                     <li key={service.id} className="service-dot relative pl-4">
                       {service.name}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-4 text-xs leading-relaxed text-ink/50">
-                  <span className="font-semibold text-ink/60">{card.prosLabel}:</span> {card.pros}
+                <p className="landing-prose mt-4 text-xs leading-relaxed text-ink/75">
+                  <span className="font-semibold text-ink/85">{card.prosLabel}:</span> {card.pros}
                 </p>
               </article>
             );
           })}
         </div>
 
-        <p className="mt-10 text-sm text-ink/55">{SITE_COPY.services.newYearNote}</p>
+        <p className="mt-10 text-sm font-medium text-ink/80">{SITE_COPY.services.newYearNote}</p>
 
         <div className="mt-8">
           <Link

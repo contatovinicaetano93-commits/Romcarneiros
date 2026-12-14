@@ -36,7 +36,7 @@ export function AboutRom() {
           <h2 className="mt-3 font-sans text-3xl font-bold tracking-tight text-ink md:text-4xl">
             {SITE_COPY.about.title}
           </h2>
-          <div className="mt-5 space-y-4 text-base leading-relaxed text-ink/70 md:text-lg">
+          <div className="landing-prose mt-5 space-y-4 text-base leading-relaxed text-ink/90 md:text-lg">
             {SITE_COPY.about.lead.map((paragraph) => (
               <p key={paragraph.slice(0, 40)}>{paragraph}</p>
             ))}
@@ -45,14 +45,14 @@ export function AboutRom() {
           <h3 className="mt-10 font-sans text-lg font-semibold text-ink">
             {SITE_COPY.about.romTitle}
           </h3>
-          <p className="mt-3 text-sm leading-relaxed text-ink/65 md:text-base">
+          <p className="landing-prose mt-3 text-sm leading-relaxed text-ink/85 md:text-base">
             {SITE_COPY.about.romBody}
           </p>
 
           <h3 className="mt-8 font-sans text-lg font-semibold text-ink">
             {SITE_COPY.about.wellaTitle}
           </h3>
-          <p className="mt-3 text-sm leading-relaxed text-ink/65 md:text-base">
+          <p className="landing-prose mt-3 text-sm leading-relaxed text-ink/85 md:text-base">
             {SITE_COPY.about.wellaBody}
           </p>
         </div>

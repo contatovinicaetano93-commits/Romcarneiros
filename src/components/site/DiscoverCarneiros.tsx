@@ -10,7 +10,7 @@ export function DiscoverCarneiros() {
           <h2 className="mt-3 font-sans text-3xl font-bold tracking-tight text-ink md:text-4xl lg:text-[2.75rem] lg:leading-tight">
             {SITE_COPY.discover.title}
           </h2>
-          <div className="mt-6 space-y-4 text-base leading-relaxed text-ink-soft md:text-lg">
+          <div className="landing-prose mt-6 space-y-4 text-base leading-relaxed text-ink md:text-lg">
             {SITE_COPY.discover.paragraphs.map((paragraph) => (
               <p key={paragraph.slice(0, 48)}>{paragraph}</p>
             ))}
