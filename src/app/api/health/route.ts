@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isResendConfigured } from "@/lib/email/resend";
 import { isItauConfigured } from "@/lib/payments/itau/client";
 import { hasItauMtls } from "@/lib/payments/itau/mtls";
 import { isRedeConfigured, isRedeSalesConfigured } from "@/lib/payments/rede/client";
@@ -34,6 +35,7 @@ export async function GET() {
     ops: {
       adminPassword: Boolean(process.env.ADMIN_PASSWORD),
       durableStore: isStoreDurable(),
+      emailResend: isResendConfigured(),
       whatsappConfigured: Boolean(
         process.env.NEXT_PUBLIC_WHATSAPP &&
           process.env.NEXT_PUBLIC_WHATSAPP.replace(/\D/g, "") !== "5581999999999",
