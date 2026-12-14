@@ -1,14 +1,15 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ADMIN_COOKIE, hasAdminSession, passwordMatches, sessionToken } from "@/lib/admin-auth";
+import { SERVICES } from "@/lib/catalog";
 import { reconcileDailyExtract } from "@/lib/payments/extract";
 import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
-import { parsePriceBrlToCents } from "@/lib/pricing";
+import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { settleRestanteManually } from "@/lib/payments/settle";
 import { ensureStoreReady, setServicePriceOverride } from "@/lib/store";
-import { SERVICES } from "@/lib/catalog";
 
 export async function signInAdmin(formData: FormData) {
   const given = String(formData.get("password") ?? "");
@@ -140,20 +141,38 @@ export async function saveServicePricesAction(formData: FormData) {
 
   await ensureStoreReady();
 
+  const updates: Array<{
+    id: string;
+    priceCents: number | null;
+    durationMinutes: number | null;
+  }> = [];
+
   for (const service of SERVICES) {
     const priceRaw = String(formData.get(`price_${service.id}`) ?? "").trim();
     const durationRaw = String(formData.get(`duration_${service.id}`) ?? "").trim();
     const priceCents = priceRaw ? parsePriceBrlToCents(priceRaw) : null;
-    const durationMinutes = durationRaw ? Number(durationRaw) : null;
+    const durationMinutes = parseDurationMinutes(durationRaw);
 
     if (priceRaw && priceCents == null) {
       redirect(`/admin/servicos?erro=${encodeURIComponent(`Preço inválido em ${service.name}`)}`);
     }
-    if (durationRaw && (!Number.isFinite(durationMinutes) || (durationMinutes ?? 0) < 0)) {
-      redirect(`/admin/servicos?erro=${encodeURIComponent(`Duração inválida em ${service.name}`)}`);
+    if (durationRaw && (!Number.isFinite(durationMinutes) || (durationMinutes ?? 0) <= 0)) {
+      redirect(
+        `/admin/servicos?erro=${encodeURIComponent(
+          `Duração inválida em ${service.name}. Use minutos (ex.: 45) ou 1h / 1:30.`,
+        )}`,
+      );
+    }
+    if (durationMinutes != null && durationMinutes > 480) {
+      redirect(
+        `/admin/servicos?erro=${encodeURIComponent(
+          `Duração muito alta em ${service.name} (máx. 480 min).`,
+        )}`,
+      );
     }
 
-    await setServicePriceOverride(service.id, {
+    updates.push({
+      id: service.id,
       priceCents,
       durationMinutes:
         durationMinutes != null && Number.isFinite(durationMinutes)
@@ -162,5 +181,24 @@ export async function saveServicePricesAction(formData: FormData) {
     });
   }
 
+  try {
+    await Promise.all(
+      updates.map((update) =>
+        setServicePriceOverride(update.id, {
+          priceCents: update.priceCents,
+          durationMinutes: update.durationMinutes,
+        }),
+      ),
+    );
+  } catch (error) {
+    console.error("[admin] falha ao salvar catálogo", error);
+    redirect(
+      `/admin/servicos?erro=${encodeURIComponent(
+        "Não foi possível salvar o catálogo. Tente de novo em instantes.",
+      )}`,
+    );
+  }
+
+  revalidatePath("/admin/servicos");
   redirect("/admin/servicos?ok=1");
 }
