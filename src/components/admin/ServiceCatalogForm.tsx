@@ -1,20 +1,7 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
+import { AdminStickySubmit, AdminSubmitButton } from "@/components/admin/AdminStickySubmit";
 import type { PricedService } from "@/lib/pricing";
-
-function SubmitButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold disabled:cursor-wait disabled:opacity-70 sm:w-auto"
-    >
-      {pending ? "Salvando catálogo…" : "Salvar catálogo"}
-    </button>
-  );
-}
 
 export function ServiceCatalogForm({
   services,
@@ -69,12 +56,9 @@ export function ServiceCatalogForm({
         ))}
       </ul>
 
-      <div className="sticky bottom-[4.75rem] z-30 -mx-4 border-t border-ink/10 bg-foam/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none">
-        <p className="mb-2 text-xs text-ink/45 md:mb-3">
-          A duração (em minutos) define quanto tempo cada serviço ocupa na agenda.
-        </p>
-        <SubmitButton />
-      </div>
+      <AdminStickySubmit hint="A duração (em minutos) define quanto tempo cada serviço ocupa na agenda.">
+        <AdminSubmitButton label="Salvar catálogo" pendingLabel="Salvando catálogo…" />
+      </AdminStickySubmit>
     </form>
   );
 }

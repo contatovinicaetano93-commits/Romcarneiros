@@ -526,21 +526,23 @@ export function ReserveForm() {
 
       <p className="text-xs leading-relaxed text-ink/45">{OPERATION.lateToleranceNote}</p>
 
-      <button
-        type="submit"
-        disabled={
-          selected.length === 0 ||
-          !date ||
-          !time ||
-          slotsLoading ||
-          availableSlots.length === 0 ||
-          sending ||
-          Boolean(deposit?.paymentUrl)
-        }
-        className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        {sending ? "Registrando…" : `Continuar com sinal de ${OPERATION.depositPercent}%`}
-      </button>
+      <div className="sticky bottom-3 z-20 -mx-2 rounded-2xl border border-ink/10 bg-foam/95 p-3 shadow-sm backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none">
+        <button
+          type="submit"
+          disabled={
+            selected.length === 0 ||
+            !date ||
+            !time ||
+            slotsLoading ||
+            availableSlots.length === 0 ||
+            sending ||
+            Boolean(deposit?.paymentUrl)
+          }
+          className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {sending ? "Registrando…" : `Continuar com sinal de ${OPERATION.depositPercent}%`}
+        </button>
+      </div>
 
       {error ? <p className="text-center text-sm text-coral">{error}</p> : null}
 

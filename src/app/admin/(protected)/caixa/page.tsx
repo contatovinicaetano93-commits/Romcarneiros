@@ -3,6 +3,7 @@ import {
   settleRestanteAction,
   syncRedeDayAction,
 } from "@/app/admin/actions";
+import { AdminStickySubmit, AdminSubmitButton } from "@/components/admin/AdminStickySubmit";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { formatBRL } from "@/lib/format";
 import {
@@ -142,7 +143,7 @@ export default async function CaixaPage({
                     </label>
                     <button
                       type="submit"
-                      className="cta-green rounded-full px-4 py-2 text-xs font-semibold"
+                      className="relative z-10 cta-green min-h-10 rounded-full px-4 py-2 text-xs font-semibold"
                     >
                       Dar baixa
                     </button>
@@ -161,8 +162,8 @@ export default async function CaixaPage({
           o caixa. Precisa de <code className="text-xs">REDE_CLIENT_ID</code>,{" "}
           <code className="text-xs">REDE_CLIENT_SECRET</code> e <code className="text-xs">REDE_PV</code>.
         </p>
-        <form action={syncRedeDayAction} className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="text-sm text-ink/60">
+        <form action={syncRedeDayAction} className="mt-4 space-y-3">
+          <label className="block text-sm text-ink/60">
             Data
             <input
               type="date"
@@ -171,13 +172,14 @@ export default async function CaixaPage({
               className="mt-1 block rounded-lg border border-ink/10 bg-mist px-3 py-2 text-sm outline-none ring-olive focus:ring-2"
             />
           </label>
-          <button
-            type="submit"
-            disabled={!redeReady}
-            className="cta-green rounded-full px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Buscar vendas Rede
-          </button>
+          <AdminStickySubmit>
+            <AdminSubmitButton
+              label="Buscar vendas Rede"
+              pendingLabel="Buscando Rede…"
+              disabled={!redeReady}
+              className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+            />
+          </AdminStickySubmit>
         </form>
         {!redeReady ? (
           <p className="mt-3 text-xs text-ink/45">
@@ -216,9 +218,9 @@ export default async function CaixaPage({
               className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2 font-mono text-xs outline-none ring-olive focus:ring-2"
             />
           </label>
-          <button type="submit" className="cta-green rounded-full px-5 py-2.5 text-sm font-semibold">
-            Conciliar extrato
-          </button>
+          <AdminStickySubmit>
+            <AdminSubmitButton label="Conciliar extrato" pendingLabel="Conciliando…" />
+          </AdminStickySubmit>
         </form>
       </section>
 
