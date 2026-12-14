@@ -3,6 +3,7 @@ import { hasAdminSession } from "@/lib/admin-auth";
 import { isOperationOpenDate } from "@/lib/constants";
 import { isValidEmail } from "@/lib/email/resend";
 import { createCharge, depositExternalReference } from "@/lib/payments";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
 import { assertSlotAvailable } from "@/lib/scheduling";
 import {
@@ -31,6 +32,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
 
   const body = (await request.json()) as Partial<Reservation> & {
     customerName?: string;

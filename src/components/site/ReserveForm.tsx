@@ -168,10 +168,19 @@ export function ReserveForm() {
         );
         const json = (await response.json().catch(() => null)) as {
           confirmed?: boolean;
+          expired?: boolean;
           deposit?: { paidAt?: string | null; amountCents?: number };
         } | null;
 
         if (cancelled) return;
+        if (json?.expired) {
+          setWaitingPayment(false);
+          setDeposit(null);
+          setError(
+            "O pagamento do sinal não foi concluído a tempo. O horário foi liberado — reserve de novo se ainda quiser.",
+          );
+          return;
+        }
         if (json?.confirmed) {
           const paidCents =
             typeof json.deposit?.amountCents === "number"

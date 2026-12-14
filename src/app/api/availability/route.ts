@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isOperationOpenDate } from "@/lib/constants";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { listAvailableSlots, sumServicesDurationMinutes } from "@/lib/scheduling";
 import { ensureStoreReady, listReservations } from "@/lib/store";
 
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
 
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date")?.trim() ?? "";
