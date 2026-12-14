@@ -212,7 +212,15 @@ export async function addReservation(reservation: Reservation): Promise<Reservat
 export async function updateReservation(
   id: string,
   patch: Partial<
-    Pick<Reservation, "status" | "depositCents" | "totalCents" | "depositExternalReference">
+    Pick<
+      Reservation,
+      | "status"
+      | "depositCents"
+      | "totalCents"
+      | "depositExternalReference"
+      | "notes"
+      | "assignments"
+    >
   >,
 ): Promise<Reservation | undefined> {
   const current = memory().reservations.find((r) => r.id === id);

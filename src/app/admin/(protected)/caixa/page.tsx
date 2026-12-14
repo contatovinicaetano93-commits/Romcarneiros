@@ -3,14 +3,11 @@ import {
   syncRedeDayAction,
 } from "@/app/admin/actions";
 import { AdminStickySubmit, AdminSubmitButton } from "@/components/admin/AdminStickySubmit";
+import { LedgerEntryEditor } from "@/components/admin/LedgerEntryEditor";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
+import { listActiveServices } from "@/lib/catalog";
 import { formatBRL, formatDate } from "@/lib/format";
-import {
-  PAYMENT_CHANNEL_LABEL,
-  PAYMENT_KIND_LABEL,
-  PAYMENT_STATUS_LABEL,
-} from "@/lib/labels";
 import { isRedeSalesConfigured } from "@/lib/payments/rede/client";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import {
@@ -49,6 +46,7 @@ export default async function CaixaPage({
   const today = todayIsoSaoPaulo();
 
   const baixa = firstParam(params.baixa);
+  const edit = firstParam(params.edit);
   const extrato = firstParam(params.extrato);
   const rede = firstParam(params.rede);
   const msg = firstParam(params.msg);
@@ -56,12 +54,13 @@ export default async function CaixaPage({
   const unmatched = firstParam(params.unmatched);
   const settled = firstParam(params.settled);
   const fetched = firstParam(params.fetched);
+  const serviceNameById = new Map(listActiveServices().map((s) => [s.id, s.name]));
 
   return (
     <div className="space-y-8">
       <PageHeader
         title="Caixa"
-        description="Depois de cobrar o restante na maquininha Rede, registre a baixa aqui em um toque. O sinal PIX Itaú entra sozinho."
+        description="Livro-caixa da temporada: baixa do restante na chegada, conciliação Rede/CSV e edição de cada lançamento (status, canal, valor, NSU). O sinal PIX Itaú entra sozinho."
       />
 
       {baixa === "ok" ? (
@@ -72,6 +71,16 @@ export default async function CaixaPage({
       {baixa === "erro" ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível baixar o restante."}
+        </p>
+      ) : null}
+      {edit === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Lançamento atualizado.
+        </p>
+      ) : null}
+      {edit === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível editar o lançamento."}
         </p>
       ) : null}
       {extrato === "ok" ? (
@@ -167,9 +176,10 @@ export default async function CaixaPage({
       <section className="rounded-2xl border border-ink/10 bg-foam p-5">
         <h2 className="font-sans text-lg font-semibold text-ink">Importar extrato do dia</h2>
         <p className="mt-1 text-sm text-ink/55">
-          Rodrigo manda o relatório à noite → Amanda cola ou envia o CSV. Colunas aceitas:{" "}
-          <code className="text-xs">data;valor;nsu;referencia;fonte</code> (ou aliases Rede como{" "}
-          <code className="text-xs">valor bruto</code>, <code className="text-xs">modalidade</code>,{" "}
+          Rodrigo manda o relatório à noite → Amanda cola ou envia o CSV. A conciliação casa com
+          baixas manuais por <strong>valor / NSU / TID</strong> — não depende do nome no cartão.
+          Colunas: <code className="text-xs">data;valor;nsu;referencia;fonte</code> (aliases Rede
+          como <code className="text-xs">valor bruto</code>, <code className="text-xs">modalidade</code>,{" "}
           <code className="text-xs">tid</code>). Fonte:{" "}
           <code className="text-xs">pix_conta | pix_rede | credito | debito</code>.
         </p>
@@ -200,48 +210,42 @@ export default async function CaixaPage({
         </form>
       </section>
 
-      <section>
-        <h2 className="mb-3 font-sans text-lg font-semibold text-ink">Lançamentos</h2>
-        <div className="overflow-x-auto rounded-2xl border border-ink/10 bg-foam">
-          <table className="min-w-full text-left text-sm">
-            <thead className="border-b border-ink/10 text-ink/50">
-              <tr>
-                <th className="px-4 py-3 font-medium">Tipo</th>
-                <th className="px-4 py-3 font-medium">Canal</th>
-                <th className="px-4 py-3 font-medium">Valor</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Extrato</th>
-                <th className="px-4 py-3 font-medium">Referência</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-6 text-ink/50">
-                    Sem lançamentos ainda. Reservas geram o sinal; o restante entra na baixa ou no
-                    extrato Rede/CSV.
-                  </td>
-                </tr>
-              ) : (
-                entries.map((entry) => (
-                  <tr key={entry.id} className="border-t border-ink/5">
-                    <td className="px-4 py-3">{PAYMENT_KIND_LABEL[entry.kind]}</td>
-                    <td className="px-4 py-3">{PAYMENT_CHANNEL_LABEL[entry.channel]}</td>
-                    <td className="px-4 py-3">{formatBRL(entry.amountCents)}</td>
-                    <td className="px-4 py-3">{PAYMENT_STATUS_LABEL[entry.status]}</td>
-                    <td className="px-4 py-3 text-xs text-ink/55">
-                      {entry.reconciledAt ? "Conciliado" : "—"}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-ink/60">
-                      {entry.externalReference}
-                      {entry.nsu ? ` · NSU ${entry.nsu}` : ""}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-sans text-lg font-semibold text-ink">Livro de lançamentos</h2>
+          <p className="mt-1 text-sm text-ink/55">
+            Toque para ver cliente, horário e editar status/canal/valor. Cartão com nome diferente
+            da reserva: anote no campo “quem pagou” — a conciliação Rede usa valor/NSU, não o nome.
+          </p>
         </div>
+        {entries.length === 0 ? (
+          <p className="rounded-2xl border border-ink/10 bg-foam px-4 py-6 text-sm text-ink/50">
+            Sem lançamentos ainda. Reservas geram o sinal; o restante entra na baixa ou no extrato
+            Rede/CSV.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {entries.map((entry) => {
+              const reservation = getReservation(entry.reservationId);
+              const serviceSummary = reservation
+                ? reservation.serviceIds
+                    .map((id) => serviceNameById.get(id) ?? id)
+                    .join(" · ")
+                : undefined;
+              return (
+                <LedgerEntryEditor
+                  key={entry.id}
+                  entry={entry}
+                  customerName={reservation?.customerName ?? entry.reservationId}
+                  customerPhone={reservation?.customerPhone}
+                  reservationDate={reservation?.date}
+                  reservationTime={reservation?.startTime}
+                  serviceSummary={serviceSummary}
+                />
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );
