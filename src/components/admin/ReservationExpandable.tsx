@@ -55,11 +55,9 @@ export function ReservationDetailBody({
               >
                 <span>
                   <span className="font-medium text-ink">{window.name}</span>
-                  {window.professionalName ? (
-                    <span className="mt-0.5 block text-xs text-ink/50">
-                      {window.professionalName}
-                    </span>
-                  ) : null}
+                  <span className="mt-0.5 block text-xs font-medium text-olive">
+                    Profissional: {window.professionalName}
+                  </span>
                 </span>
                 <span className="text-xs text-ink/55">
                   {window.startTime}–{window.endTime}
@@ -116,7 +114,9 @@ export function ReservationExpandable({
               </p>
               {detail.windows.length > 0 ? (
                 <p className="mt-1 truncate text-xs text-ink/45">
-                  {detail.windows.map((w) => w.name).join(" · ")}
+                  {detail.windows
+                    .map((w) => `${w.name} · ${w.professionalName}`)
+                    .join(" · ")}
                 </p>
               ) : null}
             </>

@@ -226,16 +226,46 @@ function busyFromAssignments(
   return blocks;
 }
 
-/** Resolve ocupação por profissional (usa assignments salvos ou recalcula). */
-export function resolveReservationAssignments(reservation: Reservation): ServiceAssignment[] {
+/**
+ * Resolve quem faz cada serviço.
+ * Preferência: assignments salvos na reserva.
+ * Senão: reconstrói o dia por ordem de chegada (createdAt) para exibir o mesmo
+ * profissional que a orquestração teria escolhido.
+ */
+export function resolveReservationAssignments(
+  reservation: Reservation,
+  dayReservations: Reservation[] = [],
+): ServiceAssignment[] {
   if (reservation.assignments && reservation.assignments.length > 0) {
     return reservation.assignments;
   }
-  const windows = expandReservationServiceWindows(reservation.startTime, reservation.serviceIds);
-  // Sem ocupação prévia: só define a sequência do cliente; a checagem de conflito
-  // usa o busy agregado das outras reservas.
-  const assigned = assignProfessionalsForWindows(windows, [], reservation.id);
-  return assigned ?? [];
+
+  const peers = (dayReservations.length > 0 ? dayReservations : [reservation])
+    .filter((item) => item.date === reservation.date)
+    .filter((item) => reservationHoldsSlot(item) || item.id === reservation.id)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+
+  let busy: BusyBlock[] = [];
+  let resolved: ServiceAssignment[] = [];
+
+  for (const item of peers) {
+    if (item.assignments && item.assignments.length > 0) {
+      busy = [...busy, ...busyFromAssignments(item.id, item.assignments)];
+      if (item.id === reservation.id) resolved = item.assignments;
+      continue;
+    }
+
+    const windows = expandReservationServiceWindows(item.startTime, item.serviceIds);
+    const assigned = assignProfessionalsForWindows(windows, busy, item.id);
+    if (!assigned) {
+      if (item.id === reservation.id) resolved = [];
+      continue;
+    }
+    busy = [...busy, ...busyFromAssignments(item.id, assigned)];
+    if (item.id === reservation.id) resolved = assigned;
+  }
+
+  return resolved;
 }
 
 export function busyBlocksForDate(

@@ -1,12 +1,13 @@
 import { formatBRL } from "@/lib/format";
-import { getProfessional } from "@/lib/professionals";
+import { FALLBACK_CHAIR_ID, getProfessional } from "@/lib/professionals";
 import {
   expandReservationServiceWindows,
   reservationEndTime,
+  resolveReservationAssignments,
   sumServicesDurationMinutes,
   type ServiceWindow,
 } from "@/lib/scheduling";
-import { findPendingRestante } from "@/lib/store";
+import { findPendingRestante, listReservations } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
 export type ReservationMoneyDetail = {
@@ -18,7 +19,8 @@ export type ReservationMoneyDetail = {
 };
 
 export type ReservationServiceLine = ServiceWindow & {
-  professionalName: string | null;
+  professionalId: string | null;
+  professionalName: string;
 };
 
 export type ReservationDetailModel = {
@@ -39,6 +41,13 @@ export type ReservationDetailModel = {
 function suggestedRestanteCents(totalCents: number | null, depositCents: number): number | null {
   if (totalCents == null) return null;
   return Math.max(totalCents - depositCents, 0);
+}
+
+function professionalLabel(professionalId: string | null | undefined): string {
+  if (!professionalId || professionalId === FALLBACK_CHAIR_ID) {
+    return "Equipe (a definir)";
+  }
+  return getProfessional(professionalId)?.name ?? "Equipe (a definir)";
 }
 
 export function buildReservationMoneyDetail(reservation: Reservation): ReservationMoneyDetail {
@@ -87,23 +96,30 @@ export function buildReservationMoneyDetail(reservation: Reservation): Reservati
   };
 }
 
-export function buildReservationDetail(reservation: Reservation): ReservationDetailModel {
+export function buildReservationDetail(
+  reservation: Reservation,
+  dayReservations?: Reservation[],
+): ReservationDetailModel {
+  const peers =
+    dayReservations ??
+    listReservations().filter((item) => item.date === reservation.date);
+
+  const assignments = resolveReservationAssignments(reservation, peers);
+  const byService = new Map(assignments.map((assignment) => [assignment.serviceId, assignment]));
+
   const windowsBase = expandReservationServiceWindows(
     reservation.startTime,
     reservation.serviceIds,
   );
-  const byService = new Map(
-    (reservation.assignments ?? []).map((assignment) => [assignment.serviceId, assignment]),
-  );
 
   const windows: ReservationServiceLine[] = windowsBase.map((window) => {
     const assignment = byService.get(window.serviceId);
-    const pro = assignment ? getProfessional(assignment.professionalId) : undefined;
     return {
       ...window,
       startTime: assignment?.startTime ?? window.startTime,
       endTime: assignment?.endTime ?? window.endTime,
-      professionalName: pro?.name ?? null,
+      professionalId: assignment?.professionalId ?? null,
+      professionalName: professionalLabel(assignment?.professionalId),
     };
   });
 
