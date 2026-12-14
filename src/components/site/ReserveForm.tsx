@@ -5,6 +5,15 @@ import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
+import { expandServiceWindowsFromItems } from "@/lib/service-windows";
+import type { ServiceCategory } from "@/lib/types";
+
+const DEFAULT_DURATION_BY_CATEGORY: Record<ServiceCategory, number> = {
+  cabelo: 60,
+  barbearia: 45,
+  rosto: 75,
+  unhas: 60,
+};
 
 type DepositResult = {
   reservationId: string;
@@ -102,6 +111,22 @@ export function ReserveForm() {
     estimateCents == null
       ? null
       : Math.round((estimateCents * OPERATION.depositPercent) / 100);
+
+  const serviceTimeline = useMemo(() => {
+    if (!time || selectedServices.length === 0) return [];
+    return expandServiceWindowsFromItems(
+      time,
+      selectedServices.map((service) => ({
+        id: service.id,
+        name: service.name,
+        durationMinutes:
+          service.durationMinutes != null && service.durationMinutes > 0
+            ? service.durationMinutes
+            : (DEFAULT_DURATION_BY_CATEGORY[service.category] ?? 60),
+        priceCents: service.priceCents,
+      })),
+    );
+  }, [time, selectedServices]);
 
   useEffect(() => {
     if (!date || selected.length === 0 || !isOperationOpenDate(date)) {
@@ -509,12 +534,34 @@ export function ReserveForm() {
           </select>
           {slotsDurationMinutes != null && selected.length > 0 ? (
             <span className="mt-1 block text-xs text-ink/45">
-              Duração estimada: {slotsDurationMinutes} min · horários já reservados ficam
-              bloqueados.
+              Duração estimada da sequência: {slotsDurationMinutes} min. Só aparecem horários em
+              que todos os serviços cabem em sequência com profissional livre — sem marcar um em
+              cima do outro.
             </span>
           ) : null}
         </label>
       </div>
+
+      {serviceTimeline.length > 0 ? (
+        <div className="rounded-2xl border border-ink/10 bg-mist/60 px-4 py-3 text-sm">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">
+            Sua sequência
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {serviceTimeline.map((window) => (
+              <li
+                key={`${window.serviceId}-${window.startTime}`}
+                className="flex flex-wrap items-baseline justify-between gap-2 text-ink/80"
+              >
+                <span>{window.name}</span>
+                <span className="text-xs text-ink/55">
+                  {window.startTime}–{window.endTime}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {estimateCents != null && estimateDepositCents != null ? (
         <p className="text-sm text-ink/70">

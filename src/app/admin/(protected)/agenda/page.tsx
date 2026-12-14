@@ -16,7 +16,7 @@ export default async function AdminAgendaPage() {
       <PageHeader
         eyebrow="Chão de loja"
         title="Agenda"
-        description={`Horários das ${OPERATION.openHour}h às ${OPERATION.closeHour}h. A Amanda confirma a sequência no local; serviços do mesmo cliente ficam em seguida.`}
+        description={`Horários das ${OPERATION.openHour}h às ${OPERATION.closeHour}h. Toque no card para ver serviços, faixa de horário e restante. Vários serviços do mesmo pedido entram em sequência no mesmo bloco — sem marcar um em cima do outro.`}
       />
       <AgendaBoard reservations={reservations} />
     </div>

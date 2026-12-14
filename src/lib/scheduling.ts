@@ -1,6 +1,26 @@
 import { OPERATION } from "@/lib/constants";
 import { listPricedServices } from "@/lib/pricing";
-import type { Reservation, ServiceCategory } from "@/lib/types";
+import {
+  FALLBACK_CHAIR_ID,
+  getProfessional,
+  professionalIdsForService,
+} from "@/lib/professionals";
+import {
+  expandServiceWindowsFromItems,
+  formatMinutesToTime,
+  intervalsOverlap,
+  parseTimeToMinutes,
+  type ServiceWindow,
+} from "@/lib/service-windows";
+import type { Reservation, ServiceAssignment, ServiceCategory } from "@/lib/types";
+
+export {
+  expandServiceWindowsFromItems,
+  formatMinutesToTime,
+  intervalsOverlap,
+  parseTimeToMinutes,
+  type ServiceWindow,
+} from "@/lib/service-windows";
 
 /** Intervalo entre horários oferecidos no formulário. */
 export const SLOT_STEP_MINUTES = 30;
@@ -16,22 +36,6 @@ const DEFAULT_DURATION_BY_CATEGORY: Record<ServiceCategory, number> = {
 };
 
 const FALLBACK_DURATION_MINUTES = 60;
-
-export function parseTimeToMinutes(time: string): number | null {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
-  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
-  return hours * 60 + minutes;
-}
-
-export function formatMinutesToTime(totalMinutes: number): string {
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-}
 
 export function durationForServiceId(serviceId: string): number {
   const service = listPricedServices().find((s) => s.id === serviceId);
@@ -50,6 +54,32 @@ export function sumServicesDurationMinutes(serviceIds: string[]): number {
   return Math.max(total, SLOT_STEP_MINUTES);
 }
 
+/**
+ * Orquestra serviços em sequência a partir de um único horário de início.
+ * Ex.: corte 60min + barba 45min às 10:00 → 10:00–11:00 e 11:00–11:45.
+ */
+export function expandReservationServiceWindows(
+  startTime: string,
+  serviceIds: string[],
+): ServiceWindow[] {
+  const items = serviceIds.map((id) => {
+    const service = listPricedServices().find((s) => s.id === id);
+    return {
+      id,
+      name: service?.name ?? id,
+      durationMinutes: durationForServiceId(id),
+      priceCents: service?.priceCents ?? null,
+    };
+  });
+  return expandServiceWindowsFromItems(startTime, items);
+}
+
+export function reservationEndTime(startTime: string, serviceIds: string[]): string | null {
+  const start = parseTimeToMinutes(startTime);
+  if (start == null) return null;
+  return formatMinutesToTime(start + sumServicesDurationMinutes(serviceIds));
+}
+
 export function reservationHoldsSlot(
   reservation: Reservation,
   nowMs = Date.now(),
@@ -65,48 +95,148 @@ export function reservationHoldsSlot(
   return true;
 }
 
-function intervalsOverlap(
-  startA: number,
-  endA: number,
-  startB: number,
-  endB: number,
-): boolean {
-  return startA < endB && startB < endA;
-}
-
 export type BusyBlock = {
   reservationId: string;
+  professionalId: string;
   startMinutes: number;
   endMinutes: number;
+  serviceId: string;
 };
+
+function isProFree(
+  professionalId: string,
+  startMinutes: number,
+  endMinutes: number,
+  busy: BusyBlock[],
+): boolean {
+  return !busy.some(
+    (block) =>
+      block.professionalId === professionalId &&
+      intervalsOverlap(startMinutes, endMinutes, block.startMinutes, block.endMinutes),
+  );
+}
+
+/**
+ * Aloca um profissional elegível e livre para cada serviço em sequência.
+ * Vários clientes podem ocupar o mesmo horário se houver profissionais diferentes.
+ * O mesmo cliente nunca fica em dois serviços ao mesmo tempo (janelas em sequência).
+ */
+export function assignProfessionalsForWindows(
+  windows: ServiceWindow[],
+  busy: BusyBlock[],
+): ServiceAssignment[] | null {
+  const localBusy = [...busy];
+  const assignments: ServiceAssignment[] = [];
+
+  for (const window of windows) {
+    const start = parseTimeToMinutes(window.startTime);
+    const end = parseTimeToMinutes(window.endTime);
+    if (start == null || end == null) return null;
+
+    const candidates = professionalIdsForService(window.serviceId);
+    const freePro = candidates.find((proId) => isProFree(proId, start, end, localBusy));
+    if (!freePro) return null;
+
+    assignments.push({
+      serviceId: window.serviceId,
+      professionalId: freePro,
+      startTime: window.startTime,
+      endTime: window.endTime,
+    });
+    localBusy.push({
+      reservationId: "pending",
+      professionalId: freePro,
+      startMinutes: start,
+      endMinutes: end,
+      serviceId: window.serviceId,
+    });
+  }
+
+  return assignments;
+}
+
+function busyFromAssignments(
+  reservationId: string,
+  assignments: ServiceAssignment[],
+): BusyBlock[] {
+  const blocks: BusyBlock[] = [];
+  for (const assignment of assignments) {
+    const start = parseTimeToMinutes(assignment.startTime);
+    const end = parseTimeToMinutes(assignment.endTime);
+    if (start == null || end == null) continue;
+    blocks.push({
+      reservationId,
+      professionalId: assignment.professionalId,
+      startMinutes: start,
+      endMinutes: end,
+      serviceId: assignment.serviceId,
+    });
+  }
+  return blocks;
+}
+
+/** Resolve ocupação por profissional (usa assignments salvos ou recalcula). */
+export function resolveReservationAssignments(reservation: Reservation): ServiceAssignment[] {
+  if (reservation.assignments && reservation.assignments.length > 0) {
+    return reservation.assignments;
+  }
+  const windows = expandReservationServiceWindows(reservation.startTime, reservation.serviceIds);
+  // Sem ocupação prévia: só define a sequência do cliente; a checagem de conflito
+  // usa o busy agregado das outras reservas.
+  const assigned = assignProfessionalsForWindows(windows, []);
+  return assigned ?? [];
+}
 
 export function busyBlocksForDate(
   reservations: Reservation[],
   date: string,
   options?: { excludeReservationId?: string; nowMs?: number },
 ): BusyBlock[] {
+  const holding = reservations
+    .filter((reservation) => reservation.date === date)
+    .filter((reservation) =>
+      options?.excludeReservationId
+        ? reservation.id !== options.excludeReservationId
+        : true,
+    )
+    .filter((reservation) => reservationHoldsSlot(reservation, options?.nowMs))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+
   const blocks: BusyBlock[] = [];
 
-  for (const reservation of reservations) {
-    if (reservation.date !== date) continue;
-    if (options?.excludeReservationId && reservation.id === options.excludeReservationId) {
+  for (const reservation of holding) {
+    if (reservation.assignments && reservation.assignments.length > 0) {
+      blocks.push(...busyFromAssignments(reservation.id, reservation.assignments));
       continue;
     }
-    if (!reservationHoldsSlot(reservation, options?.nowMs)) continue;
 
+    const windows = expandReservationServiceWindows(
+      reservation.startTime,
+      reservation.serviceIds,
+    );
+    const assigned = assignProfessionalsForWindows(windows, blocks);
+    if (assigned) {
+      blocks.push(...busyFromAssignments(reservation.id, assigned));
+      continue;
+    }
+
+    // Fallback raro: marca bloco no chair virtual se não couber na escala
     const start = parseTimeToMinutes(reservation.startTime);
     if (start == null) continue;
     const duration = sumServicesDurationMinutes(reservation.serviceIds);
     blocks.push({
       reservationId: reservation.id,
+      professionalId: FALLBACK_CHAIR_ID,
       startMinutes: start,
       endMinutes: start + duration,
+      serviceId: reservation.serviceIds[0] ?? "unknown",
     });
   }
 
   return blocks;
 }
 
+/** @deprecated Prefer busy por profissional; mantido para compat de leituras simples. */
 export function slotConflictsWithBusy(
   startMinutes: number,
   durationMinutes: number,
@@ -118,8 +248,26 @@ export function slotConflictsWithBusy(
   );
 }
 
+export function planReservationAssignments(input: {
+  startTime: string;
+  serviceIds: string[];
+  reservations: Reservation[];
+  date: string;
+  excludeReservationId?: string;
+  nowMs?: number;
+}): ServiceAssignment[] | null {
+  const windows = expandReservationServiceWindows(input.startTime, input.serviceIds);
+  if (windows.length === 0) return null;
+  const busy = busyBlocksForDate(input.reservations, input.date, {
+    excludeReservationId: input.excludeReservationId,
+    nowMs: input.nowMs,
+  });
+  return assignProfessionalsForWindows(windows, busy);
+}
+
 /**
- * Horários livres no dia: do openHour até caber a duração antes do closeHour.
+ * Horários livres no dia: cabe a sequência do cliente e há profissional livre
+ * para cada serviço na janela correspondente.
  */
 export function listAvailableSlots(input: {
   date: string;
@@ -129,19 +277,21 @@ export function listAvailableSlots(input: {
   nowMs?: number;
 }): string[] {
   const duration = sumServicesDurationMinutes(input.serviceIds);
-  const busy = busyBlocksForDate(input.reservations, input.date, {
-    excludeReservationId: input.excludeReservationId,
-    nowMs: input.nowMs,
-  });
-
   const dayStart = OPERATION.openHour * 60;
   const dayEnd = OPERATION.closeHour * 60;
   const slots: string[] = [];
 
   for (let cursor = dayStart; cursor + duration <= dayEnd; cursor += SLOT_STEP_MINUTES) {
-    if (!slotConflictsWithBusy(cursor, duration, busy)) {
-      slots.push(formatMinutesToTime(cursor));
-    }
+    const startTime = formatMinutesToTime(cursor);
+    const plan = planReservationAssignments({
+      startTime,
+      serviceIds: input.serviceIds,
+      reservations: input.reservations,
+      date: input.date,
+      excludeReservationId: input.excludeReservationId,
+      nowMs: input.nowMs,
+    });
+    if (plan) slots.push(startTime);
   }
 
   return slots;
@@ -154,7 +304,7 @@ export function assertSlotAvailable(input: {
   reservations: Reservation[];
   excludeReservationId?: string;
   nowMs?: number;
-}): { ok: true } | { ok: false; error: string } {
+}): { ok: true; assignments: ServiceAssignment[] } | { ok: false; error: string } {
   const start = parseTimeToMinutes(input.startTime);
   if (start == null) {
     return { ok: false, error: "Horário inválido" };
@@ -171,17 +321,21 @@ export function assertSlotAvailable(input: {
     };
   }
 
-  const busy = busyBlocksForDate(input.reservations, input.date, {
-    excludeReservationId: input.excludeReservationId,
-    nowMs: input.nowMs,
-  });
-
-  if (slotConflictsWithBusy(start, duration, busy)) {
+  const assignments = planReservationAssignments(input);
+  if (!assignments) {
     return {
       ok: false,
-      error: "Este horário já está reservado. Escolha outro na lista de disponíveis.",
+      error:
+        "Neste horário não há profissional livre para todos os serviços da sequência. Escolha outro na lista.",
     };
   }
 
-  return { ok: true };
+  return { ok: true, assignments };
+}
+
+export function assignmentLabel(assignment: ServiceAssignment): string {
+  const pro = getProfessional(assignment.professionalId);
+  if (pro) return pro.name;
+  if (assignment.professionalId === FALLBACK_CHAIR_ID) return "Equipe (a definir)";
+  return assignment.professionalId;
 }

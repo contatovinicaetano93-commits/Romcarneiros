@@ -318,6 +318,17 @@ export async function setServicePriceOverride(
   return override;
 }
 
+export function listReservationsByPhone(phone: string): Reservation[] {
+  const key = phone.trim();
+  return listReservations()
+    .filter((reservation) => reservation.customerPhone.trim() === key)
+    .sort((a, b) => {
+      const byDate = b.date.localeCompare(a.date);
+      if (byDate !== 0) return byDate;
+      return b.startTime.localeCompare(a.startTime);
+    });
+}
+
 export function listCustomersFromReservations(): Array<{
   name: string;
   phone: string;

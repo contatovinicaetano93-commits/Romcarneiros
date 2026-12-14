@@ -1,5 +1,6 @@
-import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
-import { formatBRL } from "@/lib/format";
+import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
+import { formatDate } from "@/lib/format";
+import { buildReservationDetail } from "@/lib/reservation-detail";
 import type { Reservation } from "@/lib/types";
 
 type AgendaBoardProps = {
@@ -33,24 +34,12 @@ export function AgendaBoard({ reservations }: AgendaBoardProps) {
       {[...byDate.entries()].map(([date, items]) => (
         <section key={date}>
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-[0.12em] text-olive">
-            {date}
+            {formatDate(date)}
           </h3>
-          <ul className="divide-y divide-ink/10 rounded-2xl border border-ink/10 bg-foam">
+          <ul className="space-y-3">
             {items.map((reservation) => (
-              <li key={reservation.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                <div>
-                  <p className="font-medium text-ink">
-                    {reservation.startTime} · {reservation.customerName}
-                  </p>
-                  <p className="text-xs text-ink/50">
-                    {reservation.customerPhone} · {RESERVATION_STATUS_LABEL[reservation.status]}
-                  </p>
-                </div>
-                <p className="text-xs text-ink/55">
-                  {reservation.totalCents != null
-                    ? formatBRL(reservation.totalCents)
-                    : "Total a definir"}
-                </p>
+              <li key={reservation.id}>
+                <ReservationExpandable detail={buildReservationDetail(reservation)} />
               </li>
             ))}
           </ul>

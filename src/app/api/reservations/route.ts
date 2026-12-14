@@ -100,6 +100,7 @@ export async function POST(request: Request) {
     depositCents,
     totalCents,
     depositExternalReference: externalReference,
+    assignments: slotCheck.assignments,
     notes: body.notes,
     createdAt: new Date().toISOString(),
   };
@@ -116,6 +117,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
   }
 
+  reservation.assignments = slotRecheck.assignments;
   await addReservation(reservation);
 
   const ledgerEntry: LedgerEntry = {

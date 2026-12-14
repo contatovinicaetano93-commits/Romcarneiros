@@ -36,21 +36,21 @@ export const SITE_COPY = {
       cabelo: {
         call: "Cabelos impecáveis para celebrar",
         prosLabel: "Hairstylists do ROM Concept",
-        pros: "Alex Mello, Elvis Teixeira, Lucas Sales, Narcelho Alves e Tata Sanntoro",
+        pros: "Alex Mello, Elvis Teixeira, Lucas Sales, Narcelho Alves e Tata Sanntoro — corte, penteado, escova, babyliss e finalizações (cada um no seu forte)",
       },
       barbearia: {
         call: "Corte, barba e finalização na temporada",
         prosLabel: "Hairstylists do ROM Concept",
-        pros: "Alex Mello, Elvis Teixeira, Lucas Sales, Narcelho Alves e Tata Sanntoro",
+        pros: "Alex Mello e Elvis Teixeira no corte masculino e barba; equipe de cabelo nas finalizações",
       },
       rosto: {
         call: "Da make social à produção de festival",
-        prosLabel: "Maquiadores do ROM Concept",
+        prosLabel: "Make-up artists do ROM Concept",
         pros: "Anderson Augusto, Francine Couto e Gisele Faglioni",
       },
       unhas: {
         call: "Unhas feitas, produção completa",
-        prosLabel: "Manicure do ROM Concept",
+        prosLabel: "Nail designer do ROM Concept",
         pros: "Samila Santos",
       },
     },
@@ -74,7 +74,7 @@ export const SITE_COPY = {
     title: "Agende seus serviços de beleza e aproveite a festa",
     body: "Monte a sua sequência de serviços aqui no site ou chame a gente no WhatsApp. Dá para reservar cabelo, make e unhas para o mesmo dia, em horários que combinam com os seus passeios.",
     howItWorks:
-      "1. Escolha os serviços e o horário. 2. Confirme com um sinal de 30% do valor. 3. Pague o restante no local.",
+      "1. Escolha os serviços — eles entram em sequência no mesmo atendimento. 2. Veja só os horários em que a equipe está livre. 3. Confirme com sinal de 30%. 4. Pague o restante no local.",
     finePrint:
       "Há tolerância de 10 minutos de atraso. Depois disso, o horário é considerado não comparecimento e o sinal não é reembolsado. A mesma regra vale para cancelamentos. Em 31/12, os serviços têm acréscimo de 20%.",
     ctaReserve: "Quero reservar",
