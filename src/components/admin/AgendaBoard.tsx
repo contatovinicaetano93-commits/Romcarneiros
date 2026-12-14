@@ -1,13 +1,22 @@
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
-import { formatDate } from "@/lib/format";
+import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
+import { formatBRL, formatDate } from "@/lib/format";
 import { buildReservationDetail } from "@/lib/reservation-detail";
-import type { Reservation } from "@/lib/types";
+import type { LedgerEntry, Reservation } from "@/lib/types";
 
 type AgendaBoardProps = {
   reservations: Reservation[];
+  pendingByReservationId?: Map<string, LedgerEntry>;
 };
 
-export function AgendaBoard({ reservations }: AgendaBoardProps) {
+function amountBrlFromCents(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+export function AgendaBoard({
+  reservations,
+  pendingByReservationId = new Map(),
+}: AgendaBoardProps) {
   const sorted = [...reservations].sort((a, b) => {
     const byDate = a.date.localeCompare(b.date);
     if (byDate !== 0) return byDate;
@@ -37,11 +46,35 @@ export function AgendaBoard({ reservations }: AgendaBoardProps) {
             {formatDate(date)}
           </h3>
           <ul className="space-y-3">
-            {items.map((reservation) => (
-              <li key={reservation.id}>
-                <ReservationExpandable detail={buildReservationDetail(reservation)} />
-              </li>
-            ))}
+            {items.map((reservation) => {
+              const detail = buildReservationDetail(reservation);
+              const pending = pendingByReservationId.get(reservation.id);
+              const canSettleHere =
+                pending != null &&
+                (reservation.status === "confirmed" || reservation.status === "pending_deposit");
+
+              return (
+                <li key={reservation.id}>
+                  <ReservationExpandable
+                    detail={detail}
+                    actions={
+                      canSettleHere && pending ? (
+                        <RestanteSettleCard
+                          reservationId={reservation.id}
+                          customerName={reservation.customerName}
+                          dateLabel={formatDate(reservation.date)}
+                          timeLabel={reservation.startTime}
+                          amountBrl={amountBrlFromCents(pending.amountCents)}
+                          amountLabel={formatBRL(pending.amountCents)}
+                          nextPath="/admin/agenda"
+                          actionsOnly
+                        />
+                      ) : null
+                    }
+                  />
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}
