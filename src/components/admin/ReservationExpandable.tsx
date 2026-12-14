@@ -70,9 +70,8 @@ export function ReservationDetailBody({
           </ul>
         )}
         <p className="mt-2 text-xs text-ink/45">
-          Um horário de início; os serviços do mesmo cliente entram um atrás do outro. Cada
-          serviço só entra se houver profissional livre naquele intervalo — sem marcar em cima
-          do outro.
+          Sequência do cliente + profissional de cada serviço. Ordem de chegada ocupa a agenda;
+          entre profissionais livres, rodízio por carga e sorteio no empate.
         </p>
       </div>
 

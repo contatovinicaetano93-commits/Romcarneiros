@@ -16,7 +16,7 @@ export default function ProfissionaisPage() {
     <div className="space-y-6">
       <PageHeader
         title="Profissionais"
-        description="Equipe da temporada e o que cada um realiza. A reserva encaixa a sequência do cliente e só libera horário se houver profissional livre em cada faixa."
+        description="Cada serviço vai direto para quem sabe fazê-lo. Clientes por ordem de chegada; entre profissionais livres, rodízio por carga e sorteio no empate — sem ficar sempre na mesma pessoa."
       />
 
       {PROFESSIONAL_ROLE_ORDER.map((role) => {

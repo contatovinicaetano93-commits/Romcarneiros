@@ -5,8 +5,9 @@ import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
+import { getProfessional } from "@/lib/professionals";
 import { expandServiceWindowsFromItems } from "@/lib/service-windows";
-import type { ServiceCategory } from "@/lib/types";
+import type { ServiceAssignment, ServiceCategory } from "@/lib/types";
 
 const DEFAULT_DURATION_BY_CATEGORY: Record<ServiceCategory, number> = {
   cabelo: 60,
@@ -89,6 +90,7 @@ export function ReserveForm() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deposit, setDeposit] = useState<DepositResult | null>(null);
+  const [assignments, setAssignments] = useState<ServiceAssignment[]>([]);
   const [whatsappUrl, setWhatsappUrl] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [paidAt, setPaidAt] = useState<string | null>(null);
@@ -280,6 +282,7 @@ export function ReserveForm() {
     setError(null);
     setPaymentConfirmed(false);
     setPaidAt(null);
+    setAssignments([]);
 
     const payload = {
       customerName: name,
@@ -311,7 +314,7 @@ export function ReserveForm() {
       });
       const json = (await response.json().catch(() => null)) as {
         error?: string;
-        reservation?: { id?: string };
+        reservation?: { id?: string; assignments?: ServiceAssignment[] };
         deposit?: Omit<DepositResult, "reservationId"> & { reservationId?: string };
       } | null;
 
@@ -328,6 +331,9 @@ export function ReserveForm() {
         return;
       }
 
+      setAssignments(
+        Array.isArray(json.reservation?.assignments) ? json.reservation.assignments : [],
+      );
       setDeposit({
         reservationId,
         paymentUrl: json.deposit.paymentUrl,
@@ -534,9 +540,9 @@ export function ReserveForm() {
           </select>
           {slotsDurationMinutes != null && selected.length > 0 ? (
             <span className="mt-1 block text-xs text-ink/45">
-              Duração estimada da sequência: {slotsDurationMinutes} min. Só aparecem horários em
-              que todos os serviços cabem em sequência com profissional livre — sem marcar um em
-              cima do outro.
+              Duração estimada da sequência: {slotsDurationMinutes} min. Cada serviço vai para um
+              profissional que o realiza; a ordem de chegada reserva a cadeira, e entre livres o
+              sistema faz rodízio/sorteio.
             </span>
           ) : null}
         </label>
@@ -596,6 +602,31 @@ export function ReserveForm() {
       {deposit ? (
         <div className="space-y-3 rounded-2xl border border-olive/25 bg-olive/5 p-4 text-sm text-ink">
           <p className="font-medium">Reserva registrada.</p>
+          {assignments.length > 0 ? (
+            <ul className="space-y-1.5 rounded-xl border border-ink/10 bg-foam/80 px-3 py-2 text-xs">
+              {assignments.map((assignment) => {
+                const service = SERVICES.find((item) => item.id === assignment.serviceId);
+                const pro = getProfessional(assignment.professionalId);
+                return (
+                  <li
+                    key={`${assignment.serviceId}-${assignment.startTime}`}
+                    className="flex flex-wrap items-baseline justify-between gap-2"
+                  >
+                    <span>
+                      <span className="font-medium text-ink">{service?.name ?? assignment.serviceId}</span>
+                      <span className="text-ink/55">
+                        {" "}
+                        · {pro?.name ?? "Equipe"}
+                      </span>
+                    </span>
+                    <span className="text-ink/50">
+                      {assignment.startTime}–{assignment.endTime}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
           {deposit.amountCents > 0 ? (
             <p>
               Sinal: <strong>{formatBRL(deposit.amountCents)}</strong>

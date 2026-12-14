@@ -116,6 +116,51 @@ function isProFree(
   );
 }
 
+function loadForProfessional(professionalId: string, busy: BusyBlock[]): number {
+  return busy.filter((block) => block.professionalId === professionalId).length;
+}
+
+/** Hash estável para “sorteio” entre empates (não fica sempre no primeiro da lista). */
+function drawRank(key: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * Escolhe profissional livre para o serviço:
+ * 1) só quem faz aquele serviço e está livre na faixa
+ * 2) prioriza quem tem menos atendimentos no dia (rodízio por carga)
+ * 3) empate → sorteio estável (drawKey), não ordem fixa da lista
+ *
+ * A ordem de chegada dos clientes já entra pelo busy: reservas anteriores
+ * (createdAt) ocupam profissionais antes da nova alocação.
+ */
+export function pickProfessionalForService(input: {
+  serviceId: string;
+  startMinutes: number;
+  endMinutes: number;
+  busy: BusyBlock[];
+  drawKey: string;
+}): string | null {
+  const free = professionalIdsForService(input.serviceId).filter((proId) =>
+    isProFree(proId, input.startMinutes, input.endMinutes, input.busy),
+  );
+  if (free.length === 0) return null;
+
+  const scored = free.map((id) => ({
+    id,
+    load: loadForProfessional(id, input.busy),
+    draw: drawRank(`${input.drawKey}|${input.serviceId}|${id}`),
+  }));
+
+  scored.sort((a, b) => a.load - b.load || a.draw - b.draw || a.id.localeCompare(b.id));
+  return scored[0]?.id ?? null;
+}
+
 /**
  * Aloca um profissional elegível e livre para cada serviço em sequência.
  * Vários clientes podem ocupar o mesmo horário se houver profissionais diferentes.
@@ -124,6 +169,7 @@ function isProFree(
 export function assignProfessionalsForWindows(
   windows: ServiceWindow[],
   busy: BusyBlock[],
+  drawKey = "default",
 ): ServiceAssignment[] | null {
   const localBusy = [...busy];
   const assignments: ServiceAssignment[] = [];
@@ -133,8 +179,13 @@ export function assignProfessionalsForWindows(
     const end = parseTimeToMinutes(window.endTime);
     if (start == null || end == null) return null;
 
-    const candidates = professionalIdsForService(window.serviceId);
-    const freePro = candidates.find((proId) => isProFree(proId, start, end, localBusy));
+    const freePro = pickProfessionalForService({
+      serviceId: window.serviceId,
+      startMinutes: start,
+      endMinutes: end,
+      busy: localBusy,
+      drawKey: `${drawKey}|${window.startTime}`,
+    });
     if (!freePro) return null;
 
     assignments.push({
@@ -183,7 +234,7 @@ export function resolveReservationAssignments(reservation: Reservation): Service
   const windows = expandReservationServiceWindows(reservation.startTime, reservation.serviceIds);
   // Sem ocupação prévia: só define a sequência do cliente; a checagem de conflito
   // usa o busy agregado das outras reservas.
-  const assigned = assignProfessionalsForWindows(windows, []);
+  const assigned = assignProfessionalsForWindows(windows, [], reservation.id);
   return assigned ?? [];
 }
 
@@ -214,7 +265,7 @@ export function busyBlocksForDate(
       reservation.startTime,
       reservation.serviceIds,
     );
-    const assigned = assignProfessionalsForWindows(windows, blocks);
+    const assigned = assignProfessionalsForWindows(windows, blocks, reservation.id);
     if (assigned) {
       blocks.push(...busyFromAssignments(reservation.id, assigned));
       continue;
@@ -255,6 +306,8 @@ export function planReservationAssignments(input: {
   date: string;
   excludeReservationId?: string;
   nowMs?: number;
+  /** Semente do sorteio (ex.: id da reserva) — estável entre tentativas. */
+  drawKey?: string;
 }): ServiceAssignment[] | null {
   const windows = expandReservationServiceWindows(input.startTime, input.serviceIds);
   if (windows.length === 0) return null;
@@ -262,7 +315,10 @@ export function planReservationAssignments(input: {
     excludeReservationId: input.excludeReservationId,
     nowMs: input.nowMs,
   });
-  return assignProfessionalsForWindows(windows, busy);
+  const drawKey =
+    input.drawKey ??
+    `${input.date}|${input.startTime}|${input.serviceIds.join(",")}|${busy.length}`;
+  return assignProfessionalsForWindows(windows, busy, drawKey);
 }
 
 /**
@@ -304,6 +360,7 @@ export function assertSlotAvailable(input: {
   reservations: Reservation[];
   excludeReservationId?: string;
   nowMs?: number;
+  drawKey?: string;
 }): { ok: true; assignments: ServiceAssignment[] } | { ok: false; error: string } {
   const start = parseTimeToMinutes(input.startTime);
   if (start == null) {
