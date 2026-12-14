@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { hasAdminSession } from "@/lib/admin-auth";
 import { isOperationOpenDate } from "@/lib/constants";
+import { isValidEmail } from "@/lib/email/resend";
 import { createCharge, depositExternalReference } from "@/lib/payments";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
+import { assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
   addReservation,
@@ -29,6 +32,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
 
   const body = (await request.json()) as Partial<Reservation> & {
     customerName?: string;
@@ -43,11 +47,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dados incompletos" }, { status: 400 });
   }
 
+  const customerEmail = body.customerEmail?.trim();
+  if (!customerEmail || !isValidEmail(customerEmail)) {
+    return NextResponse.json(
+      { error: "Informe um e-mail válido para a confirmação da reserva." },
+      { status: 400 },
+    );
+  }
+
   if (!isOperationOpenDate(body.date)) {
     return NextResponse.json(
       { error: "Data fora dos dias de atendimento (26/12–31/12 e 02/01)." },
       { status: 400 },
     );
+  }
+
+  const startTime = body.startTime?.trim() || "10:00";
+  const slotCheck = assertSlotAvailable({
+    date: body.date,
+    startTime,
+    serviceIds: body.serviceIds,
+    reservations: listReservations(),
+  });
+  if (!slotCheck.ok) {
+    return NextResponse.json({ error: slotCheck.error }, { status: 409 });
   }
 
   const reservationId = `res_${Date.now()}`;
@@ -69,10 +92,10 @@ export async function POST(request: Request) {
     id: reservationId,
     customerName: body.customerName,
     customerPhone: body.customerPhone,
-    customerEmail: body.customerEmail,
+    customerEmail,
     serviceIds: body.serviceIds,
     date: body.date,
-    startTime: body.startTime ?? "10:00",
+    startTime,
     status: "pending_deposit",
     depositCents,
     totalCents,
@@ -80,6 +103,18 @@ export async function POST(request: Request) {
     notes: body.notes,
     createdAt: new Date().toISOString(),
   };
+
+  // Relê o banco e revalida (corrida entre dois clientes / isolates).
+  await ensureStoreReady();
+  const slotRecheck = assertSlotAvailable({
+    date: body.date,
+    startTime,
+    serviceIds: body.serviceIds,
+    reservations: listReservations(),
+  });
+  if (!slotRecheck.ok) {
+    return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
+  }
 
   await addReservation(reservation);
 

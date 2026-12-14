@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { expireUnpaidDeposits, isUnpaidDepositExpired } from "@/lib/payments/expire-deposit";
 import { getItauCobStatus } from "@/lib/payments/itau/client";
 import { applyItauPaymentEvent } from "@/lib/payments/reconcile";
 import {
@@ -20,7 +21,7 @@ export async function GET(_request: Request, context: RouteContext) {
   await ensureStoreReady();
 
   const { id } = await context.params;
-  const reservation = getReservation(id);
+  let reservation = getReservation(id);
   if (!reservation) {
     return NextResponse.json({ error: "Reserva não encontrada" }, { status: 404 });
   }
@@ -53,6 +54,15 @@ export async function GET(_request: Request, context: RouteContext) {
     }
   }
 
+  if (status !== "paid" && isUnpaidDepositExpired(reservation)) {
+    await expireUnpaidDeposits({ reservationId: id });
+    reservation = getReservation(id) ?? reservation;
+    const refreshedLedger = reservation.depositExternalReference
+      ? findLedgerByExternalReference(reservation.depositExternalReference)
+      : undefined;
+    status = refreshedLedger?.status ?? status;
+  }
+
   const refreshed = getReservation(id);
 
   return NextResponse.json(
@@ -66,6 +76,10 @@ export async function GET(_request: Request, context: RouteContext) {
         externalReference: reservation.depositExternalReference ?? null,
       },
       confirmed: status === "paid" || refreshed?.status === "confirmed",
+      expired:
+        Boolean(refreshed?.status === "cancelled") &&
+        status !== "paid" &&
+        refreshed?.status !== "confirmed",
     },
     { headers: { "Cache-Control": "no-store" } },
   );
