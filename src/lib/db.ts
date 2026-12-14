@@ -37,6 +37,15 @@ export async function ensureSchema(): Promise<void> {
           duration_minutes INTEGER
         )
       `;
+      // Tabelas antigas podem ter nascido sem a coluna — garante o schema atual.
+      await sql`
+        ALTER TABLE service_prices
+        ADD COLUMN IF NOT EXISTS duration_minutes INTEGER
+      `;
+      await sql`
+        ALTER TABLE service_prices
+        ADD COLUMN IF NOT EXISTS price_cents INTEGER
+      `;
     })().catch((error) => {
       schemaReady = null;
       throw error;

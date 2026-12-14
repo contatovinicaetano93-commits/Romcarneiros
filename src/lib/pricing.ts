@@ -66,4 +66,49 @@ export function parsePriceBrlToCents(raw: string): number | null {
   return Math.round(value * 100);
 }
 
+/**
+ * Aceita "45", "45min", "1h", "1h30", "1:30" → minutos.
+ * Vazio → null. Inválido → NaN (caller trata).
+ */
+export function parseDurationMinutes(raw: string): number | null {
+  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, "");
+  if (!cleaned) return null;
+
+  const hourMinute = /^(\d{1,2}):(\d{2})$/.exec(cleaned);
+  if (hourMinute) {
+    const hours = Number(hourMinute[1]);
+    const minutes = Number(hourMinute[2]);
+    if (!Number.isFinite(hours) || !Number.isFinite(minutes) || minutes >= 60) {
+      return Number.NaN;
+    }
+    return hours * 60 + minutes;
+  }
+
+  const hourOnly = /^(\d+(?:[.,]\d+)?)\s*h(?:oras?)?$/.exec(cleaned);
+  if (hourOnly) {
+    const hours = Number(hourOnly[1].replace(",", "."));
+    if (!Number.isFinite(hours) || hours < 0) return Number.NaN;
+    return Math.round(hours * 60);
+  }
+
+  const hourPlusMin = /^(\d+)\s*h(?:oras?)?(\d{1,2})(?:m(?:in(?:utos?)?)?)?$/.exec(cleaned);
+  if (hourPlusMin) {
+    const hours = Number(hourPlusMin[1]);
+    const minutes = Number(hourPlusMin[2]);
+    if (!Number.isFinite(hours) || !Number.isFinite(minutes) || minutes >= 60) {
+      return Number.NaN;
+    }
+    return hours * 60 + minutes;
+  }
+
+  const minutesOnly = /^(\d+(?:[.,]\d+)?)\s*(?:m(?:in(?:utos?)?)?)?$/.exec(cleaned);
+  if (minutesOnly) {
+    const minutes = Number(minutesOnly[1].replace(",", "."));
+    if (!Number.isFinite(minutes) || minutes < 0) return Number.NaN;
+    return Math.round(minutes);
+  }
+
+  return Number.NaN;
+}
+
 export { priceMultiplierForDate };
