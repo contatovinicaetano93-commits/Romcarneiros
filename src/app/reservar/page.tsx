@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Footer } from "@/components/site/Footer";
 import { ReserveForm } from "@/components/site/ReserveForm";
 import { getBrand } from "@/lib/brand";
-import { OPERATION } from "@/lib/constants";
 import { LOGO_SRC } from "@/lib/images";
+import { SITE_COPY } from "@/lib/site-copy";
 
 export const metadata: Metadata = {
   title: "Reservar",
@@ -38,10 +38,11 @@ export default function ReservarPage() {
       </header>
 
       <div className="mx-auto max-w-3xl px-5 py-12 md:py-16">
-        <h1 className="font-display text-4xl text-ink md:text-5xl">Reservar horário</h1>
-        <p className="mt-3 max-w-xl text-ink/70">
-          Serviços em sequência · sinal de {OPERATION.depositPercent}% ·{" "}
-          {OPERATION.cancelPolicy}
+        <h1 className="font-display text-4xl text-ink md:text-5xl">{SITE_COPY.reserve.title}</h1>
+        <p className="mt-3 max-w-xl text-ink/70">{SITE_COPY.reserve.body}</p>
+        <p className="mt-3 max-w-xl text-sm text-ink/55">{SITE_COPY.reserve.howItWorks}</p>
+        <p className="mt-2 max-w-xl text-xs leading-relaxed text-ink/45">
+          {SITE_COPY.reserve.finePrint}
         </p>
         <div className="mt-10">
           <ReserveForm />

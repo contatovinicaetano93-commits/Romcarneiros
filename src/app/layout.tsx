@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/lib/constants";
+import { SITE_COPY } from "@/lib/site-copy";
 
 const display = Fraunces({
   variable: "--font-display",
@@ -15,11 +16,10 @@ const sans = Outfit({
 
 export const metadata: Metadata = {
   title: {
-    default: `${BRAND.name} — Beleza na Praia dos Carneiros`,
+    default: SITE_COPY.meta.title,
     template: `%s · ${BRAND.name}`,
   },
-  description:
-    "Operação de fim de ano na Praia dos Carneiros: cabelo, rosto e unhas. Reserve com sinal de 30%.",
+  description: SITE_COPY.meta.description,
   metadataBase: new URL(`https://${BRAND.domain}`),
 };
 

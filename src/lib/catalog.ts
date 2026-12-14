@@ -130,25 +130,25 @@ export const SERVICE_CATEGORIES: {
   {
     id: "cabelo",
     label: "Cabelo",
-    blurb: "Escova, babyliss, penteado, hidratação e corte.",
+    blurb: "Cabelos impecáveis para celebrar — escova, babyliss, penteado, hidratação e corte.",
     image: "/images/svc-cabelo.jpg",
   },
   {
     id: "barbearia",
     label: "Barbearia",
-    blurb: "Corte masculino, barba, hidratação, celagem e tonalizante.",
+    blurb: "Corte masculino, barba e finalizações para a temporada.",
     image: "/images/svc-rosto.jpg",
   },
   {
     id: "rosto",
     label: "Maquiagem",
-    blurb: "Maquiagem, cílios, sobrancelha e depilação facial.",
+    blurb: "Da make social à produção de festival — sobrancelhas, cílios e depilação com linha.",
     image: "/images/svc-rosto.jpg",
   },
   {
     id: "unhas",
     label: "Unhas",
-    blurb: "Mão, pé, gel e blindagem.",
+    blurb: "Unhas feitas, produção completa — manicure, pedicure, gel e blindagem.",
     image: "/images/svc-unhas.jpg",
   },
 ];

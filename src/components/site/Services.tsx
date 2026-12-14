@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
+import type { ServiceCategory } from "@/lib/types";
+import { SITE_COPY } from "@/lib/site-copy";
 
 export function Services() {
   const services = listActiveServices();
@@ -10,16 +12,19 @@ export function Services() {
       <div className="mx-auto max-w-6xl">
         <span className="accent-line mb-5" />
         <p className="text-sm font-medium uppercase tracking-[0.18em] text-olive">Serviços</p>
-        <h2 className="mt-3 max-w-xl font-sans text-3xl font-bold tracking-tight text-ink md:text-5xl">
-          O que você encontra na temporada
+        <h2 className="mt-3 max-w-2xl font-sans text-3xl font-bold tracking-tight text-ink md:text-5xl">
+          {SITE_COPY.services.title}
         </h2>
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink/65 md:text-lg">
+          {SITE_COPY.services.subtitle}
+        </p>
 
         <div className="mt-14 grid gap-12 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-14">
           {SERVICE_CATEGORIES.map((category) => {
             const items = services.filter((s) => s.category === category.id);
+            const card = SITE_COPY.services.cards[category.id as ServiceCategory];
             return (
               <article key={category.id} className="group">
-                {/* Mesmo padrão oval da foto do Romeu — pronto para fotos reais da campanha */}
                 <div className="rom-blob-mask relative mx-auto aspect-[4/5] w-full max-w-[320px] overflow-hidden bg-beige">
                   <Image
                     src={category.image}
@@ -32,6 +37,7 @@ export function Services() {
                 <h3 className="mt-6 font-sans text-2xl font-bold tracking-tight text-ink">
                   {category.label}
                 </h3>
+                <p className="mt-2 text-sm font-medium text-olive">{card.call}</p>
                 <p className="mt-2 text-sm text-ink/65">{category.blurb}</p>
                 <ul className="mt-4 space-y-2 text-sm text-ink/80">
                   {items.map((service) => (
@@ -40,12 +46,17 @@ export function Services() {
                     </li>
                   ))}
                 </ul>
+                <p className="mt-4 text-xs leading-relaxed text-ink/50">
+                  <span className="font-semibold text-ink/60">{card.prosLabel}:</span> {card.pros}
+                </p>
               </article>
             );
           })}
         </div>
 
-        <div className="mt-12">
+        <p className="mt-10 text-sm text-ink/55">{SITE_COPY.services.newYearNote}</p>
+
+        <div className="mt-8">
           <Link
             href="/reservar"
             className="cta-green inline-flex items-center gap-3 rounded-full px-5 py-3 text-sm font-semibold transition"
