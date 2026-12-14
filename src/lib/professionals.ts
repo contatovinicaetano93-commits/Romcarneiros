@@ -9,6 +9,8 @@ export type Professional = {
   roleLabel: string;
   /** Serviços do catálogo que esta pessoa realiza. */
   serviceIds: string[];
+  /** PIN do painel individual (`/pro`) — só agenda, sem operação. */
+  accessPin: string;
   notes?: string;
 };
 
@@ -43,6 +45,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "hairstylist",
     roleLabel: "Hairstylist",
     serviceIds: ["svc_teste", ...HAIR_CUT, ...HAIR_BARBA, ...HAIR_CORE, ...HAIR_PENTEADO],
+    accessPin: "1101",
     notes: "Corte masculino e feminino, barba, escova, babyliss e finalizações",
   },
   {
@@ -51,6 +54,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "hairstylist",
     roleLabel: "Hairstylist",
     serviceIds: ["svc_teste", ...HAIR_CUT, ...HAIR_BARBA, ...HAIR_CORE, ...HAIR_PENTEADO],
+    accessPin: "1102",
     notes: "Corte masculino e feminino, barba, escova, babyliss e finalizações",
   },
   {
@@ -59,6 +63,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "hairstylist",
     roleLabel: "Hairstylist",
     serviceIds: [...HAIR_CUT, ...HAIR_PENTEADO, ...HAIR_CORE],
+    accessPin: "1103",
     notes: "Corte, penteados, manutenção de mega, escova, babyliss e finalizações",
   },
   {
@@ -67,6 +72,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "hairstylist",
     roleLabel: "Hairstylist",
     serviceIds: [...HAIR_CUT, ...HAIR_PENTEADO, ...HAIR_CORE],
+    accessPin: "1104",
     notes: "Corte, penteados, escova, babyliss e finalizações",
   },
   {
@@ -75,6 +81,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "hairstylist",
     roleLabel: "Hairstylist",
     serviceIds: [...HAIR_PENTEADO, ...HAIR_CORE],
+    accessPin: "1105",
     notes: "Penteados, escova, babyliss e finalizações (sem corte)",
   },
   {
@@ -83,6 +90,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "make_up",
     roleLabel: "Make-up artist",
     serviceIds: [...MAKE],
+    accessPin: "2201",
   },
   {
     id: "pro_francine_couto",
@@ -90,6 +98,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "make_up",
     roleLabel: "Make-up artist",
     serviceIds: [...MAKE],
+    accessPin: "2202",
   },
   {
     id: "pro_gisele_faglioni",
@@ -97,6 +106,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "make_up",
     roleLabel: "Make-up artist",
     serviceIds: [...MAKE],
+    accessPin: "2203",
   },
   {
     id: "pro_samila_santos",
@@ -104,6 +114,7 @@ export const PROFESSIONALS: Professional[] = [
     role: "nail_designer",
     roleLabel: "Nail designer",
     serviceIds: [...NAILS],
+    accessPin: "3301",
   },
 ];
 

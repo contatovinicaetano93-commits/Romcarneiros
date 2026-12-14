@@ -9,7 +9,15 @@ import { reconcileDailyExtract } from "@/lib/payments/extract";
 import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { settleRestanteManually } from "@/lib/payments/settle";
-import { ensureStoreReady, setServicePriceOverride } from "@/lib/store";
+import { pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
+import {
+  ensureStoreReady,
+  getReservation,
+  setServicePriceOverride,
+  updateLedgerStatus,
+  updateReservation,
+} from "@/lib/store";
+import type { PaymentChannel, PaymentStatus } from "@/lib/types";
 
 export async function signInAdmin(formData: FormData) {
   const given = String(formData.get("password") ?? "");
@@ -204,4 +212,101 @@ export async function saveServicePricesAction(formData: FormData) {
 
   revalidatePath("/admin/servicos");
   redirect("/admin/servicos?ok=1");
+}
+
+export async function updateLedgerEntryAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  await ensureStoreReady();
+
+  const entryId = String(formData.get("entryId") ?? "");
+  const statusRaw = String(formData.get("status") ?? "").trim();
+  const channelRaw = String(formData.get("channel") ?? "").trim();
+  const amountRaw = String(formData.get("amountBrl") ?? "").trim();
+  const nsu = String(formData.get("nsu") ?? "").trim();
+  const payerNote = String(formData.get("payerNote") ?? "").trim();
+
+  const status = (
+    ["pending", "paid", "failed", "refunded", "cancelled"] as PaymentStatus[]
+  ).includes(statusRaw as PaymentStatus)
+    ? (statusRaw as PaymentStatus)
+    : null;
+
+  const channel = (
+    ["pix_conta", "pix_rede", "card_machine", "manual"] as PaymentChannel[]
+  ).includes(channelRaw as PaymentChannel)
+    ? (channelRaw as PaymentChannel)
+    : null;
+
+  if (!entryId || !status || !channel) {
+    redirect(`/admin/caixa?edit=erro&msg=${encodeURIComponent("Dados inválidos")}`);
+  }
+
+  let amountCents: number | undefined;
+  if (amountRaw) {
+    const normalized = amountRaw.replace(/\./g, "").replace(",", ".");
+    const value = Number(normalized);
+    if (!Number.isFinite(value) || value < 0) {
+      redirect(`/admin/caixa?edit=erro&msg=${encodeURIComponent("Valor inválido")}`);
+    }
+    amountCents = Math.round(value * 100);
+  }
+
+  const updated = await updateLedgerStatus(entryId, status, {
+    channel,
+    amountCents,
+    nsu: nsu || null,
+    paidAt: status === "paid" ? new Date().toISOString() : null,
+  });
+
+  if (!updated) {
+    redirect(`/admin/caixa?edit=erro&msg=${encodeURIComponent("Lançamento não encontrado")}`);
+  }
+
+  if (payerNote && updated.reservationId) {
+    const reservation = getReservation(updated.reservationId);
+    if (reservation) {
+      const noteLine = `Pagador/cartão: ${payerNote}`;
+      const notes = reservation.notes?.includes(noteLine)
+        ? reservation.notes
+        : [reservation.notes, noteLine].filter(Boolean).join(" · ");
+      await updateReservation(updated.reservationId, { notes });
+    }
+  }
+
+  if (updated.kind === "restante" && status === "paid" && updated.reservationId) {
+    await updateReservation(updated.reservationId, { status: "completed" });
+  }
+
+  revalidatePath("/admin/caixa");
+  revalidatePath("/admin/insights");
+  redirect("/admin/caixa?edit=ok");
+}
+
+export async function signInProfessional(formData: FormData) {
+  const proId = String(formData.get("proId") ?? "").trim();
+  const pin = String(formData.get("pin") ?? "").trim();
+
+  if (!pinMatches(proId, pin)) {
+    redirect(`/pro/login?erro=1&pro=${encodeURIComponent(proId)}`);
+  }
+
+  const jar = await cookies();
+  jar.set(PRO_COOKIE, proSessionValue(proId, pin), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 14,
+  });
+
+  redirect(`/pro/${proId}`);
+}
+
+export async function signOutProfessional() {
+  const jar = await cookies();
+  jar.delete(PRO_COOKIE);
+  redirect("/pro/login");
 }

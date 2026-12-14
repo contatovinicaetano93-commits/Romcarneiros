@@ -511,47 +511,52 @@ export function ReserveForm() {
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2"
           />
         </label>
-        <label className="block text-sm">
-          <span className="text-ink/60">Horário</span>
-          <select
-            required
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            disabled={
-              !date || selected.length === 0 || slotsLoading || availableSlots.length === 0
-            }
-            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2 disabled:opacity-50"
-          >
-            {slotsLoading ? (
-              <option value="">Carregando horários…</option>
-            ) : availableSlots.length === 0 ? (
-              <option value="">
-                {!date || selected.length === 0
-                  ? "Escolha serviços e data"
-                  : "Sem horários livres neste dia"}
-              </option>
-            ) : (
-              availableSlots.map((slot) => (
-                <option key={slot} value={slot}>
-                  {slot}
-                </option>
-              ))
-            )}
-          </select>
+        <div className="block text-sm sm:col-span-2">
+          <span className="text-ink/60">Horário de início</span>
+          {slotsLoading ? (
+            <p className="mt-2 text-sm text-ink/45">Buscando horários livres…</p>
+          ) : !date || selected.length === 0 ? (
+            <p className="mt-2 text-sm text-ink/45">Escolha serviços e data para ver a grade.</p>
+          ) : availableSlots.length === 0 ? (
+            <p className="mt-2 text-sm text-coral">
+              Sem horários livres neste dia para essa sequência. Troque a data ou os serviços.
+            </p>
+          ) : (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {availableSlots.map((slot) => {
+                const active = time === slot;
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => setTime(slot)}
+                    className={`relative z-10 min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                      active
+                        ? "cta-green"
+                        : "border border-ink/15 bg-mist text-ink hover:border-olive/40"
+                    }`}
+                  >
+                    {slot}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {/* Horário controlado pelo estado; submit via JSON no onSubmit. */}
+          <input type="hidden" value={time} readOnly aria-hidden tabIndex={-1} />
           {slotsDurationMinutes != null && selected.length > 0 ? (
-            <span className="mt-1 block text-xs text-ink/45">
-              Duração estimada da sequência: {slotsDurationMinutes} min. Cada serviço vai para um
-              profissional que o realiza; a ordem de chegada reserva a cadeira, e entre livres o
-              sistema faz rodízio/sorteio.
+            <span className="mt-2 block text-xs text-ink/45">
+              Só entram horários em que a sequência inteira cabe e há profissional livre em cada
+              faixa ({slotsDurationMinutes} min no total). Nada é marcado em cima do outro.
             </span>
           ) : null}
-        </label>
+        </div>
       </div>
 
       {serviceTimeline.length > 0 ? (
-        <div className="rounded-2xl border border-ink/10 bg-mist/60 px-4 py-3 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">
-            Sua sequência
+        <div className="rounded-2xl border border-olive/20 bg-olive/5 px-4 py-3 text-sm">
+          <p className="text-xs font-semibold uppercase tracking-wide text-olive">
+            Antes do PIX — confira sua sequência
           </p>
           <ul className="mt-2 space-y-1.5">
             {serviceTimeline.map((window) => (
@@ -566,6 +571,10 @@ export function ReserveForm() {
               </li>
             ))}
           </ul>
+          <p className="mt-2 text-xs text-ink/50">
+            O profissional de cada serviço é definido na confirmação (rodízio entre quem está
+            livre). Depois disso você paga o sinal de {OPERATION.depositPercent}%.
+          </p>
         </div>
       ) : null}
 

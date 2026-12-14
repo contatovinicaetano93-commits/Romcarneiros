@@ -1,14 +1,18 @@
 import { PageHeader } from "@/components/admin/PageHeader";
+import { ProfessionalAgendaCard } from "@/components/admin/ProfessionalAgendaCard";
 import { listActiveServices } from "@/lib/catalog";
 import {
   PROFESSIONAL_ROLE_LABEL,
   PROFESSIONAL_ROLE_ORDER,
   listProfessionals,
 } from "@/lib/professionals";
+import { listAgendaForProfessional } from "@/lib/professional-agenda";
+import { ensureStoreReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export default function ProfissionaisPage() {
+export default async function ProfissionaisPage() {
+  await ensureStoreReady();
   const professionals = listProfessionals();
   const servicesById = new Map(listActiveServices().map((service) => [service.id, service]));
 
@@ -16,7 +20,7 @@ export default function ProfissionaisPage() {
     <div className="space-y-6">
       <PageHeader
         title="Profissionais"
-        description="Cada serviço vai direto para quem sabe fazê-lo. Clientes por ordem de chegada; entre profissionais livres, rodízio por carga e sorteio no empate — sem ficar sempre na mesma pessoa."
+        description="Toque em cada um para ver a agenda alocada. O painel individual (/pro) mostra só a agenda dele — sem caixa nem operação."
       />
 
       {PROFESSIONAL_ROLE_ORDER.map((role) => {
@@ -29,23 +33,18 @@ export default function ProfissionaisPage() {
             </h2>
             <ul className="space-y-3">
               {group.map((pro) => (
-                <li
-                  key={pro.id}
-                  className="rounded-2xl border border-ink/10 bg-foam px-4 py-3 text-sm"
-                >
-                  <p className="font-medium text-ink">{pro.name}</p>
-                  <p className="text-xs text-ink/50">{pro.roleLabel}</p>
-                  {pro.notes ? (
-                    <p className="mt-1 text-xs text-ink/55">{pro.notes}</p>
-                  ) : null}
-                  <p className="mt-2 text-[11px] uppercase tracking-wide text-ink/40">
-                    Serviços no catálogo
-                  </p>
-                  <p className="mt-1 text-xs text-ink/65">
-                    {pro.serviceIds
-                      .map((id) => servicesById.get(id)?.name ?? id)
-                      .join(" · ")}
-                  </p>
+                <li key={pro.id}>
+                  <ProfessionalAgendaCard
+                    name={pro.name}
+                    roleLabel={pro.roleLabel}
+                    notes={pro.notes}
+                    serviceNames={pro.serviceIds.map(
+                      (id) => servicesById.get(id)?.name ?? id,
+                    )}
+                    accessPin={pro.accessPin}
+                    panelHref={`/pro/${pro.id}`}
+                    agenda={listAgendaForProfessional(pro.id)}
+                  />
                 </li>
               ))}
             </ul>

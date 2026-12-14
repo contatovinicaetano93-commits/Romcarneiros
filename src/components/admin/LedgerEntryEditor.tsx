@@ -1,0 +1,151 @@
+"use client";
+
+import { useState } from "react";
+import { updateLedgerEntryAction } from "@/app/admin/actions";
+import { formatBRL, formatDate } from "@/lib/format";
+import {
+  PAYMENT_CHANNEL_LABEL,
+  PAYMENT_KIND_LABEL,
+  PAYMENT_STATUS_LABEL,
+} from "@/lib/labels";
+import type { LedgerEntry, PaymentChannel, PaymentStatus } from "@/lib/types";
+
+type LedgerEntryEditorProps = {
+  entry: LedgerEntry;
+  customerName: string;
+  customerPhone?: string;
+  reservationDate?: string;
+  reservationTime?: string;
+  serviceSummary?: string;
+};
+
+const STATUS_OPTIONS: PaymentStatus[] = [
+  "pending",
+  "paid",
+  "failed",
+  "refunded",
+  "cancelled",
+];
+
+const CHANNEL_OPTIONS: PaymentChannel[] = [
+  "pix_conta",
+  "pix_rede",
+  "card_machine",
+  "manual",
+];
+
+export function LedgerEntryEditor({
+  entry,
+  customerName,
+  customerPhone,
+  reservationDate,
+  reservationTime,
+  serviceSummary,
+}: LedgerEntryEditorProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <li className="rounded-2xl border border-ink/10 bg-foam p-4 text-sm">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="relative z-10 flex w-full items-start justify-between gap-3 text-left"
+      >
+        <div className="min-w-0">
+          <p className="font-medium text-ink">
+            {PAYMENT_KIND_LABEL[entry.kind]} · {customerName}
+          </p>
+          <p className="text-xs text-ink/50">
+            {PAYMENT_CHANNEL_LABEL[entry.channel]} · {PAYMENT_STATUS_LABEL[entry.status]}
+          </p>
+          {reservationDate ? (
+            <p className="mt-1 text-xs text-ink/45">
+              {formatDate(reservationDate)}
+              {reservationTime ? ` · ${reservationTime}` : ""}
+              {customerPhone ? ` · ${customerPhone}` : ""}
+            </p>
+          ) : null}
+          {serviceSummary ? (
+            <p className="mt-1 truncate text-xs text-ink/45">{serviceSummary}</p>
+          ) : null}
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="font-semibold text-ink">{formatBRL(entry.amountCents)}</p>
+          <p className="text-[11px] text-ink/40">{open ? "Fechar" : "Editar"}</p>
+        </div>
+      </button>
+
+      {open ? (
+        <form action={updateLedgerEntryAction} className="mt-4 space-y-3 border-t border-ink/10 pt-3">
+          <input type="hidden" name="entryId" value={entry.id} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-xs text-ink/55">
+              Status
+              <select
+                name="status"
+                defaultValue={entry.status}
+                className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+              >
+                {STATUS_OPTIONS.map((status) => (
+                  <option key={status} value={status}>
+                    {PAYMENT_STATUS_LABEL[status]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs text-ink/55">
+              Canal
+              <select
+                name="channel"
+                defaultValue={entry.channel}
+                className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+              >
+                {CHANNEL_OPTIONS.map((channel) => (
+                  <option key={channel} value={channel}>
+                    {PAYMENT_CHANNEL_LABEL[channel]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-xs text-ink/55">
+              Valor (R$)
+              <input
+                name="amountBrl"
+                inputMode="decimal"
+                defaultValue={(entry.amountCents / 100).toFixed(2).replace(".", ",")}
+                className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+              />
+            </label>
+            <label className="block text-xs text-ink/55">
+              NSU / comprovante
+              <input
+                name="nsu"
+                defaultValue={entry.nsu ?? ""}
+                placeholder="opcional"
+                className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+              />
+            </label>
+          </div>
+          <label className="block text-xs text-ink/55">
+            Nome no cartão / quem pagou (se diferente da reserva)
+            <input
+              name="payerNote"
+              placeholder="ex.: cartão no nome da mãe"
+              className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+            />
+          </label>
+          <p className="text-[11px] text-ink/40">
+            Extrato Rede casa por valor/NSU/TID — o nome no cartão pode ser outro. Use o campo
+            acima só para anotação operacional.
+          </p>
+          <button
+            type="submit"
+            className="relative z-10 cta-green min-h-11 w-full rounded-full px-4 py-2.5 text-sm font-semibold sm:w-auto"
+          >
+            Salvar alteração
+          </button>
+        </form>
+      ) : null}
+    </li>
+  );
+}

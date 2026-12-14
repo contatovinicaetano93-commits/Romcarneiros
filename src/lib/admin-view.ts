@@ -11,4 +11,5 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/servicos", label: "Serviços" },
   { href: "/admin/profissionais", label: "Profissionais" },
   { href: "/admin/caixa", label: "Caixa" },
+  { href: "/admin/insights", label: "Insights" },
 ];
