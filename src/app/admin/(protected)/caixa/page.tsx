@@ -1,11 +1,11 @@
 import {
   importExtractAction,
-  settleRestanteAction,
   syncRedeDayAction,
 } from "@/app/admin/actions";
 import { AdminStickySubmit, AdminSubmitButton } from "@/components/admin/AdminStickySubmit";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { formatBRL } from "@/lib/format";
+import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
+import { formatBRL, formatDate } from "@/lib/format";
 import {
   PAYMENT_CHANNEL_LABEL,
   PAYMENT_KIND_LABEL,
@@ -26,6 +26,10 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function amountBrlFromCents(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
 export default async function CaixaPage({
   searchParams,
 }: {
@@ -34,7 +38,13 @@ export default async function CaixaPage({
   await ensureStoreReady();
   const params = await searchParams;
   const entries = listLedgerEntries();
-  const pendingRestante = listPendingRestante();
+  const pendingRestante = [...listPendingRestante()].sort((a, b) => {
+    const ra = getReservation(a.reservationId);
+    const rb = getReservation(b.reservationId);
+    const byDate = (ra?.date ?? "").localeCompare(rb?.date ?? "");
+    if (byDate !== 0) return byDate;
+    return (ra?.startTime ?? "").localeCompare(rb?.startTime ?? "");
+  });
   const redeReady = isRedeSalesConfigured();
   const today = todayIsoSaoPaulo();
 
@@ -51,7 +61,7 @@ export default async function CaixaPage({
     <div className="space-y-8">
       <PageHeader
         title="Caixa"
-        description="Sinal (PIX Conta Itaú) · restante presencial (PIX Rede ou crédito/débito) · conciliação do extrato."
+        description="Depois de cobrar o restante na maquininha Rede, registre a baixa aqui em um toque. O sinal PIX Itaú entra sozinho."
       />
 
       {baixa === "ok" ? (
@@ -90,11 +100,11 @@ export default async function CaixaPage({
       ) : null}
 
       <section className="rounded-2xl border border-ink/10 bg-foam p-5">
-        <h2 className="font-sans text-lg font-semibold text-ink">Pendências de restante</h2>
+        <h2 className="font-sans text-lg font-semibold text-ink">Baixa na maquininha</h2>
         <p className="mt-1 text-sm text-ink/55">
-          Na chegada, Amanda pode dar baixa na hora (PIX Rede ou crédito/débito). Se preferir,
-          o extrato da noite (Rodrigo) também baixa automaticamente quando o valor casar com uma
-          única pendência.
+          Cobrou na Rede? Toque em <strong className="font-semibold text-ink">PIX Rede</strong> ou{" "}
+          <strong className="font-semibold text-ink">Cartão</strong>. Se preferir, o extrato/API da
+          noite também pode baixar sozinho.
         </p>
         {pendingRestante.length === 0 ? (
           <p className="mt-4 text-sm text-ink/45">Nenhuma pendência de restante agora.</p>
@@ -103,51 +113,17 @@ export default async function CaixaPage({
             {pendingRestante.map((entry) => {
               const reservation = getReservation(entry.reservationId);
               return (
-                <li
-                  key={entry.id}
-                  className="flex flex-col gap-3 rounded-xl border border-ink/10 bg-mist/60 p-4 sm:flex-row sm:items-end sm:justify-between"
-                >
-                  <div>
-                    <p className="font-medium text-ink">
-                      {reservation?.customerName ?? entry.reservationId}
-                    </p>
-                    <p className="text-sm text-ink/55">
-                      {formatBRL(entry.amountCents)} · {entry.externalReference}
-                    </p>
-                  </div>
-                  <form action={settleRestanteAction} className="flex flex-wrap items-end gap-2">
-                    <input type="hidden" name="reservationId" value={entry.reservationId} />
-                    <input
-                      type="hidden"
-                      name="amountBrl"
-                      value={(entry.amountCents / 100).toFixed(2)}
-                    />
-                    <label className="text-xs text-ink/55">
-                      Canal
-                      <select
-                        name="channel"
-                        defaultValue="card_machine"
-                        className="mt-1 block rounded-lg border border-ink/10 bg-foam px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
-                      >
-                        <option value="card_machine">Crédito/Débito</option>
-                        <option value="pix_rede">PIX Rede</option>
-                      </select>
-                    </label>
-                    <label className="text-xs text-ink/55">
-                      NSU
-                      <input
-                        name="nsu"
-                        className="mt-1 block rounded-lg border border-ink/10 bg-foam px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
-                        placeholder="opcional"
-                      />
-                    </label>
-                    <button
-                      type="submit"
-                      className="relative z-10 cta-green min-h-10 rounded-full px-4 py-2 text-xs font-semibold"
-                    >
-                      Dar baixa
-                    </button>
-                  </form>
+                <li key={entry.id}>
+                  <RestanteSettleCard
+                    reservationId={entry.reservationId}
+                    customerName={reservation?.customerName ?? entry.reservationId}
+                    customerPhone={reservation?.customerPhone}
+                    dateLabel={reservation ? formatDate(reservation.date) : "—"}
+                    timeLabel={reservation?.startTime ?? "—"}
+                    amountBrl={amountBrlFromCents(entry.amountCents)}
+                    amountLabel={formatBRL(entry.amountCents)}
+                    nextPath="/admin/caixa"
+                  />
                 </li>
               );
             })}

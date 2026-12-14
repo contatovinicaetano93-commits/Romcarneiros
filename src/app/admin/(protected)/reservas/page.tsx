@@ -1,6 +1,7 @@
-import { settleRestanteAction } from "@/app/admin/actions";
+import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
+import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { OPERATION } from "@/lib/constants";
@@ -9,21 +10,55 @@ import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/s
 
 export const dynamic = "force-dynamic";
 
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function amountBrlFromCents(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
 function suggestedRestanteCents(totalCents: number | null, depositCents: number): number | null {
   if (totalCents == null) return null;
   return Math.max(totalCents - depositCents, 0);
 }
 
-export default async function ReservasPage() {
+export default async function ReservasPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await ensureStoreReady();
+  const params = await searchParams;
+  const baixa = firstParam(params.baixa);
+  const msg = firstParam(params.msg);
   const reservations = listReservations();
 
   return (
     <div>
       <PageHeader
         title="Reservas"
-        description={`Pedidos do site. Sinal ${OPERATION.depositPercent}% via PIX Conta; restante (PIX Rede ou cartão) com baixa na chegada. Toque no card para ver serviços, horários e o que falta pagar.`}
+        description={`Pedidos do site. Sinal ${OPERATION.depositPercent}% via PIX Conta; restante na maquininha. Toque no card para detalhe; baixa rápida em Caixa ou aqui.`}
       />
+
+      {baixa === "ok" ? (
+        <p className="mt-4 rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Restante baixado. A reserva foi marcada como concluída.
+        </p>
+      ) : null}
+      {baixa === "erro" ? (
+        <p className="mt-4 rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível baixar o restante."}
+        </p>
+      ) : null}
+
+      <p className="mt-4 text-sm text-ink/55">
+        Fluxo principal da Amanda:{" "}
+        <Link href="/admin/caixa" className="font-medium text-sea underline-offset-2 hover:underline">
+          Caixa → Baixa na maquininha
+        </Link>
+        .
+      </p>
 
       <div className="mt-6 space-y-3">
         {reservations.length === 0 ? (
@@ -35,53 +70,12 @@ export default async function ReservasPage() {
             const detail = buildReservationDetail(r);
             const pending = findPendingRestante(r.id);
             const suggested = suggestedRestanteCents(r.totalCents, r.depositCents);
+            const settleCents = pending?.amountCents ?? suggested;
             const canSettle =
-              r.status === "confirmed" ||
-              (r.status === "pending_deposit" && Boolean(pending));
-
-            const settleForm = canSettle ? (
-              <form action={settleRestanteAction} className="flex flex-col gap-2 sm:max-w-sm">
-                <input type="hidden" name="reservationId" value={r.id} />
-                <input
-                  name="amountBrl"
-                  inputMode="decimal"
-                  defaultValue={
-                    pending
-                      ? (pending.amountCents / 100).toFixed(2).replace(".", ",")
-                      : suggested != null
-                        ? (suggested / 100).toFixed(2).replace(".", ",")
-                        : ""
-                  }
-                  className="rounded-lg border border-ink/10 bg-mist px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
-                />
-                <select
-                  name="channel"
-                  defaultValue="card_machine"
-                  className="rounded-lg border border-ink/10 bg-mist px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
-                >
-                  <option value="card_machine">Crédito/Débito</option>
-                  <option value="pix_rede">PIX Rede</option>
-                </select>
-                <input
-                  name="nsu"
-                  placeholder="NSU (opcional)"
-                  className="rounded-lg border border-ink/10 bg-mist px-2 py-1.5 text-sm outline-none ring-olive focus:ring-2"
-                />
-                <button
-                  type="submit"
-                  className="relative z-10 cta-green min-h-10 rounded-full px-3 py-2 text-xs font-semibold"
-                >
-                  Dar baixa no restante
-                </button>
-                {pending ? (
-                  <span className="text-xs text-ink/45">
-                    Pendente: {formatBRL(pending.amountCents)}
-                  </span>
-                ) : null}
-              </form>
-            ) : r.status === "completed" ? (
-              <p className="text-sm text-ink/45">Quitado</p>
-            ) : null;
+              settleCents != null &&
+              settleCents > 0 &&
+              (r.status === "confirmed" ||
+                (r.status === "pending_deposit" && Boolean(pending)));
 
             return (
               <ReservationExpandable
@@ -103,7 +97,22 @@ export default async function ReservasPage() {
                     </p>
                   </>
                 }
-                actions={settleForm}
+                actions={
+                  canSettle && settleCents != null ? (
+                    <RestanteSettleCard
+                      reservationId={r.id}
+                      customerName={r.customerName}
+                      dateLabel={formatDate(r.date)}
+                      timeLabel={r.startTime}
+                      amountBrl={amountBrlFromCents(settleCents)}
+                      amountLabel={formatBRL(settleCents)}
+                      nextPath="/admin/reservas"
+                      actionsOnly
+                    />
+                  ) : r.status === "completed" ? (
+                    <p className="text-sm text-ink/45">Quitado</p>
+                  ) : null
+                }
               />
             );
           })

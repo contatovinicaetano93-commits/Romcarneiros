@@ -54,13 +54,16 @@ export async function settleRestanteAction(formData: FormData) {
     channelRaw === "pix_rede" || channelRaw === "pix_conta" || channelRaw === "manual"
       ? channelRaw
       : "card_machine";
+  const nextRaw = String(formData.get("next") ?? "/admin/caixa").trim();
+  const next =
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw.split("?")[0] : "/admin/caixa";
 
   let amountCents: number | undefined;
   if (amountRaw) {
     const normalized = amountRaw.replace(/\./g, "").replace(",", ".");
     const value = Number(normalized);
     if (!Number.isFinite(value) || value <= 0) {
-      redirect(`/admin/caixa?baixa=erro&msg=${encodeURIComponent("Valor inválido")}`);
+      redirect(`${next}?baixa=erro&msg=${encodeURIComponent("Valor inválido")}`);
     }
     amountCents = Math.round(value * 100);
   }
@@ -74,11 +77,11 @@ export async function settleRestanteAction(formData: FormData) {
 
   if (!result.ok) {
     redirect(
-      `/admin/caixa?baixa=erro&msg=${encodeURIComponent(result.error ?? "Falha na baixa")}`,
+      `${next}?baixa=erro&msg=${encodeURIComponent(result.error ?? "Falha na baixa")}`,
     );
   }
 
-  redirect("/admin/caixa?baixa=ok");
+  redirect(`${next}?baixa=ok`);
 }
 
 export async function importExtractAction(formData: FormData) {
