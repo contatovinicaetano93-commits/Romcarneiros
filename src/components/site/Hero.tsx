@@ -31,7 +31,7 @@ export function Hero() {
         />
       ))}
 
-      <div className="hero-scrim absolute inset-0" aria-hidden />
+      <div className="hero-scrim pointer-events-none absolute inset-0" aria-hidden />
 
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl items-center px-5 pb-32 pt-28 md:px-8 md:pb-40">
         <div className="max-w-xl">

@@ -17,7 +17,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <Sidebar />
       <div className="md:pl-[260px]">
         <AdminTopbar />
-        <main className="px-4 py-6 pb-24 md:px-10 md:py-8 md:pb-8">{children}</main>
+        {/* pb extra no mobile: menu inferior fixo não pode cobrir CTAs/submit */}
+        <main className="px-4 py-6 pb-36 md:px-10 md:py-8 md:pb-8">{children}</main>
         <AdminMobileBottomNav />
       </div>
     </div>

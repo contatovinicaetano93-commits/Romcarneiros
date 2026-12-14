@@ -16,17 +16,11 @@ export function Header() {
             priority
           />
         </Link>
-        <nav className="hero-nav flex items-center gap-5 text-[13px] font-semibold md:gap-8">
-          <a href="#inicio" className="hidden transition hover:opacity-90 sm:inline">
-            Início
-          </a>
-          <a
-            href="#descobrir"
-            className="hidden underline decoration-olive decoration-2 underline-offset-8 sm:inline"
-          >
+        <nav className="hero-nav flex max-w-[70%] flex-wrap items-center justify-end gap-x-4 gap-y-2 text-[12px] font-semibold sm:max-w-none sm:gap-5 md:gap-8 md:text-[13px]">
+          <a href="#descobrir" className="transition hover:opacity-90">
             Destino
           </a>
-          <a href="#servicos" className="hidden transition hover:opacity-90 sm:inline">
+          <a href="#servicos" className="transition hover:opacity-90">
             Serviços
           </a>
           <Link href="/reservar" className="transition hover:opacity-90">

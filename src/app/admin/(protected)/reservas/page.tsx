@@ -98,7 +98,7 @@ export default async function ReservasPage() {
                           />
                           <button
                             type="submit"
-                            className="cta-green rounded-full px-3 py-1.5 text-xs font-semibold"
+                            className="relative z-10 cta-green min-h-10 rounded-full px-3 py-2 text-xs font-semibold"
                           >
                             Dar baixa no restante
                           </button>
