@@ -17,11 +17,11 @@ export function Footer() {
             height={53}
             className="h-10 w-auto"
           />
-          <p className="mt-3 max-w-md text-sm text-ink/55">{SITE_COPY.footer.line1}</p>
-          <p className="mt-1 text-sm text-ink/45">{SITE_COPY.footer.line2}</p>
-          <p className="mt-1 text-sm text-ink/45">{SITE_COPY.footer.line3}</p>
+          <p className="mt-3 max-w-md text-sm text-ink/80">{SITE_COPY.footer.line1}</p>
+          <p className="mt-1 text-sm text-ink/70">{SITE_COPY.footer.line2}</p>
+          <p className="mt-1 text-sm text-ink/70">{SITE_COPY.footer.line3}</p>
         </div>
-        <div className="flex flex-wrap gap-5 text-sm text-ink/60">
+        <div className="flex flex-wrap gap-5 text-sm font-medium text-ink/80">
           <Link href="/#descobrir" className="hover:text-ink">
             Destino
           </Link>
