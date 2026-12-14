@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { OPERATION } from "@/lib/constants";
 import { HERO_SLIDES, LOGO_SRC } from "@/lib/images";
+import { SITE_COPY } from "@/lib/site-copy";
 
 const INTERVAL_MS = 2000;
 
@@ -31,12 +31,11 @@ export function Hero() {
         />
       ))}
 
-      {/* Scrim na paleta oliva/ink — lê o texto sem matar a foto */}
       <div className="hero-scrim absolute inset-0" aria-hidden />
 
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl items-center px-5 pb-32 pt-28 md:px-8 md:pb-40">
-        <div className="max-w-lg">
-          <div className="animate-rise mb-7">
+        <div className="max-w-xl">
+          <div className="animate-rise mb-6">
             <Image
               src={LOGO_SRC}
               alt="ROM. CARNEIROS"
@@ -46,17 +45,24 @@ export function Hero() {
               priority
             />
           </div>
-          <p className="hero-copy animate-rise-delay max-w-md text-base font-medium leading-relaxed md:text-lg">
-            Beleza na praia do Nordeste — operação de {OPERATION.startDate.slice(8)}/
-            {OPERATION.startDate.slice(5, 7)} a {OPERATION.endDate.slice(8)}/
-            {OPERATION.endDate.slice(5, 7)}. Junte-se à temporada.
+          <p className="animate-rise text-[11px] font-semibold uppercase tracking-[0.16em] text-beige/90 md:text-xs">
+            {SITE_COPY.seasonBadge}
+          </p>
+          <h1 className="hero-copy animate-rise-delay mt-4 max-w-xl font-sans text-3xl font-bold leading-tight tracking-tight md:text-5xl">
+            {SITE_COPY.hero.title}
+          </h1>
+          <p className="hero-copy animate-rise-delay mt-4 max-w-md text-base font-medium leading-relaxed md:text-lg">
+            {SITE_COPY.hero.support}
+          </p>
+          <p className="animate-rise-delay mt-3 max-w-md text-sm leading-relaxed text-beige/80">
+            {SITE_COPY.hero.placeLine}
           </p>
           <div className="animate-rise-delay-2 mt-8">
             <Link
               href="/reservar"
               className="cta-green inline-flex items-center gap-3 rounded-full px-5 py-3 text-sm font-semibold shadow-lg shadow-ink/40 transition"
             >
-              Reservar horário
+              {SITE_COPY.hero.cta}
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-foam text-base font-bold text-olive">
                 +
               </span>
