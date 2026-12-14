@@ -63,17 +63,18 @@ export async function POST(request: Request) {
   }
 
   const startTime = body.startTime?.trim() || "10:00";
+  const reservationId = `res_${Date.now()}`;
   const slotCheck = assertSlotAvailable({
     date: body.date,
     startTime,
     serviceIds: body.serviceIds,
     reservations: listReservations(),
+    drawKey: reservationId,
   });
   if (!slotCheck.ok) {
     return NextResponse.json({ error: slotCheck.error }, { status: 409 });
   }
 
-  const reservationId = `res_${Date.now()}`;
   const totalCents = body.totalCents ?? sumServicesTotalCents(body.serviceIds, body.date);
   const depositCents = depositFromTotalCents(totalCents);
   const externalReference = depositExternalReference(reservationId);
@@ -100,6 +101,7 @@ export async function POST(request: Request) {
     depositCents,
     totalCents,
     depositExternalReference: externalReference,
+    assignments: slotCheck.assignments,
     notes: body.notes,
     createdAt: new Date().toISOString(),
   };
@@ -111,11 +113,13 @@ export async function POST(request: Request) {
     startTime,
     serviceIds: body.serviceIds,
     reservations: listReservations(),
+    drawKey: reservationId,
   });
   if (!slotRecheck.ok) {
     return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
   }
 
+  reservation.assignments = slotRecheck.assignments;
   await addReservation(reservation);
 
   const ledgerEntry: LedgerEntry = {

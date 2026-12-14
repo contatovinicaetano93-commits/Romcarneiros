@@ -18,6 +18,14 @@ export type ReservationStatus =
   | "completed"
   | "no_show";
 
+/** Alocação de um serviço da reserva a um profissional (sequência no tempo). */
+export type ServiceAssignment = {
+  serviceId: string;
+  professionalId: string;
+  startTime: string;
+  endTime: string;
+};
+
 export type Reservation = {
   id: string;
   customerName: string;
@@ -31,6 +39,8 @@ export type Reservation = {
   totalCents: number | null;
   /** Referência externa Itaú do sinal (ex.: res_xxx_sinal). */
   depositExternalReference?: string;
+  /** Quem faz cada serviço e em qual faixa (orquestração na criação). */
+  assignments?: ServiceAssignment[];
   notes?: string;
   createdAt: string;
 };
