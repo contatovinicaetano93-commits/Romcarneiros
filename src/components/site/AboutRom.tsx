@@ -31,7 +31,7 @@ export function AboutRom() {
         <div>
           <span className="accent-line mb-5" />
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-olive">
-            Assinatura ROM Concept
+            Assinatura ROM
           </p>
           <h2 className="mt-3 font-sans text-3xl font-bold tracking-tight text-ink md:text-4xl">
             {SITE_COPY.about.title}
