@@ -11,6 +11,8 @@ import {
 } from "@/lib/store";
 import type { LedgerEntry, PaymentChannel, Reservation } from "@/lib/types";
 
+export type WalkInPaymentMode = "sinal" | "integral";
+
 export type CreateWalkInInput = {
   customerName: string;
   customerPhone: string;
@@ -18,21 +20,27 @@ export type CreateWalkInInput = {
   serviceIds: string[];
   date: string;
   startTime: string;
-  /** Canal em que o sinal já foi cobrado no balcão. */
-  channel: PaymentChannel;
+  /**
+   * sinal — cobrou 30% agora, restante depois.
+   * integral — faz o serviço e paga o total depois (uma baixa).
+   */
+  paymentMode?: WalkInPaymentMode;
+  /** Canal do sinal já cobrado (obrigatório no modo sinal). */
+  channel?: PaymentChannel;
   nsu?: string;
   notes?: string;
-  /** Se informado, sobrescreve o sinal calculado (30%). */
-  depositCentsOverride?: number;
+  /** Sobrescreve o sinal (modo sinal) ou o total a cobrar (modo integral). */
+  amountCentsOverride?: number;
 };
 
 export type CreateWalkInResult =
-  | { ok: true; reservation: Reservation; sinal: LedgerEntry }
+  | { ok: true; reservation: Reservation; paymentMode: WalkInPaymentMode; sinal?: LedgerEntry }
   | { ok: false; error: string };
 
 /**
- * Reserva feita fora do site (frente de caixa): cliente + serviços + horário,
- * sinal já cobrado na Rede/cartão, agenda ocupada e restante em aberto no painel.
+ * Reserva feita fora do site (frente de caixa): cliente + serviços + horário.
+ * - sinal: sinal pago agora + restante pendente
+ * - integral: sem sinal; pendência única = total (paga após o atendimento)
  */
 export async function createWalkInReservation(
   input: CreateWalkInInput,
@@ -42,6 +50,7 @@ export async function createWalkInReservation(
   const customerEmail = input.customerEmail?.trim() || undefined;
   const startTime = input.startTime.trim();
   const date = input.date.trim();
+  const paymentMode: WalkInPaymentMode = input.paymentMode === "integral" ? "integral" : "sinal";
   const serviceIds = [...new Set(input.serviceIds.map((id) => id.trim()).filter(Boolean))];
 
   if (!customerName || !customerPhone) {
@@ -57,39 +66,61 @@ export async function createWalkInReservation(
     return { ok: false, error: "Horário inválido." };
   }
 
-  const channel = input.channel;
-  switch (channel) {
-    case "pix_rede":
-    case "card_machine":
-    case "manual":
-    case "pix_conta":
-      break;
-    default: {
-      const _exhaustive: never = channel;
-      return { ok: false, error: `Canal inválido: ${String(_exhaustive)}` };
+  const catalogTotal = sumServicesTotalCents(serviceIds, date);
+  let totalCents = catalogTotal;
+  if (input.amountCentsOverride != null && input.amountCentsOverride > 0 && paymentMode === "integral") {
+    totalCents = input.amountCentsOverride;
+  }
+
+  if (paymentMode === "integral") {
+    if (totalCents == null || totalCents <= 0) {
+      return {
+        ok: false,
+        error: "Informe o valor total a cobrar (serviço sem preço no catálogo).",
+      };
     }
   }
 
-  const totalCents = sumServicesTotalCents(serviceIds, date);
-  const depositCents =
-    input.depositCentsOverride != null && input.depositCentsOverride > 0
-      ? input.depositCentsOverride
-      : depositFromTotalCents(totalCents);
+  let depositCents = 0;
+  let channel: PaymentChannel = "card_machine";
 
-  if (depositCents <= 0) {
-    return {
-      ok: false,
-      error:
-        totalCents == null
-          ? "Serviço sem preço — informe o valor do sinal manualmente."
-          : "Valor do sinal inválido.",
-    };
+  if (paymentMode === "sinal") {
+    channel = input.channel ?? "card_machine";
+    switch (channel) {
+      case "pix_rede":
+      case "card_machine":
+      case "manual":
+      case "pix_conta":
+        break;
+      default: {
+        const _exhaustive: never = channel;
+        return { ok: false, error: `Canal inválido: ${String(_exhaustive)}` };
+      }
+    }
+
+    depositCents =
+      input.amountCentsOverride != null && input.amountCentsOverride > 0
+        ? input.amountCentsOverride
+        : depositFromTotalCents(catalogTotal);
+
+    if (depositCents <= 0) {
+      return {
+        ok: false,
+        error:
+          catalogTotal == null
+            ? "Serviço sem preço — informe o valor do sinal manualmente."
+            : "Valor do sinal inválido.",
+      };
+    }
   }
 
   const reservationId = `res_${Date.now()}_balcao`;
-  const externalReference = depositExternalReference(reservationId);
   const now = new Date().toISOString();
-  const notesParts = ["Balcão / walk-in", input.notes?.trim()].filter(Boolean);
+  const modeNote =
+    paymentMode === "integral"
+      ? "Balcão / integral — paga após o serviço"
+      : "Balcão / walk-in — sinal pago";
+  const notesParts = [modeNote, input.notes?.trim()].filter(Boolean);
 
   await ensureStoreReady();
   const slotCheck = assertSlotAvailable({
@@ -114,11 +145,14 @@ export async function createWalkInReservation(
     status: "confirmed",
     depositCents,
     totalCents,
-    depositExternalReference: externalReference,
     assignments: slotCheck.assignments,
     notes: notesParts.join(" — "),
     createdAt: now,
   };
+
+  if (paymentMode === "sinal") {
+    reservation.depositExternalReference = depositExternalReference(reservationId);
+  }
 
   // Relê e revalida (corrida com outro isolate / reserva do site).
   await ensureStoreReady();
@@ -136,24 +170,31 @@ export async function createWalkInReservation(
 
   await addReservation(reservation);
 
-  const sinal = await addLedgerEntry({
-    id: `led_${Date.now()}_sinal`,
-    reservationId,
-    kind: "sinal",
-    channel,
-    status: "paid",
-    amountCents: depositCents,
-    externalReference,
-    providerPaymentId: null,
-    nsu: input.nsu?.trim() || null,
-    paidAt: now,
-    reconciledAt: null,
-    createdAt: now,
-  });
+  if (paymentMode === "sinal") {
+    const sinal = await addLedgerEntry({
+      id: `led_${Date.now()}_sinal`,
+      reservationId,
+      kind: "sinal",
+      channel,
+      status: "paid",
+      amountCents: depositCents,
+      externalReference: reservation.depositExternalReference!,
+      providerPaymentId: null,
+      nsu: input.nsu?.trim() || null,
+      paidAt: now,
+      reconciledAt: null,
+      createdAt: now,
+    });
 
-  if (totalCents != null) {
-    await ensureRestanteEntry(reservationId, totalCents, depositCents);
+    if (totalCents != null) {
+      await ensureRestanteEntry(reservationId, totalCents, depositCents);
+    }
+
+    return { ok: true, reservation, paymentMode, sinal };
   }
 
-  return { ok: true, reservation, sinal };
+  // Integral: uma pendência com o total; baixa depois do atendimento.
+  await ensureRestanteEntry(reservationId, totalCents!, 0);
+
+  return { ok: true, reservation, paymentMode };
 }

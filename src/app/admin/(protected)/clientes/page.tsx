@@ -32,6 +32,7 @@ export default async function ClientesPage({
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
   const walkin = firstParam(params.walkin);
+  const walkinModo = firstParam(params.modo);
   const walkinCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
   const today = todayIsoSaoPaulo();
@@ -74,8 +75,10 @@ export default async function ClientesPage({
 
       {walkin === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
-          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}. Sinal registrado e horário
-          ocupado na agenda.
+          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}.{" "}
+          {walkinModo === "integral"
+            ? "Pagamento integral: aparece na agenda e na baixa do valor total após o serviço."
+            : "Sinal registrado e horário ocupado na agenda."}
         </p>
       ) : null}
       {walkin === "erro" ? (

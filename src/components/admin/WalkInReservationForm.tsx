@@ -20,8 +20,8 @@ function amountBrlFromCents(cents: number): string {
 }
 
 /**
- * Frente de caixa: cadastra cliente + serviços feitos fora do site,
- * cobra o sinal na hora e ocupa o horário na agenda.
+ * Frente de caixa: cadastra cliente + serviços fora do site.
+ * Modo sinal (30% agora) ou pagamento integral (cobra o total depois).
  */
 export function WalkInReservationForm({
   defaultDate,
@@ -33,7 +33,10 @@ export function WalkInReservationForm({
   const [slots, setSlots] = useState<string[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
+  const [paymentMode, setPaymentMode] = useState<"sinal" | "integral">("sinal");
   const [depositOverride, setDepositOverride] = useState("");
+  const [totalOverride, setTotalOverride] = useState("");
+  const isIntegral = paymentMode === "integral";
 
   const selectedServices = useMemo(
     () => SERVICES.filter((service) => selected.includes(service.id)),
@@ -111,12 +114,55 @@ export function WalkInReservationForm({
     <section className="rounded-2xl border border-ink/10 bg-foam p-5">
       <h2 className="font-sans text-lg font-semibold text-ink">Entrada no balcão</h2>
       <p className="mt-1 text-sm text-ink/55">
-        Cliente que chegou sem reserva no site: cadastre serviços, escolha horário livre, registre o
-        sinal cobrado e a ficha entra na agenda, reservas e clientes.
+        Cliente sem reserva no site: cadastre serviços e horário. Com sinal, registra o que já
+        cobrou; com pagamento integral, a ficha entra para atender agora e cobrar o total depois.
       </p>
 
       <form action={createWalkInReservationAction} className="mt-4 space-y-4">
         <input type="hidden" name="next" value={nextPath} />
+        <input type="hidden" name="paymentMode" value={paymentMode} />
+
+        <fieldset>
+          <legend className="text-sm font-medium text-ink">Forma de pagamento</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label
+              className={`flex cursor-pointer flex-col gap-1 rounded-xl border px-3 py-3 text-sm ${
+                !isIntegral ? "border-olive/40 bg-olive/10" : "border-ink/10 bg-mist/70"
+              }`}
+            >
+              <span className="flex items-center gap-2 font-medium text-ink">
+                <input
+                  type="radio"
+                  name="paymentModeUi"
+                  checked={!isIntegral}
+                  onChange={() => setPaymentMode("sinal")}
+                />
+                Sinal {OPERATION.depositPercent}% agora
+              </span>
+              <span className="pl-6 text-xs text-ink/55">
+                Registra o sinal cobrado; restante fica para baixa depois.
+              </span>
+            </label>
+            <label
+              className={`flex cursor-pointer flex-col gap-1 rounded-xl border px-3 py-3 text-sm ${
+                isIntegral ? "border-olive/40 bg-olive/10" : "border-ink/10 bg-mist/70"
+              }`}
+            >
+              <span className="flex items-center gap-2 font-medium text-ink">
+                <input
+                  type="radio"
+                  name="paymentModeUi"
+                  checked={isIntegral}
+                  onChange={() => setPaymentMode("integral")}
+                />
+                Pagamento integral
+              </span>
+              <span className="pl-6 text-xs text-ink/55">
+                Faz o serviço e paga o total depois — uma baixa no caixa.
+              </span>
+            </label>
+          </div>
+        </fieldset>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm text-ink/60">
@@ -257,55 +303,81 @@ export function WalkInReservationForm({
             </strong>
             {priceMultiplierForDate(date) > 1 ? " (tabela do dia)" : ""}
           </p>
-          <p className="mt-1">
-            Sinal sugerido ({OPERATION.depositPercent}%):{" "}
-            <strong className="text-ink">
-              {suggestedDeposit > 0 ? formatBRL(suggestedDeposit) : "—"}
-            </strong>
-          </p>
+          {!isIntegral ? (
+            <p className="mt-1">
+              Sinal sugerido ({OPERATION.depositPercent}%):{" "}
+              <strong className="text-ink">
+                {suggestedDeposit > 0 ? formatBRL(suggestedDeposit) : "—"}
+              </strong>
+            </p>
+          ) : (
+            <p className="mt-1 text-ink/60">
+              Sem sinal agora — o valor total fica pendente para baixa após o atendimento.
+            </p>
+          )}
         </div>
 
-        <label className="block text-sm text-ink/60">
-          Sinal cobrado (R$) — deixe em branco para usar o {OPERATION.depositPercent}%
-          <input
-            name="depositBrl"
-            value={depositOverride}
-            onChange={(event) => setDepositOverride(event.target.value)}
-            inputMode="decimal"
-            placeholder={
-              suggestedDeposit > 0 ? amountBrlFromCents(suggestedDeposit) : "ex.: 150,00"
-            }
-            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
-          />
-        </label>
+        {isIntegral ? (
+          <label className="block text-sm text-ink/60">
+            Valor total a cobrar (R$)
+            {baseTotal == null ? " — obrigatório" : " — deixe em branco para usar o catálogo"}
+            <input
+              name="totalBrl"
+              value={totalOverride}
+              onChange={(event) => setTotalOverride(event.target.value)}
+              required={baseTotal == null}
+              inputMode="decimal"
+              placeholder={
+                baseTotal != null ? amountBrlFromCents(baseTotal) : "ex.: 450,00"
+              }
+              className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+            />
+          </label>
+        ) : (
+          <>
+            <label className="block text-sm text-ink/60">
+              Sinal cobrado (R$) — deixe em branco para usar o {OPERATION.depositPercent}%
+              <input
+                name="depositBrl"
+                value={depositOverride}
+                onChange={(event) => setDepositOverride(event.target.value)}
+                inputMode="decimal"
+                placeholder={
+                  suggestedDeposit > 0 ? amountBrlFromCents(suggestedDeposit) : "ex.: 150,00"
+                }
+                className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+              />
+            </label>
 
-        <fieldset>
-          <legend className="text-sm font-medium text-ink">Como o sinal foi pago</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
-              <input type="radio" name="channel" value="pix_rede" defaultChecked />
-              PIX Rede
-            </label>
-            <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
-              <input type="radio" name="channel" value="card_machine" />
-              Cartão
-            </label>
-            <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
-              <input type="radio" name="channel" value="manual" />
-              Outro / manual
-            </label>
-          </div>
-        </fieldset>
+            <fieldset>
+              <legend className="text-sm font-medium text-ink">Como o sinal foi pago</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
+                  <input type="radio" name="channel" value="pix_rede" defaultChecked />
+                  PIX Rede
+                </label>
+                <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
+                  <input type="radio" name="channel" value="card_machine" />
+                  Cartão
+                </label>
+                <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
+                  <input type="radio" name="channel" value="manual" />
+                  Outro / manual
+                </label>
+              </div>
+            </fieldset>
 
-        <label className="block text-sm text-ink/60">
-          NSU / comprovante (opcional)
-          <input
-            name="nsu"
-            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
-            placeholder="se tiver na maquininha"
-            autoComplete="off"
-          />
-        </label>
+            <label className="block text-sm text-ink/60">
+              NSU / comprovante (opcional)
+              <input
+                name="nsu"
+                className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+                placeholder="se tiver na maquininha"
+                autoComplete="off"
+              />
+            </label>
+          </>
+        )}
 
         <label className="block text-sm text-ink/60">
           Observação (opcional)
@@ -321,7 +393,7 @@ export function WalkInReservationForm({
           type="submit"
           className="cta-green relative z-10 min-h-12 w-full rounded-full px-4 py-3 text-sm font-semibold"
         >
-          Criar ficha e registrar sinal
+          {isIntegral ? "Criar ficha (paga depois)" : "Criar ficha e registrar sinal"}
         </button>
       </form>
     </section>

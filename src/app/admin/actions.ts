@@ -309,21 +309,30 @@ export async function createWalkInReservationAction(formData: FormData) {
     .map((value) => String(value).trim())
     .filter(Boolean);
 
+  const paymentModeRaw = String(formData.get("paymentMode") ?? "sinal").trim();
+  const paymentMode = paymentModeRaw === "integral" ? "integral" : "sinal";
+
   const channelRaw = String(formData.get("channel") ?? "card_machine").trim();
   const channel: PaymentChannel =
     channelRaw === "pix_rede" || channelRaw === "pix_conta" || channelRaw === "manual"
       ? channelRaw
       : "card_machine";
 
-  const depositRaw = String(formData.get("depositBrl") ?? "").trim();
-  let depositCentsOverride: number | undefined;
-  if (depositRaw) {
-    const normalized = depositRaw.replace(/\./g, "").replace(",", ".");
+  const amountRaw = String(
+    formData.get(paymentMode === "integral" ? "totalBrl" : "depositBrl") ?? "",
+  ).trim();
+  let amountCentsOverride: number | undefined;
+  if (amountRaw) {
+    const normalized = amountRaw.replace(/\./g, "").replace(",", ".");
     const value = Number(normalized);
     if (!Number.isFinite(value) || value <= 0) {
-      redirect(`${next}?walkin=erro&msg=${encodeURIComponent("Valor do sinal inválido")}`);
+      redirect(
+        `${next}?walkin=erro&msg=${encodeURIComponent(
+          paymentMode === "integral" ? "Valor total inválido" : "Valor do sinal inválido",
+        )}`,
+      );
     }
-    depositCentsOverride = Math.round(value * 100);
+    amountCentsOverride = Math.round(value * 100);
   }
 
   const result = await createWalkInReservation({
@@ -333,10 +342,11 @@ export async function createWalkInReservationAction(formData: FormData) {
     serviceIds,
     date,
     startTime,
-    channel,
-    nsu: nsu || undefined,
+    paymentMode,
+    channel: paymentMode === "sinal" ? channel : undefined,
+    nsu: paymentMode === "sinal" && nsu ? nsu : undefined,
     notes: notes || undefined,
-    depositCentsOverride,
+    amountCentsOverride,
   });
 
   if (!result.ok) {
@@ -351,7 +361,7 @@ export async function createWalkInReservationAction(formData: FormData) {
   revalidatePath("/admin/profissionais");
 
   redirect(
-    `${next}?walkin=ok&cliente=${encodeURIComponent(result.reservation.customerName)}&res=${encodeURIComponent(result.reservation.id)}`,
+    `${next}?walkin=ok&modo=${result.paymentMode}&cliente=${encodeURIComponent(result.reservation.customerName)}&res=${encodeURIComponent(result.reservation.id)}`,
   );
 }
 
