@@ -137,7 +137,7 @@ export const SERVICE_CATEGORIES: {
     id: "barbearia",
     label: "Masculino",
     blurb: "Corte masculino, barba e finalizações para a temporada.",
-    image: "/images/svc-rosto.jpg",
+    image: "/images/svc-masculino.jpg",
   },
   {
     id: "rosto",
