@@ -9,10 +9,10 @@ export function TeamRom() {
   const professionals = listProfessionals();
 
   return (
-    <section id="time" className="bg-foam px-5 py-20 md:px-8 md:py-28">
+    <section id="equipe" className="bg-foam px-5 py-20 md:px-8 md:py-28">
       <div className="mx-auto max-w-6xl">
         <span className="accent-line mb-5" />
-        <p className="text-sm font-medium uppercase tracking-[0.18em] text-olive">Time</p>
+        <p className="text-sm font-medium uppercase tracking-[0.18em] text-olive">Equipe</p>
         <h2 className="mt-3 max-w-2xl font-sans text-3xl font-bold tracking-tight text-ink md:text-5xl">
           {SITE_COPY.team.title}
         </h2>
