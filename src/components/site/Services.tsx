@@ -46,9 +46,6 @@ export function Services() {
                     </li>
                   ))}
                 </ul>
-                <p className="landing-prose mt-4 text-xs leading-relaxed text-ink/75">
-                  <span className="font-semibold text-ink/85">{card.prosLabel}:</span> {card.pros}
-                </p>
               </article>
             );
           })}

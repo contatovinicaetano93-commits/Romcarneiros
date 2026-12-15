@@ -6,6 +6,7 @@ import { Header } from "@/components/site/Header";
 import { Hero } from "@/components/site/Hero";
 import { ReserveCta } from "@/components/site/ReserveCta";
 import { Services } from "@/components/site/Services";
+import { TeamRom } from "@/components/site/TeamRom";
 
 export default function HomePage() {
   return (
@@ -15,6 +16,7 @@ export default function HomePage() {
       <DiscoverCarneiros />
       <CarneirosBreak />
       <Services />
+      <TeamRom />
       <AboutRom />
       <ReserveCta />
       <Footer />

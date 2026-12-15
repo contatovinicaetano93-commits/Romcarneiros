@@ -28,6 +28,9 @@ export function Footer() {
           <Link href="/#servicos" className="hover:text-ink">
             Serviços
           </Link>
+          <Link href="/#time" className="hover:text-ink">
+            Time
+          </Link>
           <Link href="/reservar" className="hover:text-ink">
             Reservar
           </Link>

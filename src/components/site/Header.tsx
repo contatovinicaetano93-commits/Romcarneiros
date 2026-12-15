@@ -23,6 +23,9 @@ export function Header() {
           <a href="#servicos" className="transition hover:opacity-90">
             Serviços
           </a>
+          <a href="#time" className="transition hover:opacity-90">
+            Time
+          </a>
           <Link href="/reservar" className="transition hover:opacity-90">
             Reservar
           </Link>
