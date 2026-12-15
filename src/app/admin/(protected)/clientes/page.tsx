@@ -1,7 +1,9 @@
 import { ClientsRestanteSearch } from "@/components/admin/ClientsRestanteSearch";
 import { CustomersDirectory } from "@/components/admin/CustomersDirectory";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm";
 import { formatBRL, formatDate } from "@/lib/format";
+import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   ensureStoreReady,
@@ -29,7 +31,10 @@ export default async function ClientesPage({
   await ensureStoreReady();
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
+  const walkin = firstParam(params.walkin);
+  const walkinCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
+  const today = todayIsoSaoPaulo();
 
   const customers = listCustomersFromReservations().map((customer) => ({
     name: customer.name,
@@ -64,9 +69,20 @@ export default async function ClientesPage({
     <div className="space-y-8">
       <PageHeader
         title="Clientes"
-        description="Busque quem já pagou o sinal e dê baixa do restante, ou abra o cliente na lista alfabética."
+        description="Cadastre quem chegou no balcão, busque quem já pagou o sinal para baixa do restante, ou abra a ficha na lista alfabética."
       />
 
+      {walkin === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}. Sinal registrado e horário
+          ocupado na agenda.
+        </p>
+      ) : null}
+      {walkin === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível criar a entrada no balcão."}
+        </p>
+      ) : null}
       {baixa === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
           Restante baixado. A reserva foi marcada como concluída.
@@ -78,6 +94,7 @@ export default async function ClientesPage({
         </p>
       ) : null}
 
+      <WalkInReservationForm defaultDate={today} nextPath="/admin/clientes" />
       <ClientsRestanteSearch items={pendingRestante} />
       <CustomersDirectory customers={customers} />
     </div>

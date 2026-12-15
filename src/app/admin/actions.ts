@@ -18,6 +18,7 @@ import {
   updateReservation,
 } from "@/lib/store";
 import type { PaymentChannel, PaymentStatus } from "@/lib/types";
+import { createWalkInReservation } from "@/lib/walk-in";
 
 export async function signInAdmin(formData: FormData) {
   const given = String(formData.get("password") ?? "");
@@ -283,6 +284,75 @@ export async function updateLedgerEntryAction(formData: FormData) {
   revalidatePath("/admin/caixa");
   revalidatePath("/admin/insights");
   redirect("/admin/caixa?edit=ok");
+}
+
+export async function createWalkInReservationAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  await ensureStoreReady();
+
+  const nextRaw = String(formData.get("next") ?? "/admin/caixa").trim();
+  const next =
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw.split("?")[0] : "/admin/caixa";
+
+  const customerName = String(formData.get("customerName") ?? "");
+  const customerPhone = String(formData.get("customerPhone") ?? "");
+  const customerEmail = String(formData.get("customerEmail") ?? "").trim();
+  const date = String(formData.get("date") ?? "").trim();
+  const startTime = String(formData.get("startTime") ?? "").trim();
+  const nsu = String(formData.get("nsu") ?? "").trim();
+  const notes = String(formData.get("notes") ?? "").trim();
+  const serviceIds = formData
+    .getAll("serviceIds")
+    .map((value) => String(value).trim())
+    .filter(Boolean);
+
+  const channelRaw = String(formData.get("channel") ?? "card_machine").trim();
+  const channel: PaymentChannel =
+    channelRaw === "pix_rede" || channelRaw === "pix_conta" || channelRaw === "manual"
+      ? channelRaw
+      : "card_machine";
+
+  const depositRaw = String(formData.get("depositBrl") ?? "").trim();
+  let depositCentsOverride: number | undefined;
+  if (depositRaw) {
+    const normalized = depositRaw.replace(/\./g, "").replace(",", ".");
+    const value = Number(normalized);
+    if (!Number.isFinite(value) || value <= 0) {
+      redirect(`${next}?walkin=erro&msg=${encodeURIComponent("Valor do sinal inválido")}`);
+    }
+    depositCentsOverride = Math.round(value * 100);
+  }
+
+  const result = await createWalkInReservation({
+    customerName,
+    customerPhone,
+    customerEmail: customerEmail || undefined,
+    serviceIds,
+    date,
+    startTime,
+    channel,
+    nsu: nsu || undefined,
+    notes: notes || undefined,
+    depositCentsOverride,
+  });
+
+  if (!result.ok) {
+    redirect(`${next}?walkin=erro&msg=${encodeURIComponent(result.error)}`);
+  }
+
+  revalidatePath("/admin/caixa");
+  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/agenda");
+  revalidatePath("/admin/insights");
+  revalidatePath("/admin/profissionais");
+
+  redirect(
+    `${next}?walkin=ok&cliente=${encodeURIComponent(result.reservation.customerName)}&res=${encodeURIComponent(result.reservation.id)}`,
+  );
 }
 
 export async function signInProfessional(formData: FormData) {
