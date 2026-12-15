@@ -1,6 +1,21 @@
 import Image from "next/image";
-import { LOGO_SRC, ROMEU_IMAGE } from "@/lib/images";
+import { HENRIQUE_IMAGE, LOGO_SRC, ROMEU_IMAGE } from "@/lib/images";
 import { SITE_COPY } from "@/lib/site-copy";
+
+const FOUNDERS = [
+  {
+    src: ROMEU_IMAGE,
+    name: "Romeu Felipe",
+    role: "Hairstylist e educador · co-fundador",
+    objectPosition: "object-[center_18%]",
+  },
+  {
+    src: HENRIQUE_IMAGE,
+    name: "Henrique Rocha",
+    role: "Empresário · co-fundador",
+    objectPosition: "object-[center_12%]",
+  },
+] as const;
 
 export function AboutRom() {
   return (
@@ -8,23 +23,35 @@ export function AboutRom() {
       <div className="watercolor-splash-soft pointer-events-none absolute -right-20 top-10 h-72 w-72 opacity-50" />
       <div className="relative mx-auto grid max-w-6xl items-start gap-12 md:grid-cols-2 md:gap-16">
         <div className="relative">
-          <div className="rom-blob-mask relative aspect-[4/5] overflow-hidden bg-greige">
-            <Image
-              src={ROMEU_IMAGE}
-              alt="Romeu Felipe — assinatura ROM Concept"
-              fill
-              className="object-cover object-[center_18%]"
-              sizes="(max-width: 768px) 100vw, 40vw"
-              priority={false}
-            />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {FOUNDERS.map((founder) => (
+              <figure key={founder.name} className="min-w-0">
+                <div className="rom-blob-mask relative aspect-[4/5] overflow-hidden bg-greige">
+                  <Image
+                    src={founder.src}
+                    alt={`${founder.name} — ${founder.role}`}
+                    fill
+                    className={`object-cover ${founder.objectPosition}`}
+                    sizes="(max-width: 768px) 45vw, 20vw"
+                    priority={false}
+                  />
+                </div>
+                <figcaption className="mt-3 px-1">
+                  <p className="font-sans text-sm font-semibold tracking-tight text-ink">
+                    {founder.name}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-snug text-ink/60">{founder.role}</p>
+                </figcaption>
+              </figure>
+            ))}
           </div>
-          <div className="absolute -bottom-4 -right-2 md:-right-4">
+          <div className="absolute -bottom-3 right-0 sm:-bottom-4 sm:-right-2 md:-right-4">
             <Image
               src={LOGO_SRC}
               alt="ROM. CARNEIROS"
               width={96}
               height={36}
-              className="logo-mark h-auto w-16 md:w-20"
+              className="logo-mark h-auto w-14 md:w-20"
             />
           </div>
         </div>
