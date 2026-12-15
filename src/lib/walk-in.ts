@@ -191,9 +191,11 @@ export async function createWalkInReservation(
       await ensureRestanteEntry(reservationId, totalCents, depositCents);
     }
 
-    void sendReservationConfirmationEmail({
+    // Await: no Vercel o redirect da action congela fire-and-forget.
+    await sendReservationConfirmationEmail({
       reservation,
       depositCents,
+      variant: "deposit",
     });
 
     return { ok: true, reservation, paymentMode, sinal };
@@ -202,9 +204,10 @@ export async function createWalkInReservation(
   // Integral: uma pendência com o total; baixa depois do atendimento.
   await ensureRestanteEntry(reservationId, totalCents!, 0);
 
-  void sendReservationConfirmationEmail({
+  await sendReservationConfirmationEmail({
     reservation,
     depositCents: 0,
+    variant: "pay_on_day",
   });
 
   return { ok: true, reservation, paymentMode };
