@@ -1,4 +1,5 @@
 import { ensureSchema, getSql, hasDatabaseUrl } from "@/lib/db";
+import { ledgerDeleteBlockedReason } from "@/lib/ledger-delete";
 import type { LedgerEntry, PaymentStatus, Reservation, ReservationStatus } from "@/lib/types";
 
 type ServicePriceOverride = {
@@ -280,6 +281,31 @@ export async function updateLedgerStatus(
   if (extras?.reconciledAt !== undefined) entry.reconciledAt = extras.reconciledAt;
   await upsertLedgerRow(entry);
   return entry;
+}
+
+async function deleteLedgerRow(id: string): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await ensureSchema();
+  await sql`DELETE FROM ledger_entries WHERE id = ${id}`;
+}
+
+export async function deleteLedgerEntry(id: string): Promise<
+  | { ok: true; entry: LedgerEntry }
+  | { ok: false; error: string }
+> {
+  const store = memory();
+  const index = store.ledger.findIndex((entry) => entry.id === id);
+  if (index < 0) return { ok: false, error: "Lançamento não encontrado." };
+  const entry = store.ledger[index];
+  if (!entry) return { ok: false, error: "Lançamento não encontrado." };
+
+  const blocked = ledgerDeleteBlockedReason(entry);
+  if (blocked) return { ok: false, error: blocked };
+
+  store.ledger.splice(index, 1);
+  await deleteLedgerRow(id);
+  return { ok: true, entry };
 }
 
 export function findPendingRestante(reservationId: string): LedgerEntry | undefined {

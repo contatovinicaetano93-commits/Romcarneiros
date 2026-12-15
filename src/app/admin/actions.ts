@@ -12,6 +12,7 @@ import { cancelReservationById } from "@/lib/cancel-reservation";
 import { settleRestanteManually } from "@/lib/payments/settle";
 import { pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
 import {
+  deleteLedgerEntry,
   ensureStoreReady,
   getReservation,
   setServicePriceOverride,
@@ -285,6 +286,29 @@ export async function updateLedgerEntryAction(formData: FormData) {
   revalidatePath("/admin/caixa");
   revalidatePath("/admin/insights");
   redirect("/admin/caixa?edit=ok");
+}
+
+export async function deleteLedgerEntryAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  await ensureStoreReady();
+
+  const entryId = String(formData.get("entryId") ?? "").trim();
+  if (!entryId) {
+    redirect(`/admin/caixa?edit=erro&msg=${encodeURIComponent("Lançamento inválido")}`);
+  }
+
+  const result = await deleteLedgerEntry(entryId);
+  if (!result.ok) {
+    redirect(`/admin/caixa?edit=erro&msg=${encodeURIComponent(result.error)}`);
+  }
+
+  revalidatePath("/admin/caixa");
+  revalidatePath("/admin/insights");
+  revalidatePath("/admin/clientes");
+  redirect("/admin/caixa?edit=apagado");
 }
 
 export async function cancelReservationAction(formData: FormData) {
