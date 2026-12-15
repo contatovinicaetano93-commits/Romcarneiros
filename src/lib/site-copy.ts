@@ -49,7 +49,7 @@ export const SITE_COPY = {
   },
 
   team: {
-    title: "Conheça nosso time ROM",
+    title: "Conheça nossa equipe ROM",
     subtitle:
       "Hairstylists, make-up artists e nail designer do ROM Concept em Carneiros — a equipe que cuida de você na Villa Mouton.",
   },
