@@ -169,21 +169,27 @@ export async function sendReservationConfirmationEmail(input: {
     variant,
   };
 
-  const { data, error } = await client.emails.send(
-    {
-      from: getResendFrom(),
-      to: [email],
-      subject: `Reserva confirmada — ${dateLabel} às ${input.reservation.startTime}`,
-      html: buildHtml(payload),
-      text: buildText(payload),
-    },
-    { idempotencyKey: `reservation-confirmation/${input.reservation.id}` },
-  );
+  try {
+    const { data, error } = await client.emails.send(
+      {
+        from: getResendFrom(),
+        to: [email],
+        subject: `Reserva confirmada — ${dateLabel} às ${input.reservation.startTime}`,
+        html: buildHtml(payload),
+        text: buildText(payload),
+      },
+      { idempotencyKey: `reservation-confirmation/${input.reservation.id}` },
+    );
 
-  if (error) {
-    console.error("[email] confirmação reserva falhou", error.message);
-    return { sent: false, error: error.message };
+    if (error) {
+      console.error("[email] confirmação reserva falhou", error.message);
+      return { sent: false, error: error.message };
+    }
+
+    return { sent: true, id: data?.id };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[email] confirmação reserva falhou", message);
+    return { sent: false, error: message };
   }
-
-  return { sent: true, id: data?.id };
 }
