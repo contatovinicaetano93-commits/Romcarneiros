@@ -31,6 +31,10 @@ export function ledgerDeleteBlockedReason(
     return "PIX Conta (Itaú) não pode ser apagado. Cancele a reserva se precisar liberar o horário.";
   }
 
+  if (entry.kind === "sinal" && reservationStatus === "pending_deposit") {
+    return "Sinal de reserva aguardando pagamento — cancele a reserva em Clientes/Agenda primeiro.";
+  }
+
   switch (entry.status) {
     case "pending":
       if (reservationStatus != null && isActiveReservationStatus(reservationStatus)) {
