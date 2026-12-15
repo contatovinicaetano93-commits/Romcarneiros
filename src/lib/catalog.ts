@@ -129,13 +129,13 @@ export const SERVICE_CATEGORIES: {
 }[] = [
   {
     id: "cabelo",
-    label: "Cabelo",
+    label: "Feminino",
     blurb: "Cabelos impecáveis para celebrar — escova, babyliss, penteado, hidratação e corte.",
     image: "/images/svc-cabelo.jpg",
   },
   {
     id: "barbearia",
-    label: "Barbearia",
+    label: "Masculino",
     blurb: "Corte masculino, barba e finalizações para a temporada.",
     image: "/images/svc-rosto.jpg",
   },
