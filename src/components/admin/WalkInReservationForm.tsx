@@ -1,0 +1,329 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { createWalkInReservationAction } from "@/app/admin/actions";
+import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
+import { OPERATION, priceMultiplierForDate } from "@/lib/constants";
+import { formatBRL } from "@/lib/format";
+import { depositFromTotalCents } from "@/lib/pricing";
+
+const SERVICES = listActiveServices();
+
+type WalkInReservationFormProps = {
+  /** Data sugerida (ex.: hoje em SP). */
+  defaultDate: string;
+  nextPath?: string;
+};
+
+function amountBrlFromCents(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+/**
+ * Frente de caixa: cadastra cliente + serviços feitos fora do site,
+ * cobra o sinal na hora e ocupa o horário na agenda.
+ */
+export function WalkInReservationForm({
+  defaultDate,
+  nextPath = "/admin/caixa",
+}: WalkInReservationFormProps) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const [date, setDate] = useState(defaultDate);
+  const [time, setTime] = useState("");
+  const [slots, setSlots] = useState<string[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+  const [depositOverride, setDepositOverride] = useState("");
+
+  const selectedServices = useMemo(
+    () => SERVICES.filter((service) => selected.includes(service.id)),
+    [selected],
+  );
+
+  const baseTotal = useMemo(() => {
+    if (selectedServices.length === 0) return null;
+    let total = 0;
+    for (const service of selectedServices) {
+      if (service.priceCents == null) return null;
+      total += service.priceCents;
+    }
+    return Math.round(total * priceMultiplierForDate(date));
+  }, [selectedServices, date]);
+
+  const suggestedDeposit = depositFromTotalCents(baseTotal);
+
+  useEffect(() => {
+    if (!date || selected.length === 0) {
+      setSlots([]);
+      setSlotsError(null);
+      setTime("");
+      return;
+    }
+
+    const controller = new AbortController();
+    setSlotsLoading(true);
+    setSlotsError(null);
+
+    const params = new URLSearchParams({
+      date,
+      serviceIds: selected.join(","),
+    });
+
+    void fetch(`/api/availability?${params.toString()}`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const data = (await response.json()) as {
+          slots?: string[];
+          error?: string;
+        };
+        if (!response.ok) {
+          throw new Error(data.error ?? "Não foi possível carregar horários");
+        }
+        const nextSlots = data.slots ?? [];
+        setSlots(nextSlots);
+        setSlotsError(data.error ?? null);
+        setTime((current) => (current && nextSlots.includes(current) ? current : ""));
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        setSlots([]);
+        setTime("");
+        setSlotsError(error instanceof Error ? error.message : "Falha ao buscar horários");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSlotsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [date, selected]);
+
+  function toggleService(serviceId: string) {
+    setSelected((current) =>
+      current.includes(serviceId)
+        ? current.filter((id) => id !== serviceId)
+        : [...current, serviceId],
+    );
+  }
+
+  return (
+    <section className="rounded-2xl border border-ink/10 bg-foam p-5">
+      <h2 className="font-sans text-lg font-semibold text-ink">Entrada no balcão</h2>
+      <p className="mt-1 text-sm text-ink/55">
+        Cliente que chegou sem reserva no site: cadastre serviços, escolha horário livre, registre o
+        sinal cobrado e a ficha entra na agenda, reservas e clientes.
+      </p>
+
+      <form action={createWalkInReservationAction} className="mt-4 space-y-4">
+        <input type="hidden" name="next" value={nextPath} />
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm text-ink/60">
+            Nome
+            <input
+              name="customerName"
+              required
+              autoComplete="name"
+              className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+              placeholder="Nome do cliente"
+            />
+          </label>
+          <label className="block text-sm text-ink/60">
+            WhatsApp
+            <input
+              name="customerPhone"
+              required
+              inputMode="tel"
+              autoComplete="tel"
+              className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+              placeholder="(81) 9……"
+            />
+          </label>
+        </div>
+
+        <label className="block text-sm text-ink/60">
+          E-mail (opcional)
+          <input
+            name="customerEmail"
+            type="email"
+            autoComplete="email"
+            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+            placeholder="se tiver"
+          />
+        </label>
+
+        <fieldset>
+          <legend className="text-sm font-medium text-ink">Serviços</legend>
+          <div className="mt-2 space-y-3">
+            {SERVICE_CATEGORIES.map((category) => {
+              const items = SERVICES.filter((service) => service.category === category.id);
+              if (items.length === 0) return null;
+              return (
+                <div key={category.id}>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">
+                    {category.label}
+                  </p>
+                  <ul className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                    {items.map((service) => {
+                      const checked = selected.includes(service.id);
+                      return (
+                        <li key={service.id}>
+                          <label
+                            className={`flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-sm ${
+                              checked
+                                ? "border-olive/40 bg-olive/10"
+                                : "border-ink/10 bg-mist/70"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              name="serviceIds"
+                              value={service.id}
+                              checked={checked}
+                              onChange={() => toggleService(service.id)}
+                              className="mt-0.5"
+                            />
+                            <span>
+                              <span className="font-medium text-ink">{service.name}</span>
+                              <span className="mt-0.5 block text-xs text-ink/50">
+                                {service.priceCents != null
+                                  ? formatBRL(service.priceCents)
+                                  : "Sob consulta"}
+                                {service.durationMinutes != null
+                                  ? ` · ${service.durationMinutes} min`
+                                  : ""}
+                              </span>
+                            </span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm text-ink/60">
+            Data
+            <input
+              type="date"
+              name="date"
+              required
+              value={date}
+              min={OPERATION.startDate}
+              max={OPERATION.endDate}
+              onChange={(event) => setDate(event.target.value)}
+              className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+            />
+          </label>
+          <label className="block text-sm text-ink/60">
+            Horário de início
+            <select
+              name="startTime"
+              required
+              value={time}
+              onChange={(event) => setTime(event.target.value)}
+              disabled={slotsLoading || selected.length === 0}
+              className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2 disabled:opacity-60"
+            >
+              <option value="">
+                {slotsLoading
+                  ? "Buscando horários…"
+                  : selected.length === 0
+                    ? "Escolha os serviços"
+                    : slots.length === 0
+                      ? "Sem horário livre"
+                      : "Selecione"}
+              </option>
+              {slots.map((slot) => (
+                <option key={slot} value={slot}>
+                  {slot}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {slotsError ? <p className="text-xs text-coral">{slotsError}</p> : null}
+
+        <div className="rounded-xl bg-mist/80 px-3 py-3 text-sm text-ink/70">
+          <p>
+            Total estimado:{" "}
+            <strong className="text-ink">
+              {baseTotal != null ? formatBRL(baseTotal) : "Sob consulta"}
+            </strong>
+            {priceMultiplierForDate(date) > 1 ? " (tabela do dia)" : ""}
+          </p>
+          <p className="mt-1">
+            Sinal sugerido ({OPERATION.depositPercent}%):{" "}
+            <strong className="text-ink">
+              {suggestedDeposit > 0 ? formatBRL(suggestedDeposit) : "—"}
+            </strong>
+          </p>
+        </div>
+
+        <label className="block text-sm text-ink/60">
+          Sinal cobrado (R$) — deixe em branco para usar o {OPERATION.depositPercent}%
+          <input
+            name="depositBrl"
+            value={depositOverride}
+            onChange={(event) => setDepositOverride(event.target.value)}
+            inputMode="decimal"
+            placeholder={
+              suggestedDeposit > 0 ? amountBrlFromCents(suggestedDeposit) : "ex.: 150,00"
+            }
+            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+          />
+        </label>
+
+        <fieldset>
+          <legend className="text-sm font-medium text-ink">Como o sinal foi pago</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
+              <input type="radio" name="channel" value="pix_rede" defaultChecked />
+              PIX Rede
+            </label>
+            <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
+              <input type="radio" name="channel" value="card_machine" />
+              Cartão
+            </label>
+            <label className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-mist px-3 py-2 text-sm">
+              <input type="radio" name="channel" value="manual" />
+              Outro / manual
+            </label>
+          </div>
+        </fieldset>
+
+        <label className="block text-sm text-ink/60">
+          NSU / comprovante (opcional)
+          <input
+            name="nsu"
+            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+            placeholder="se tiver na maquininha"
+            autoComplete="off"
+          />
+        </label>
+
+        <label className="block text-sm text-ink/60">
+          Observação (opcional)
+          <input
+            name="notes"
+            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
+            placeholder="ex.: chegou sem reserva no WhatsApp"
+            autoComplete="off"
+          />
+        </label>
+
+        <button
+          type="submit"
+          className="cta-green relative z-10 min-h-12 w-full rounded-full px-4 py-3 text-sm font-semibold"
+        >
+          Criar ficha e registrar sinal
+        </button>
+      </form>
+    </section>
+  );
+}

@@ -1,48 +1,102 @@
-import { CustomerExpandable } from "@/components/admin/CustomerExpandable";
+import { ClientsRestanteSearch } from "@/components/admin/ClientsRestanteSearch";
+import { CustomersDirectory } from "@/components/admin/CustomersDirectory";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm";
+import { formatBRL, formatDate } from "@/lib/format";
+import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   ensureStoreReady,
+  getReservation,
   listCustomersFromReservations,
+  listPendingRestante,
   listReservationsByPhone,
 } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function ClientesPage() {
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function amountBrlFromCents(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+export default async function ClientesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await ensureStoreReady();
-  const customers = listCustomersFromReservations();
+  const params = await searchParams;
+  const baixa = firstParam(params.baixa);
+  const walkin = firstParam(params.walkin);
+  const walkinCliente = firstParam(params.cliente);
+  const msg = firstParam(params.msg);
+  const today = todayIsoSaoPaulo();
+
+  const customers = listCustomersFromReservations().map((customer) => ({
+    name: customer.name,
+    phone: customer.phone,
+    reservationsCount: customer.reservations,
+    lastDate: customer.lastDate,
+    reservations: listReservationsByPhone(customer.phone).map((reservation) =>
+      buildReservationDetail(reservation),
+    ),
+  }));
+
+  const pendingRestante = listPendingRestante()
+    .map((entry) => {
+      const reservation = getReservation(entry.reservationId);
+      if (!reservation) return null;
+      return {
+        reservationId: entry.reservationId,
+        customerName: reservation.customerName,
+        customerPhone: reservation.customerPhone,
+        dateLabel: formatDate(reservation.date),
+        timeLabel: reservation.startTime,
+        amountBrl: amountBrlFromCents(entry.amountCents),
+        amountLabel: formatBRL(entry.amountCents),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item != null)
+    .sort((a, b) =>
+      a.customerName.localeCompare(b.customerName, "pt-BR", { sensitivity: "base" }),
+    );
 
   return (
-    <div>
+    <div className="space-y-8">
       <PageHeader
         title="Clientes"
-        description="Base montada a partir das reservas. Toque no cliente para ver cada pedido, serviços, horários e o que falta pagar."
+        description="Cadastre quem chegou no balcão, busque quem já pagou o sinal para baixa do restante, ou abra a ficha na lista alfabética."
       />
-      {customers.length === 0 ? (
-        <p className="mt-6 text-sm text-ink/60">
-          Nenhum cliente ainda — as reservas alimentam esta lista.
+
+      {walkin === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}. Sinal registrado e horário
+          ocupado na agenda.
         </p>
-      ) : (
-        <ul className="mt-6 space-y-3">
-          {customers.map((customer) => {
-            const reservations = listReservationsByPhone(customer.phone).map((reservation) =>
-              buildReservationDetail(reservation),
-            );
-            return (
-              <li key={customer.phone}>
-                <CustomerExpandable
-                  name={customer.name}
-                  phone={customer.phone}
-                  reservationsCount={customer.reservations}
-                  lastDate={customer.lastDate}
-                  reservations={reservations}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      ) : null}
+      {walkin === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível criar a entrada no balcão."}
+        </p>
+      ) : null}
+      {baixa === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Restante baixado. A reserva foi marcada como concluída.
+        </p>
+      ) : null}
+      {baixa === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível baixar o restante."}
+        </p>
+      ) : null}
+
+      <WalkInReservationForm defaultDate={today} nextPath="/admin/clientes" />
+      <ClientsRestanteSearch items={pendingRestante} />
+      <CustomersDirectory customers={customers} />
     </div>
   );
 }
