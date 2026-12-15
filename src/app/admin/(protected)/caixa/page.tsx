@@ -48,6 +48,7 @@ export default async function CaixaPage({
 
   const baixa = firstParam(params.baixa);
   const walkin = firstParam(params.walkin);
+  const walkinModo = firstParam(params.modo);
   const walkinCliente = firstParam(params.cliente);
   const edit = firstParam(params.edit);
   const extrato = firstParam(params.extrato);
@@ -68,8 +69,10 @@ export default async function CaixaPage({
 
       {walkin === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
-          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}. Sinal registrado; horário
-          ocupado na agenda e restante em aberto para baixa.
+          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}.{" "}
+          {walkinModo === "integral"
+            ? "Pagamento integral: horário na agenda e valor total pendente para baixa após o serviço."
+            : "Sinal registrado; horário na agenda e restante em aberto para baixa."}
         </p>
       ) : null}
       {walkin === "erro" ? (
