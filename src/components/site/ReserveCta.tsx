@@ -15,15 +15,6 @@ export function ReserveCta() {
         <h2 className="font-sans text-3xl font-bold tracking-tight md:text-5xl">
           {SITE_COPY.reserve.title}
         </h2>
-        <p className="landing-prose mx-auto mt-4 max-w-xl text-foam/95">
-          {SITE_COPY.reserve.body}
-        </p>
-        <p className="landing-prose mx-auto mt-4 max-w-xl text-sm text-foam/90">
-          {SITE_COPY.reserve.howItWorks}
-        </p>
-        <p className="landing-prose mx-auto mt-4 max-w-xl text-xs leading-relaxed text-foam/80">
-          {SITE_COPY.reserve.finePrint}
-        </p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
           <Link
             href="/reservar"
