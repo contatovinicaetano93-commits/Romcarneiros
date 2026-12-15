@@ -150,7 +150,7 @@ export const PROFESSIONAL_ROLE_ORDER: ProfessionalRole[] = [
 ];
 
 export const PROFESSIONAL_ROLE_LABEL: Record<ProfessionalRole, string> = {
-  hairstylist: "Cabelo / barbearia",
+  hairstylist: "Feminino / masculino",
   make_up: "Maquiagem",
   nail_designer: "Unhas",
 };
