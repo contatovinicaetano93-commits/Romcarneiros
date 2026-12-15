@@ -35,25 +35,23 @@ export const SITE_COPY = {
     cards: {
       cabelo: {
         call: "Cabelos impecáveis para celebrar",
-        prosLabel: "Hairstylists do ROM Concept",
-        pros: "Alex Mello, Elvis Teixeira, Lucas Sales, Narcelho Alves e Tata Sanntoro — corte, penteado, escova, babyliss e finalizações (cada um no seu forte)",
       },
       barbearia: {
         call: "Corte, barba e finalização na temporada",
-        prosLabel: "Hairstylists do ROM Concept",
-        pros: "Alex Mello e Elvis Teixeira no corte masculino e barba; equipe de cabelo nas finalizações",
       },
       rosto: {
         call: "Da make social à produção de festival",
-        prosLabel: "Make-up artists do ROM Concept",
-        pros: "Anderson Augusto, Francine Couto e Gisele Faglioni",
       },
       unhas: {
         call: "Unhas feitas, produção completa",
-        prosLabel: "Nail designer do ROM Concept",
-        pros: "Samila Santos",
       },
     },
+  },
+
+  team: {
+    title: "Conheça nosso time ROM",
+    subtitle:
+      "Hairstylists, make-up artists e nail designer do ROM Concept em Carneiros — a equipe que cuida de você na Villa Mouton.",
   },
 
   about: {
