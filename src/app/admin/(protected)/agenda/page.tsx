@@ -18,6 +18,8 @@ export default async function AdminAgendaPage({
   await ensureStoreReady();
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
+  const cancelar = firstParam(params.cancelar);
+  const flashCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
 
   const reservations = listReservations().filter(
@@ -46,6 +48,16 @@ export default async function AdminAgendaPage({
       {baixa === "erro" ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível baixar o restante."}
+        </p>
+      ) : null}
+      {cancelar === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Reserva cancelada{flashCliente ? ` de ${flashCliente}` : ""}. Horário liberado.
+        </p>
+      ) : null}
+      {cancelar === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível cancelar a reserva."}
         </p>
       ) : null}
 

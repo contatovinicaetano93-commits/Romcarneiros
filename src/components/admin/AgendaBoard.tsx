@@ -1,3 +1,4 @@
+import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
@@ -58,18 +59,25 @@ export function AgendaBoard({
                   <ReservationExpandable
                     detail={detail}
                     actions={
-                      canSettleHere && pending ? (
-                        <RestanteSettleCard
+                      <div className="space-y-3">
+                        {canSettleHere && pending ? (
+                          <RestanteSettleCard
+                            reservationId={reservation.id}
+                            customerName={reservation.customerName}
+                            dateLabel={formatDate(reservation.date)}
+                            timeLabel={reservation.startTime}
+                            amountBrl={amountBrlFromCents(pending.amountCents)}
+                            amountLabel={formatBRL(pending.amountCents)}
+                            nextPath="/admin/agenda"
+                            actionsOnly
+                          />
+                        ) : null}
+                        <CancelReservationButton
                           reservationId={reservation.id}
                           customerName={reservation.customerName}
-                          dateLabel={formatDate(reservation.date)}
-                          timeLabel={reservation.startTime}
-                          amountBrl={amountBrlFromCents(pending.amountCents)}
-                          amountLabel={formatBRL(pending.amountCents)}
                           nextPath="/admin/agenda"
-                          actionsOnly
                         />
-                      ) : null
+                      </div>
                     }
                   />
                 </li>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
@@ -31,6 +32,8 @@ export default async function ReservasPage({
   await ensureStoreReady();
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
+  const cancelar = firstParam(params.cancelar);
+  const flashCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
   const reservations = listReservations();
 
@@ -38,7 +41,7 @@ export default async function ReservasPage({
     <div>
       <PageHeader
         title="Reservas"
-        description={`Pedidos do site. Sinal ${OPERATION.depositPercent}% via PIX Conta; restante na maquininha. Toque no card para detalhe; baixa rápida em Caixa ou aqui.`}
+        description={`Pedidos do site. Sinal ${OPERATION.depositPercent}% via PIX Conta; restante na maquininha. Toque no card para detalhe, baixa ou cancelar.`}
       />
 
       {baixa === "ok" ? (
@@ -49,6 +52,16 @@ export default async function ReservasPage({
       {baixa === "erro" ? (
         <p className="mt-4 rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível baixar o restante."}
+        </p>
+      ) : null}
+      {cancelar === "ok" ? (
+        <p className="mt-4 rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Reserva cancelada{flashCliente ? ` de ${flashCliente}` : ""}. Horário liberado.
+        </p>
+      ) : null}
+      {cancelar === "erro" ? (
+        <p className="mt-4 rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível cancelar a reserva."}
         </p>
       ) : null}
 
@@ -98,20 +111,33 @@ export default async function ReservasPage({
                   </>
                 }
                 actions={
-                  canSettle && settleCents != null ? (
-                    <RestanteSettleCard
-                      reservationId={r.id}
-                      customerName={r.customerName}
-                      dateLabel={formatDate(r.date)}
-                      timeLabel={r.startTime}
-                      amountBrl={amountBrlFromCents(settleCents)}
-                      amountLabel={formatBRL(settleCents)}
-                      nextPath="/admin/reservas"
-                      actionsOnly
-                    />
-                  ) : r.status === "completed" ? (
-                    <p className="text-sm text-ink/45">Quitado</p>
-                  ) : null
+                  <div className="space-y-3">
+                    {canSettle && settleCents != null ? (
+                      <RestanteSettleCard
+                        reservationId={r.id}
+                        customerName={r.customerName}
+                        dateLabel={formatDate(r.date)}
+                        timeLabel={r.startTime}
+                        amountBrl={amountBrlFromCents(settleCents)}
+                        amountLabel={formatBRL(settleCents)}
+                        nextPath="/admin/reservas"
+                        actionsOnly
+                      />
+                    ) : r.status === "completed" ? (
+                      <p className="text-sm text-ink/45">Quitado</p>
+                    ) : r.status === "cancelled" ? (
+                      <p className="text-sm text-ink/45">Reserva cancelada</p>
+                    ) : null}
+                    {r.status === "pending_deposit" ||
+                    r.status === "confirmed" ||
+                    r.status === "no_show" ? (
+                      <CancelReservationButton
+                        reservationId={r.id}
+                        customerName={r.customerName}
+                        nextPath="/admin/reservas"
+                      />
+                    ) : null}
+                  </div>
                 }
               />
             );

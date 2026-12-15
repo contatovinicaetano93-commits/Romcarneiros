@@ -33,7 +33,8 @@ export default async function ClientesPage({
   const baixa = firstParam(params.baixa);
   const walkin = firstParam(params.walkin);
   const walkinModo = firstParam(params.modo);
-  const walkinCliente = firstParam(params.cliente);
+  const flashCliente = firstParam(params.cliente);
+  const cancelar = firstParam(params.cancelar);
   const msg = firstParam(params.msg);
   const today = todayIsoSaoPaulo();
 
@@ -75,7 +76,7 @@ export default async function ClientesPage({
 
       {walkin === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
-          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}.{" "}
+          Ficha criada{flashCliente ? ` para ${flashCliente}` : ""}.{" "}
           {walkinModo === "integral"
             ? "Pagamento integral: aparece na agenda e na baixa do valor total após o serviço."
             : "Sinal registrado e horário ocupado na agenda."}
@@ -84,6 +85,16 @@ export default async function ClientesPage({
       {walkin === "erro" ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível criar a entrada no balcão."}
+        </p>
+      ) : null}
+      {cancelar === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Reserva cancelada{flashCliente ? ` de ${flashCliente}` : ""}. Horário liberado na agenda.
+        </p>
+      ) : null}
+      {cancelar === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível cancelar a reserva."}
         </p>
       ) : null}
       {baixa === "ok" ? (
