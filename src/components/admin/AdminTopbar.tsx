@@ -22,7 +22,7 @@ export function AdminTopbar() {
       </div>
       <div className="flex items-center gap-2">
         <Link
-          href="/reservar"
+          href="/admin/clientes#entrada-balcao"
           className="rounded-full bg-sea px-3 py-1.5 text-xs font-semibold text-foam hover:bg-lagoon"
         >
           Nova reserva
