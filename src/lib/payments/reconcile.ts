@@ -7,6 +7,7 @@ import {
   getReservation,
   updateLedgerStatus,
   updateReservation,
+  withReservationLock,
 } from "@/lib/store";
 import type { LedgerEntry, PaymentChannel, PaymentKind } from "@/lib/types";
 
@@ -67,58 +68,90 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
     return { ok: false, error: "Lançamento não encontrado para a referência/txid" };
   }
 
-  const wasAlreadyPaid = entry.status === "paid";
-  const paidAt = event.status === "paid" ? (event.paidAt ?? new Date().toISOString()) : null;
+  return withReservationLock(entry.reservationId, async () => {
+    const currentEntry =
+      findLedgerByTxid(event.externalReference) ||
+      (event.providerPaymentId ? findLedgerByTxid(event.providerPaymentId) : undefined);
 
-  const updated = await updateLedgerStatus(entry.id, event.status, {
-    paidAt,
-    nsu: event.nsu ?? entry.nsu,
-    providerPaymentId: event.providerPaymentId ?? entry.providerPaymentId,
-    channel: event.channel,
-    amountCents: event.amountCents,
-  });
+    if (!currentEntry) {
+      return { ok: false, error: "Lançamento não encontrado para a referência/txid" };
+    }
 
-  if (!updated) {
-    return { ok: false, error: "Falha ao atualizar lançamento" };
-  }
+    const reservation = getReservation(currentEntry.reservationId);
+    if (
+      event.status === "paid" &&
+      (currentEntry.status === "cancelled" ||
+        reservation?.status === "cancelled" ||
+        reservation?.status === "no_show")
+    ) {
+      return {
+        ok: false,
+        error: "Reserva ou lançamento cancelado — pagamento não aplicado",
+      };
+    }
 
-  if (event.status === "paid" && updated.kind === "sinal") {
-    await updateReservation(updated.reservationId, {
-      status: "confirmed",
-      depositCents: event.amountCents ?? updated.amountCents,
+    const wasAlreadyPaid = currentEntry.status === "paid";
+    const paidAt = event.status === "paid" ? (event.paidAt ?? new Date().toISOString()) : null;
+
+    const updated = await updateLedgerStatus(currentEntry.id, event.status, {
+      paidAt,
+      nsu: event.nsu ?? currentEntry.nsu,
+      providerPaymentId: event.providerPaymentId ?? currentEntry.providerPaymentId,
+      channel: event.channel,
+      amountCents: event.amountCents,
+      ...(event.status === "paid"
+        ? { allowedCurrentStatuses: ["pending", "paid", "failed"] }
+        : {}),
     });
-    const reservation = getReservation(updated.reservationId);
-    if (reservation?.totalCents != null) {
-      await ensureRestanteEntry(
+
+    if (!updated) {
+      return { ok: false, error: "Falha ao atualizar lançamento" };
+    }
+
+    if (event.status === "paid" && updated.kind === "sinal") {
+      const confirmed = await updateReservation(
         updated.reservationId,
-        reservation.totalCents,
-        event.amountCents ?? updated.amountCents,
+        {
+          status: "confirmed",
+          depositCents: event.amountCents ?? updated.amountCents,
+        },
+        { allowedCurrentStatuses: ["pending_deposit", "confirmed"] },
+      );
+      if (confirmed) {
+        if (confirmed.totalCents != null) {
+          await ensureRestanteEntry(
+            updated.reservationId,
+            confirmed.totalCents,
+            event.amountCents ?? updated.amountCents,
+          );
+        }
+
+        if (!wasAlreadyPaid) {
+          void sendReservationConfirmationEmail({
+            reservation: confirmed,
+            depositCents: event.amountCents ?? updated.amountCents,
+          });
+        }
+      }
+    }
+
+    if (event.status === "paid" && updated.kind === "restante") {
+      await updateReservation(
+        updated.reservationId,
+        { status: "completed" },
+        { allowedCurrentStatuses: ["confirmed", "pending_deposit"] },
       );
     }
 
-    if (!wasAlreadyPaid && reservation) {
-      void sendReservationConfirmationEmail({
-        reservation,
-        depositCents: event.amountCents ?? updated.amountCents,
+    if (event.status === "refunded" && updated.kind === "sinal") {
+      await updateReservation(updated.reservationId, {
+        status: "cancelled",
+        depositCents: 0,
       });
     }
-  }
 
-  if (event.status === "paid" && updated.kind === "restante") {
-    const reservation = getReservation(updated.reservationId);
-    if (reservation && (reservation.status === "confirmed" || reservation.status === "pending_deposit")) {
-      await updateReservation(updated.reservationId, { status: "completed" });
-    }
-  }
-
-  if (event.status === "refunded" && updated.kind === "sinal") {
-    await updateReservation(updated.reservationId, {
-      status: "cancelled",
-      depositCents: 0,
-    });
-  }
-
-  return { ok: true, entry: updated };
+    return { ok: true, entry: updated };
+  });
 }
 
 export function assertPaymentKind(value: string): PaymentKind {

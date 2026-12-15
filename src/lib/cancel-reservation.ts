@@ -1,9 +1,11 @@
+import { cancelItauCob } from "@/lib/payments/itau/client";
 import {
   ensureStoreReady,
   getReservation,
   listLedgerEntries,
   updateLedgerStatus,
   updateReservation,
+  withReservationLock,
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -23,43 +25,67 @@ export async function cancelReservationById(
   if (!id) return { ok: false, error: "Reserva inválida." };
 
   await ensureStoreReady();
-  const reservation = getReservation(id);
-  if (!reservation) return { ok: false, error: "Reserva não encontrada." };
 
-  switch (reservation.status) {
-    case "cancelled":
-      return { ok: false, error: "Esta reserva já está cancelada." };
-    case "completed":
-      return {
-        ok: false,
-        error: "Reserva concluída — não cancela pelo painel. Ajuste no Caixa se precisar.",
-      };
-    case "pending_deposit":
-    case "confirmed":
-    case "no_show":
-      break;
-    default: {
-      const _never: never = reservation.status;
-      return { ok: false, error: `Status inválido: ${String(_never)}` };
+  return withReservationLock(id, async () => {
+    const reservation = getReservation(id);
+    if (!reservation) return { ok: false, error: "Reserva não encontrada." };
+
+    const pendingEntries = listLedgerEntries().filter(
+      (entry) => entry.reservationId === id && entry.status === "pending",
+    );
+
+    const wasPendingDeposit = reservation.status === "pending_deposit";
+    let targetReservation = reservation;
+
+    switch (reservation.status) {
+      case "cancelled": {
+        if (pendingEntries.length === 0) {
+          return { ok: false, error: "Esta reserva já está cancelada." };
+        }
+        break;
+      }
+      case "completed":
+        return {
+          ok: false,
+          error: "Reserva concluída — não cancela pelo painel. Ajuste no Caixa se precisar.",
+        };
+      case "pending_deposit":
+      case "confirmed":
+      case "no_show": {
+        const reason = options?.reason?.trim();
+        const cancelNote = reason
+          ? `Cancelada no painel — ${reason}`
+          : "Cancelada no painel";
+        const notes = reservation.notes?.includes("Cancelada no painel")
+          ? reservation.notes
+          : [reservation.notes, cancelNote].filter(Boolean).join(" — ");
+
+        const updated = await updateReservation(
+          id,
+          { status: "cancelled", notes },
+          { allowedCurrentStatuses: ["pending_deposit", "confirmed", "no_show"] },
+        );
+        if (!updated) return { ok: false, error: "Não foi possível cancelar." };
+        targetReservation = updated;
+        break;
+      }
+      default: {
+        const _never: never = reservation.status;
+        return { ok: false, error: `Status inválido: ${String(_never)}` };
+      }
     }
-  }
 
-  const reason = options?.reason?.trim();
-  const cancelNote = reason
-    ? `Cancelada no painel — ${reason}`
-    : "Cancelada no painel";
-  const notes = reservation.notes?.includes("Cancelada no painel")
-    ? reservation.notes
-    : [reservation.notes, cancelNote].filter(Boolean).join(" — ");
+    const hasPendingSinal = pendingEntries.some((entry) => entry.kind === "sinal");
+    if ((wasPendingDeposit || hasPendingSinal) && targetReservation.depositExternalReference) {
+      await cancelItauCob(targetReservation.depositExternalReference);
+    }
 
-  const updated = await updateReservation(id, { status: "cancelled", notes });
-  if (!updated) return { ok: false, error: "Não foi possível cancelar." };
+    for (const entry of pendingEntries) {
+      await updateLedgerStatus(entry.id, "cancelled", {
+        allowedCurrentStatuses: ["pending"],
+      });
+    }
 
-  for (const entry of listLedgerEntries()) {
-    if (entry.reservationId !== id) continue;
-    if (entry.status !== "pending") continue;
-    await updateLedgerStatus(entry.id, "cancelled");
-  }
-
-  return { ok: true, reservation: updated };
+    return { ok: true, reservation: targetReservation };
+  });
 }

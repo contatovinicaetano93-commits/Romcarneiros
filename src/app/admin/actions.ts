@@ -279,7 +279,11 @@ export async function updateLedgerEntryAction(formData: FormData) {
   }
 
   if (updated.kind === "restante" && status === "paid" && updated.reservationId) {
-    await updateReservation(updated.reservationId, { status: "completed" });
+    await updateReservation(
+      updated.reservationId,
+      { status: "completed" },
+      { allowedCurrentStatuses: ["confirmed", "pending_deposit"] },
+    );
   }
 
   revalidatePath("/admin/caixa");

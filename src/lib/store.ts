@@ -13,6 +13,8 @@ type MemoryStore = {
   hydrated: boolean;
   /** Fila serializada de hidratações — evita race entre isolates/requests. */
   hydrateChain: Promise<void>;
+  /** Lock por reserva para evitar race entre cancelar, baixar e webhook no mesmo isolate. */
+  reservationLocks: Map<string, Promise<void>>;
 };
 
 declare global {
@@ -28,9 +30,37 @@ function memory(): MemoryStore {
       servicePrices: {},
       hydrated: false,
       hydrateChain: Promise.resolve(),
+      reservationLocks: new Map(),
     };
   }
+  if (!globalThis.__romStore.reservationLocks) {
+    globalThis.__romStore.reservationLocks = new Map();
+  }
   return globalThis.__romStore;
+}
+
+export async function withReservationLock<T>(
+  reservationId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const locks = memory().reservationLocks;
+  const previous = locks.get(reservationId) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = previous.then(() => next);
+  locks.set(reservationId, chained);
+
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (locks.get(reservationId) === chained) {
+      locks.delete(reservationId);
+    }
+  }
 }
 
 function parseJsonPayload<T>(raw: unknown): T {
@@ -222,11 +252,36 @@ export async function updateReservation(
       | "assignments"
     >
   >,
+  options?: { allowedCurrentStatuses?: ReservationStatus[] },
 ): Promise<Reservation | undefined> {
   const current = memory().reservations.find((r) => r.id === id);
   if (!current) return undefined;
+  if (
+    options?.allowedCurrentStatuses &&
+    !options.allowedCurrentStatuses.includes(current.status)
+  ) {
+    return undefined;
+  }
+
+  const next: Reservation = { ...current, ...patch };
+  const sql = getSql();
+  if (sql && options?.allowedCurrentStatuses) {
+    await ensureSchema();
+    const rows = await sql`
+      UPDATE reservations
+      SET payload = ${JSON.stringify(next)}
+      WHERE id = ${id}
+        AND (payload::jsonb ->> 'status') = ANY(${options.allowedCurrentStatuses})
+      RETURNING id
+    `;
+    if (rows.length === 0) {
+      return undefined;
+    }
+  } else {
+    await upsertReservationRow(next);
+  }
+
   Object.assign(current, patch);
-  await upsertReservationRow(current);
   return current;
 }
 
@@ -265,20 +320,49 @@ export async function updateLedgerStatus(
     channel?: LedgerEntry["channel"];
     amountCents?: number;
     reconciledAt?: string | null;
+    allowedCurrentStatuses?: PaymentStatus[];
   },
 ): Promise<LedgerEntry | undefined> {
   const entry = memory().ledger.find((e) => e.id === id);
   if (!entry) return undefined;
-  entry.status = status;
-  if (extras?.paidAt !== undefined) entry.paidAt = extras.paidAt;
-  if (extras?.nsu !== undefined) entry.nsu = extras.nsu;
-  if (extras?.providerPaymentId !== undefined) {
-    entry.providerPaymentId = extras.providerPaymentId;
+  if (
+    extras?.allowedCurrentStatuses &&
+    !extras.allowedCurrentStatuses.includes(entry.status)
+  ) {
+    return undefined;
   }
-  if (extras?.channel !== undefined) entry.channel = extras.channel;
-  if (extras?.amountCents !== undefined) entry.amountCents = extras.amountCents;
-  if (extras?.reconciledAt !== undefined) entry.reconciledAt = extras.reconciledAt;
-  await upsertLedgerRow(entry);
+
+  const next: LedgerEntry = {
+    ...entry,
+    status,
+    ...(extras?.paidAt !== undefined ? { paidAt: extras.paidAt } : {}),
+    ...(extras?.nsu !== undefined ? { nsu: extras.nsu } : {}),
+    ...(extras?.providerPaymentId !== undefined
+      ? { providerPaymentId: extras.providerPaymentId }
+      : {}),
+    ...(extras?.channel !== undefined ? { channel: extras.channel } : {}),
+    ...(extras?.amountCents !== undefined ? { amountCents: extras.amountCents } : {}),
+    ...(extras?.reconciledAt !== undefined ? { reconciledAt: extras.reconciledAt } : {}),
+  };
+
+  const sql = getSql();
+  if (sql && extras?.allowedCurrentStatuses) {
+    await ensureSchema();
+    const rows = await sql`
+      UPDATE ledger_entries
+      SET payload = ${JSON.stringify(next)}
+      WHERE id = ${id}
+        AND (payload::jsonb ->> 'status') = ANY(${extras.allowedCurrentStatuses})
+      RETURNING id
+    `;
+    if (rows.length === 0) {
+      return undefined;
+    }
+  } else {
+    await upsertLedgerRow(next);
+  }
+
+  Object.assign(entry, next);
   return entry;
 }
 

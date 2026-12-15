@@ -115,6 +115,38 @@ export async function getItauCobStatus(txid: string): Promise<ItauCobStatus | nu
 }
 
 /**
+ * Revoga cobrança PIX imediata no Itaú (PATCH cob/{txid}) para impedir pagamento tardio.
+ * Best-effort: nunca lança erro para não bloquear o cancelamento local.
+ */
+export async function cancelItauCob(txid: string): Promise<boolean> {
+  if (!isItauConfigured() || !txid) return false;
+
+  try {
+    const token = await getAccessToken();
+    const response = await itauFetch(cobPathFor(txid), {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ status: "REMOVIDA_PELO_USUARIO_RECEBEDOR" }),
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      console.error("[itau cob cancel]", response.status, text.slice(0, 300));
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("[itau cob cancel]", error);
+    return false;
+  }
+}
+
+/**
  * Cria cobrança PIX imediata (cob) com txid = externalReference.
  * Endpoint configurável — path padrão alinhado ao produto PIX Recebimentos.
  */

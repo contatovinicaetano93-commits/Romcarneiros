@@ -3,7 +3,7 @@ import { ReservationExpandable } from "@/components/admin/ReservationExpandable"
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import { buildReservationDetail } from "@/lib/reservation-detail";
-import type { LedgerEntry, Reservation } from "@/lib/types";
+import type { LedgerEntry, Reservation, ReservationStatus } from "@/lib/types";
 
 type AgendaBoardProps = {
   reservations: Reservation[];
@@ -12,6 +12,22 @@ type AgendaBoardProps = {
 
 function amountBrlFromCents(cents: number): string {
   return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+function canCancelReservation(status: ReservationStatus): boolean {
+  switch (status) {
+    case "pending_deposit":
+    case "confirmed":
+    case "no_show":
+      return true;
+    case "cancelled":
+    case "completed":
+      return false;
+    default: {
+      const _never: never = status;
+      return _never;
+    }
+  }
 }
 
 export function AgendaBoard({
@@ -53,31 +69,37 @@ export function AgendaBoard({
               const canSettleHere =
                 pending != null &&
                 (reservation.status === "confirmed" || reservation.status === "pending_deposit");
+              const canCancelHere = canCancelReservation(reservation.status);
+              const hasActions = (canSettleHere && pending != null) || canCancelHere;
 
               return (
                 <li key={reservation.id}>
                   <ReservationExpandable
                     detail={detail}
                     actions={
-                      <div className="space-y-3">
-                        {canSettleHere && pending ? (
-                          <RestanteSettleCard
-                            reservationId={reservation.id}
-                            customerName={reservation.customerName}
-                            dateLabel={formatDate(reservation.date)}
-                            timeLabel={reservation.startTime}
-                            amountBrl={amountBrlFromCents(pending.amountCents)}
-                            amountLabel={formatBRL(pending.amountCents)}
-                            nextPath="/admin/agenda"
-                            actionsOnly
-                          />
-                        ) : null}
-                        <CancelReservationButton
-                          reservationId={reservation.id}
-                          customerName={reservation.customerName}
-                          nextPath="/admin/agenda"
-                        />
-                      </div>
+                      hasActions ? (
+                        <div className="space-y-3">
+                          {canSettleHere && pending ? (
+                            <RestanteSettleCard
+                              reservationId={reservation.id}
+                              customerName={reservation.customerName}
+                              dateLabel={formatDate(reservation.date)}
+                              timeLabel={reservation.startTime}
+                              amountBrl={amountBrlFromCents(pending.amountCents)}
+                              amountLabel={formatBRL(pending.amountCents)}
+                              nextPath="/admin/agenda"
+                              actionsOnly
+                            />
+                          ) : null}
+                          {canCancelHere ? (
+                            <CancelReservationButton
+                              reservationId={reservation.id}
+                              customerName={reservation.customerName}
+                              nextPath="/admin/agenda"
+                            />
+                          ) : null}
+                        </div>
+                      ) : undefined
                     }
                   />
                 </li>

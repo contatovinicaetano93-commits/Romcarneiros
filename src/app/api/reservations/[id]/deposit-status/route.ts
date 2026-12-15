@@ -34,7 +34,11 @@ export async function GET(_request: Request, context: RouteContext) {
   let amountCents = ledger?.amountCents ?? reservation.depositCents;
   let paidAt = ledger?.paidAt ?? null;
 
-  if (status !== "paid" && reservation.depositExternalReference) {
+  if (
+    status === "pending" &&
+    reservation.status === "pending_deposit" &&
+    reservation.depositExternalReference
+  ) {
     const cob = await getItauCobStatus(reservation.depositExternalReference);
     if (cob?.paid) {
       const result = await applyItauPaymentEvent({
