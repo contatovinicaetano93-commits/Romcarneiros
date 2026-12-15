@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   importExtractAction,
   syncRedeDayAction,
@@ -6,7 +7,6 @@ import { AdminStickySubmit, AdminSubmitButton } from "@/components/admin/AdminSt
 import { LedgerEntryEditor } from "@/components/admin/LedgerEntryEditor";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
-import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm";
 import { listActiveServices } from "@/lib/catalog";
 import { formatBRL, formatDate } from "@/lib/format";
 import { isRedeSalesConfigured } from "@/lib/payments/rede/client";
@@ -47,9 +47,6 @@ export default async function CaixaPage({
   const today = todayIsoSaoPaulo();
 
   const baixa = firstParam(params.baixa);
-  const walkin = firstParam(params.walkin);
-  const walkinModo = firstParam(params.modo);
-  const walkinCliente = firstParam(params.cliente);
   const edit = firstParam(params.edit);
   const extrato = firstParam(params.extrato);
   const rede = firstParam(params.rede);
@@ -64,22 +61,20 @@ export default async function CaixaPage({
     <div className="space-y-8">
       <PageHeader
         title="Caixa"
-        description="Frente de caixa: entrada de cliente no balcão, baixa do restante, conciliação Rede/CSV e edição de lançamentos. O sinal PIX Itaú do site entra sozinho."
+        description="Dinheiro: baixa do restante, conciliação Rede/CSV e edição de lançamentos. O sinal PIX Itaú do site entra sozinho. Nova ficha de cliente fica em Clientes."
       />
 
-      {walkin === "ok" ? (
-        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
-          Ficha criada{walkinCliente ? ` para ${walkinCliente}` : ""}.{" "}
-          {walkinModo === "integral"
-            ? "Pagamento integral: horário na agenda e valor total pendente para baixa após o serviço."
-            : "Sinal registrado; horário na agenda e restante em aberto para baixa."}
-        </p>
-      ) : null}
-      {walkin === "erro" ? (
-        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
-          {msg ?? "Não foi possível criar a entrada no balcão."}
-        </p>
-      ) : null}
+      <p className="rounded-xl border border-ink/10 bg-mist/60 px-4 py-3 text-sm text-ink/65">
+        Cliente novo no balcão?{" "}
+        <Link
+          href="/admin/clientes#entrada-balcao"
+          className="font-medium text-sea underline-offset-2 hover:underline"
+        >
+          Ir para Entrada no balcão
+        </Link>
+        .
+      </p>
+
       {baixa === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
           Restante baixado. A reserva foi marcada como concluída.
@@ -124,8 +119,6 @@ export default async function CaixaPage({
           {msg ?? "Falha ao sincronizar a Rede."}
         </p>
       ) : null}
-
-      <WalkInReservationForm defaultDate={today} nextPath="/admin/caixa" />
 
       <section className="rounded-2xl border border-ink/10 bg-foam p-5">
         <h2 className="font-sans text-lg font-semibold text-ink">Baixa na maquininha</h2>
