@@ -40,6 +40,7 @@ export function CancelReservationButton({
       <input type="hidden" name="next" value={nextPath} />
       <p className="text-sm text-ink">
         Cancelar a ficha de <strong>{customerName}</strong>? O horário volta a ficar livre.
+        Lançamentos já pagos permanecem no Caixa.
       </p>
       <label className="block text-xs text-ink/55">
         Motivo (opcional)

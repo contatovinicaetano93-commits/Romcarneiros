@@ -29,13 +29,9 @@ export async function cancelReservationById(
   switch (reservation.status) {
     case "cancelled":
       return { ok: false, error: "Esta reserva já está cancelada." };
-    case "completed":
-      return {
-        ok: false,
-        error: "Reserva concluída — não cancela pelo painel. Ajuste no Caixa se precisar.",
-      };
     case "pending_deposit":
     case "confirmed":
+    case "completed":
     case "no_show":
       break;
     default: {
@@ -45,9 +41,12 @@ export async function cancelReservationById(
   }
 
   const reason = options?.reason?.trim();
+  const wasCompleted = reservation.status === "completed";
   const cancelNote = reason
     ? `Cancelada no painel — ${reason}`
-    : "Cancelada no painel";
+    : wasCompleted
+      ? "Cancelada no painel (estava concluída) — pagamentos pagos ficam no Caixa"
+      : "Cancelada no painel";
   const notes = reservation.notes?.includes("Cancelada no painel")
     ? reservation.notes
     : [reservation.notes, cancelNote].filter(Boolean).join(" — ");

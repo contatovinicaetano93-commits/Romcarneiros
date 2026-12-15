@@ -1,4 +1,5 @@
 import { isOperationOpenDate } from "@/lib/constants";
+import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { depositExternalReference } from "@/lib/payments";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
@@ -190,11 +191,21 @@ export async function createWalkInReservation(
       await ensureRestanteEntry(reservationId, totalCents, depositCents);
     }
 
+    void sendReservationConfirmationEmail({
+      reservation,
+      depositCents,
+    });
+
     return { ok: true, reservation, paymentMode, sinal };
   }
 
   // Integral: uma pendência com o total; baixa depois do atendimento.
   await ensureRestanteEntry(reservationId, totalCents!, 0);
+
+  void sendReservationConfirmationEmail({
+    reservation,
+    depositCents: 0,
+  });
 
   return { ok: true, reservation, paymentMode };
 }
