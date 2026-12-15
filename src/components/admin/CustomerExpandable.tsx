@@ -1,10 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
+import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
+import type { ReservationStatus } from "@/lib/types";
 
 type CustomerExpandableProps = {
   name: string;
@@ -23,6 +25,22 @@ function canSettleRestante(detail: ReservationDetailModel): boolean {
   if (cents == null || cents <= 0) return false;
   if (detail.status === "confirmed") return true;
   return detail.status === "pending_deposit" && detail.money.remainingSource === "ledger";
+}
+
+function canCancelReservation(status: ReservationStatus): boolean {
+  switch (status) {
+    case "pending_deposit":
+    case "confirmed":
+    case "no_show":
+      return true;
+    case "cancelled":
+    case "completed":
+      return false;
+    default: {
+      const _never: never = status;
+      return _never;
+    }
+  }
 }
 
 export function CustomerExpandable({
@@ -72,6 +90,7 @@ export function CustomerExpandable({
             reservations.map((detail) => {
               const settleCents = detail.money.remainingCents;
               const settle = canSettleRestante(detail) && settleCents != null;
+              const canCancel = canCancelReservation(detail.status);
 
               return (
                 <ReservationExpandable
@@ -79,20 +98,31 @@ export function CustomerExpandable({
                   detail={detail}
                   defaultOpen={settle}
                   actions={
-                    settle ? (
-                      <RestanteSettleCard
-                        reservationId={detail.id}
-                        customerName={detail.customerName}
-                        dateLabel={formatDate(detail.date)}
-                        timeLabel={detail.startTime}
-                        amountBrl={amountBrlFromCents(settleCents)}
-                        amountLabel={formatBRL(settleCents)}
-                        nextPath="/admin/clientes"
-                        actionsOnly
-                      />
-                    ) : detail.status === "completed" ? (
-                      <p className="text-sm text-ink/45">Quitado</p>
-                    ) : null
+                    <div className="space-y-3">
+                      {settle ? (
+                        <RestanteSettleCard
+                          reservationId={detail.id}
+                          customerName={detail.customerName}
+                          dateLabel={formatDate(detail.date)}
+                          timeLabel={detail.startTime}
+                          amountBrl={amountBrlFromCents(settleCents)}
+                          amountLabel={formatBRL(settleCents)}
+                          nextPath="/admin/clientes"
+                          actionsOnly
+                        />
+                      ) : detail.status === "completed" ? (
+                        <p className="text-sm text-ink/45">Quitado</p>
+                      ) : detail.status === "cancelled" ? (
+                        <p className="text-sm text-ink/45">Reserva cancelada</p>
+                      ) : null}
+                      {canCancel ? (
+                        <CancelReservationButton
+                          reservationId={detail.id}
+                          customerName={detail.customerName}
+                          nextPath="/admin/clientes"
+                        />
+                      ) : null}
+                    </div>
                   }
                 />
               );

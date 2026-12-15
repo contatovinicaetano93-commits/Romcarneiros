@@ -50,7 +50,7 @@ export function CustomersDirectory({ customers }: CustomersDirectoryProps) {
         <div>
           <h2 className="font-sans text-lg font-semibold text-ink">Todos os clientes</h2>
           <p className="mt-1 text-sm text-ink/55">
-            Ordem alfabética. Abra o cliente para ver reservas e dar baixa do restante.
+            Ordem alfabética. Abra o cliente para ver reservas, dar baixa ou cancelar a ficha.
           </p>
         </div>
         <label className="block w-full text-sm text-ink/60 sm:max-w-xs">

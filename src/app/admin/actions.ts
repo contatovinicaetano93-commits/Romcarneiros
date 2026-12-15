@@ -8,6 +8,7 @@ import { SERVICES } from "@/lib/catalog";
 import { reconcileDailyExtract } from "@/lib/payments/extract";
 import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
+import { cancelReservationById } from "@/lib/cancel-reservation";
 import { settleRestanteManually } from "@/lib/payments/settle";
 import { pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
 import {
@@ -284,6 +285,38 @@ export async function updateLedgerEntryAction(formData: FormData) {
   revalidatePath("/admin/caixa");
   revalidatePath("/admin/insights");
   redirect("/admin/caixa?edit=ok");
+}
+
+export async function cancelReservationAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  const nextRaw = String(formData.get("next") ?? "/admin/clientes").trim();
+  const next =
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw.split("?")[0] : "/admin/clientes";
+
+  const result = await cancelReservationById(reservationId, {
+    reason: reason || undefined,
+  });
+
+  if (!result.ok) {
+    redirect(
+      `${next}?cancelar=erro&msg=${encodeURIComponent(result.error)}`,
+    );
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/agenda");
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/caixa");
+  revalidatePath("/admin/insights");
+  redirect(
+    `${next}?cancelar=ok&cliente=${encodeURIComponent(result.reservation.customerName)}`,
+  );
 }
 
 export async function createWalkInReservationAction(formData: FormData) {
