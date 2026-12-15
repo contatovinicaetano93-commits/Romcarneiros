@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { HERO_SLIDES, LOGO_SRC } from "@/lib/images";
+import { HERO_SLIDES } from "@/lib/images";
 import { SITE_COPY } from "@/lib/site-copy";
 
 const INTERVAL_MS = 2000;
@@ -35,16 +34,6 @@ export function Hero() {
 
       <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl items-center px-5 pb-32 pt-28 md:px-8 md:pb-40">
         <div className="max-w-xl">
-          <div className="animate-rise mb-6">
-            <Image
-              src={LOGO_SRC}
-              alt="ROM. CARNEIROS"
-              width={280}
-              height={106}
-              className="logo-mark h-auto w-[168px] md:w-[220px]"
-              priority
-            />
-          </div>
           <p className="hero-copy animate-rise text-[11px] font-semibold uppercase tracking-[0.16em] md:text-xs">
             {SITE_COPY.seasonBadge}
           </p>
