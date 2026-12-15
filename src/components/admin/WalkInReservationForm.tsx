@@ -111,7 +111,10 @@ export function WalkInReservationForm({
   }
 
   return (
-    <section className="rounded-2xl border border-ink/10 bg-foam p-5">
+    <section
+      id="entrada-balcao"
+      className="scroll-mt-24 rounded-2xl border border-ink/10 bg-foam p-5"
+    >
       <h2 className="font-sans text-lg font-semibold text-ink">Entrada no balcão</h2>
       <p className="mt-1 text-sm text-ink/55">
         Cliente sem reserva no site: cadastre serviços e horário. Com sinal, registra o que já
