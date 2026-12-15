@@ -258,6 +258,7 @@ export default async function CaixaPage({
                   reservationDate={reservation?.date}
                   reservationTime={reservation?.startTime}
                   serviceSummary={serviceSummary}
+                  reservationStatus={reservation?.status ?? null}
                 />
               );
             })}

@@ -8,8 +8,13 @@ import {
   PAYMENT_KIND_LABEL,
   PAYMENT_STATUS_LABEL,
 } from "@/lib/labels";
-import { canDeleteLedgerEntryView } from "@/lib/ledger-delete";
-import type { LedgerEntry, PaymentChannel, PaymentStatus } from "@/lib/types";
+import { canDeleteLedgerEntryView, ledgerDeleteBlockedReason } from "@/lib/ledger-delete";
+import type {
+  LedgerEntry,
+  PaymentChannel,
+  PaymentStatus,
+  ReservationStatus,
+} from "@/lib/types";
 
 type LedgerEntryEditorProps = {
   entry: LedgerEntry;
@@ -18,6 +23,7 @@ type LedgerEntryEditorProps = {
   reservationDate?: string;
   reservationTime?: string;
   serviceSummary?: string;
+  reservationStatus?: ReservationStatus | null;
 };
 
 const STATUS_OPTIONS: PaymentStatus[] = [
@@ -42,10 +48,12 @@ export function LedgerEntryEditor({
   reservationDate,
   reservationTime,
   serviceSummary,
+  reservationStatus = null,
 }: LedgerEntryEditorProps) {
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const canDelete = canDeleteLedgerEntryView(entry);
+  const canDelete = canDeleteLedgerEntryView(entry, reservationStatus);
+  const deleteBlocked = ledgerDeleteBlockedReason(entry, reservationStatus);
 
   return (
     <li className="rounded-2xl border border-ink/10 bg-foam p-4 text-sm">
@@ -190,9 +198,8 @@ export function LedgerEntryEditor({
             )
           ) : (
             <p className="text-[11px] text-ink/40">
-              {entry.channel === "pix_conta" && entry.status === "paid"
-                ? "PIX Conta pago fica no histórico — não apaga."
-                : "Só dá para apagar lançamentos pendentes, falhos ou cancelados."}
+              {deleteBlocked ??
+                "Só dá para apagar falhos/cancelados, ou pendentes de reserva já cancelada."}
             </p>
           )}
         </div>

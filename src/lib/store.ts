@@ -300,7 +300,8 @@ export async function deleteLedgerEntry(id: string): Promise<
   const entry = store.ledger[index];
   if (!entry) return { ok: false, error: "Lançamento não encontrado." };
 
-  const blocked = ledgerDeleteBlockedReason(entry);
+  const reservation = store.reservations.find((item) => item.id === entry.reservationId);
+  const blocked = ledgerDeleteBlockedReason(entry, reservation?.status ?? null);
   if (blocked) return { ok: false, error: blocked };
 
   store.ledger.splice(index, 1);
