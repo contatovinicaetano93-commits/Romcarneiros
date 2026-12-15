@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
-import { formatDate } from "@/lib/format";
+import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
+import { formatBRL, formatDate } from "@/lib/format";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
 
 type CustomerExpandableProps = {
@@ -13,6 +14,17 @@ type CustomerExpandableProps = {
   reservations: ReservationDetailModel[];
 };
 
+function amountBrlFromCents(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+function canSettleRestante(detail: ReservationDetailModel): boolean {
+  const cents = detail.money.remainingCents;
+  if (cents == null || cents <= 0) return false;
+  if (detail.status === "confirmed") return true;
+  return detail.status === "pending_deposit" && detail.money.remainingSource === "ledger";
+}
+
 export function CustomerExpandable({
   name,
   phone,
@@ -22,6 +34,7 @@ export function CustomerExpandable({
 }: CustomerExpandableProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const owingCount = reservations.filter(canSettleRestante).length;
 
   return (
     <div className="rounded-2xl border border-ink/10 bg-foam">
@@ -38,6 +51,9 @@ export function CustomerExpandable({
           <p className="mt-1 text-xs text-ink/45">
             {reservationsCount} reserva{reservationsCount === 1 ? "" : "s"} · última{" "}
             {formatDate(lastDate)}
+            {owingCount > 0
+              ? ` · ${owingCount} restante${owingCount === 1 ? "" : "s"} em aberto`
+              : ""}
           </p>
         </div>
         <span
@@ -53,9 +69,34 @@ export function CustomerExpandable({
           {reservations.length === 0 ? (
             <p className="text-sm text-ink/50">Sem reservas vinculadas.</p>
           ) : (
-            reservations.map((detail) => (
-              <ReservationExpandable key={detail.id} detail={detail} defaultOpen={false} />
-            ))
+            reservations.map((detail) => {
+              const settleCents = detail.money.remainingCents;
+              const settle = canSettleRestante(detail) && settleCents != null;
+
+              return (
+                <ReservationExpandable
+                  key={detail.id}
+                  detail={detail}
+                  defaultOpen={settle}
+                  actions={
+                    settle ? (
+                      <RestanteSettleCard
+                        reservationId={detail.id}
+                        customerName={detail.customerName}
+                        dateLabel={formatDate(detail.date)}
+                        timeLabel={detail.startTime}
+                        amountBrl={amountBrlFromCents(settleCents)}
+                        amountLabel={formatBRL(settleCents)}
+                        nextPath="/admin/clientes"
+                        actionsOnly
+                      />
+                    ) : detail.status === "completed" ? (
+                      <p className="text-sm text-ink/45">Quitado</p>
+                    ) : null
+                  }
+                />
+              );
+            })
           )}
         </div>
       ) : null}
