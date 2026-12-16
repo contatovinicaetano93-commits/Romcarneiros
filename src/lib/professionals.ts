@@ -12,7 +12,16 @@ export type Professional = {
   /** PIN do painel individual (`/pro`) — só agenda, sem operação. */
   accessPin: string;
   notes?: string;
+  /** Handle do Instagram sem @ (ex.: oficial_alexmello). */
+  instagram?: string;
+  /** Foto na landing (seção Equipe). */
+  imageSrc?: string;
 };
+
+export function professionalInstagramUrl(handle: string): string {
+  const clean = handle.trim().replace(/^@/, "");
+  return `https://www.instagram.com/${encodeURIComponent(clean)}/`;
+}
 
 const HAIR_CORE = [
   "svc_escova",
@@ -47,6 +56,8 @@ export const PROFESSIONALS: Professional[] = [
     serviceIds: ["svc_teste", ...HAIR_CUT, ...HAIR_BARBA, ...HAIR_CORE, ...HAIR_PENTEADO],
     accessPin: "1101",
     notes: "Corte masculino e feminino, barba, escova, babyliss e finalizações",
+    instagram: "oficial_alexmello",
+    imageSrc: "/images/team/alex-mello.jpg",
   },
   {
     id: "pro_elvis_teixeira",
@@ -56,6 +67,8 @@ export const PROFESSIONALS: Professional[] = [
     serviceIds: ["svc_teste", ...HAIR_CUT, ...HAIR_BARBA, ...HAIR_CORE, ...HAIR_PENTEADO],
     accessPin: "1102",
     notes: "Corte masculino e feminino, barba, escova, babyliss e finalizações",
+    instagram: "elvisteixeirastyles",
+    imageSrc: "/images/team/elvis-teixeira.jpg",
   },
   {
     id: "pro_lucas_sales",
@@ -65,6 +78,8 @@ export const PROFESSIONALS: Professional[] = [
     serviceIds: [...HAIR_CUT, ...HAIR_PENTEADO, ...HAIR_CORE],
     accessPin: "1103",
     notes: "Corte, penteados, manutenção de mega, escova, babyliss e finalizações",
+    instagram: "lucassalescabelos",
+    imageSrc: "/images/team/lucas-sales.jpg",
   },
   {
     id: "pro_narcelho_alves",
@@ -74,6 +89,8 @@ export const PROFESSIONALS: Professional[] = [
     serviceIds: [...HAIR_CUT, ...HAIR_PENTEADO, ...HAIR_CORE],
     accessPin: "1104",
     notes: "Corte, penteados, escova, babyliss e finalizações",
+    instagram: "narcelhoalves",
+    imageSrc: "/images/team/narcelho-alves.jpg",
   },
   {
     id: "pro_tata_sanntoro",
@@ -83,6 +100,8 @@ export const PROFESSIONALS: Professional[] = [
     serviceIds: [...HAIR_PENTEADO, ...HAIR_CORE],
     accessPin: "1105",
     notes: "Penteados, escova, babyliss e finalizações (sem corte)",
+    instagram: "tatasanntoro",
+    imageSrc: "/images/team/tata-sanntoro.jpg",
   },
   {
     id: "pro_anderson_augusto",
@@ -91,6 +110,8 @@ export const PROFESSIONALS: Professional[] = [
     roleLabel: "Make-up artist",
     serviceIds: [...MAKE],
     accessPin: "2201",
+    instagram: "augustomakeup",
+    imageSrc: "/images/team/anderson-augusto.jpg",
   },
   {
     id: "pro_francine_couto",
@@ -99,6 +120,8 @@ export const PROFESSIONALS: Professional[] = [
     roleLabel: "Make-up artist",
     serviceIds: [...MAKE],
     accessPin: "2202",
+    instagram: "francouto",
+    imageSrc: "/images/team/francine-couto.jpg",
   },
   {
     id: "pro_gisele_faglioni",
@@ -107,6 +130,8 @@ export const PROFESSIONALS: Professional[] = [
     roleLabel: "Make-up artist",
     serviceIds: [...MAKE],
     accessPin: "2203",
+    instagram: "gi_faglioni",
+    imageSrc: "/images/team/gisele-faglioni.jpg",
   },
   {
     id: "pro_samila_santos",
@@ -115,6 +140,8 @@ export const PROFESSIONALS: Professional[] = [
     roleLabel: "Nail designer",
     serviceIds: [...NAILS],
     accessPin: "3301",
+    instagram: "samilasantos21",
+    imageSrc: "/images/team/samila-santos.jpg",
   },
 ];
 
