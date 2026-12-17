@@ -44,7 +44,7 @@ export function Services() {
                   {items.map((service) => (
                     <li
                       key={service.id}
-                      className="service-dot relative flex items-baseline justify-between gap-3 pl-4"
+                      className="flex items-baseline justify-between gap-3"
                     >
                       <span>
                         {service.name}
