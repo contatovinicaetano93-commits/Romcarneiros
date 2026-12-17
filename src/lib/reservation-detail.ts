@@ -1,3 +1,4 @@
+import { priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL } from "@/lib/format";
 import { FALLBACK_CHAIR_ID, getProfessional } from "@/lib/professionals";
 import {
@@ -112,10 +113,14 @@ export function buildReservationDetail(
     reservation.serviceIds,
   );
 
+  const multiplier = priceMultiplierForDate(reservation.date);
   const windows: ReservationServiceLine[] = windowsBase.map((window) => {
     const assignment = byService.get(window.serviceId);
+    const priceCents =
+      window.priceCents != null ? Math.round(window.priceCents * multiplier) : null;
     return {
       ...window,
+      priceCents,
       startTime: assignment?.startTime ?? window.startTime,
       endTime: assignment?.endTime ?? window.endTime,
       professionalId: assignment?.professionalId ?? null,
