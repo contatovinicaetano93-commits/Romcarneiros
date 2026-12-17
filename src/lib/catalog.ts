@@ -6,6 +6,7 @@ const svc = (
   category: ServiceCategory,
   description: string,
   priceCents: number,
+  durationMinutes: number,
 ): Service => ({
   id: `svc_${slug}`,
   slug,
@@ -13,7 +14,7 @@ const svc = (
   category,
   description,
   priceCents,
-  durationMinutes: null,
+  durationMinutes,
   active: true,
 });
 
@@ -27,52 +28,57 @@ export const SERVICES: Service[] = [
       "cabelo",
       "Produto de teste do fluxo de sinal PIX (uso interno).",
       333,
+      15,
     ),
     active: false,
   },
 
   // Cabelo
-  svc("escova", "Escova", "cabelo", "Finalização com movimento e brilho de verão.", 43000),
+  svc("escova", "Escova", "cabelo", "Finalização com movimento e brilho de verão.", 43000, 45),
   svc(
     "escova-babyliss",
     "Escova + Babyliss",
     "cabelo",
     "Escova com babyliss para ondas e volume.",
     54000,
+    60,
   ),
-  svc("penteado", "Penteado", "cabelo", "Penteado para evento, praia e fim de ano.", 63000),
-  svc("hidratacao", "Hidratação", "cabelo", "Reposição profunda pós-sol e sal.", 43000),
-  svc("corte", "Corte", "cabelo", "Corte sob medida para o clima da praia.", 65000),
+  svc("penteado", "Penteado", "cabelo", "Penteado para evento, praia e fim de ano.", 63000, 75),
+  svc("hidratacao", "Hidratação", "cabelo", "Reposição profunda pós-sol e sal.", 43000, 45),
+  svc("corte", "Corte", "cabelo", "Corte sob medida para o clima da praia.", 65000, 45),
 
   // Barbearia
-  svc("corte-masculino", "Corte Masculino", "barbearia", "Corte masculino completo.", 50000),
-  svc("barba", "Barba", "barbearia", "Design e acabamento de barba.", 30000),
+  svc("corte-masculino", "Corte Masculino", "barbearia", "Corte masculino completo.", 50000, 40),
+  svc("barba", "Barba", "barbearia", "Design e acabamento de barba.", 30000, 30),
   svc(
     "hidratacao-barbearia",
     "Hidratação",
     "barbearia",
     "Hidratação no protocolo de barbearia.",
     19000,
+    30,
   ),
-  svc("celagem", "Celagem", "barbearia", "Celagem para brilho e proteção.", 65000),
-  svc("tonalizante", "Tonalizante", "barbearia", "Tonalização e correção de cor.", 38500),
+  svc("celagem", "Celagem", "barbearia", "Celagem para brilho e proteção.", 65000, 60),
+  svc("tonalizante", "Tonalizante", "barbearia", "Tonalização e correção de cor.", 38500, 45),
 
   // Maquiagem / rosto
-  svc("maquiagem-social", "Maquiagem Social", "rosto", "Maquiagem social com glow natural.", 75000),
+  svc("maquiagem-social", "Maquiagem Social", "rosto", "Maquiagem social com glow natural.", 75000, 60),
   svc(
     "maquiagem-festival",
     "Maquiagem Festival",
     "rosto",
     "Maquiagem para festa e réveillon.",
     80000,
+    75,
   ),
-  svc("lash-lifting", "Lash Lifting", "rosto", "Curvatura e definição dos cílios.", 52000),
+  svc("lash-lifting", "Lash Lifting", "rosto", "Curvatura e definição dos cílios.", 52000, 45),
   svc(
     "brow-lamination",
     "Brow Lamination",
     "rosto",
     "Alinhamento e fixação das sobrancelhas.",
     59000,
+    45,
   ),
   svc(
     "design-sobrancelha",
@@ -80,6 +86,7 @@ export const SERVICES: Service[] = [
     "rosto",
     "Design que valoriza o olhar.",
     35000,
+    30,
   ),
   svc(
     "depilacao-rosto",
@@ -87,6 +94,7 @@ export const SERVICES: Service[] = [
     "rosto",
     "Depilação facial com linha — rosto completo.",
     40000,
+    30,
   ),
   svc(
     "depilacao-buco",
@@ -94,6 +102,7 @@ export const SERVICES: Service[] = [
     "rosto",
     "Depilação facial com linha — buço.",
     20000,
+    15,
   ),
   svc(
     "depilacao-queixo",
@@ -101,6 +110,7 @@ export const SERVICES: Service[] = [
     "rosto",
     "Depilação facial com linha — queixo.",
     15000,
+    15,
   ),
   svc(
     "tintura-sobrancelhas",
@@ -108,20 +118,22 @@ export const SERVICES: Service[] = [
     "rosto",
     "Tintura para definição das sobrancelhas.",
     25000,
+    20,
   ),
 
   // Unhas
-  svc("mao-e-pe", "Mão e Pé", "unhas", "Cuidado completo mãos e pés.", 40000),
-  svc("mao", "Mão", "unhas", "Manicure com acabamento de verão.", 20000),
-  svc("pe", "Pé", "unhas", "Pedicure com acabamento de verão.", 22000),
+  svc("mao-e-pe", "Mão e Pé", "unhas", "Cuidado completo mãos e pés.", 40000, 75),
+  svc("mao", "Mão", "unhas", "Manicure com acabamento de verão.", 20000, 40),
+  svc("pe", "Pé", "unhas", "Pedicure com acabamento de verão.", 22000, 45),
   svc(
     "esmaltacao-gel",
     "Esmaltação em Gel",
     "unhas",
     "Gel de longa duração com brilho de verão.",
     43000,
+    50,
   ),
-  svc("blindagem", "Blindagem 300", "unhas", "Blindagem para proteção e resistência.", 46000),
+  svc("blindagem", "Blindagem 300", "unhas", "Blindagem para proteção e resistência.", 46000, 50),
 ];
 
 export const SERVICE_CATEGORIES: {

@@ -26,6 +26,9 @@ export function Header() {
           <a href="#equipe" className="transition hover:opacity-90">
             Equipe
           </a>
+          <a href="#faq" className="hidden transition hover:opacity-90 sm:inline">
+            Dúvidas
+          </a>
           <Link href="/reservar" className="transition hover:opacity-90">
             Reservar
           </Link>
