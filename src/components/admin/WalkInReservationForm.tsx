@@ -192,7 +192,7 @@ export function WalkInReservationForm({
         </div>
 
         <label className="block text-sm text-ink/60">
-          E-mail (opcional)
+          E-mail (opcional — envia confirmação se preencher)
           <input
             name="customerEmail"
             type="email"

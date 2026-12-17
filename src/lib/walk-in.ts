@@ -1,4 +1,5 @@
 import { isOperationOpenDate } from "@/lib/constants";
+import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { depositExternalReference } from "@/lib/payments";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
@@ -190,11 +191,24 @@ export async function createWalkInReservation(
       await ensureRestanteEntry(reservationId, totalCents, depositCents);
     }
 
+    // Await: no Vercel o redirect da action congela fire-and-forget.
+    await sendReservationConfirmationEmail({
+      reservation,
+      depositCents,
+      variant: "deposit",
+    });
+
     return { ok: true, reservation, paymentMode, sinal };
   }
 
   // Integral: uma pendência com o total; baixa depois do atendimento.
   await ensureRestanteEntry(reservationId, totalCents!, 0);
+
+  await sendReservationConfirmationEmail({
+    reservation,
+    depositCents: 0,
+    variant: "pay_on_day",
+  });
 
   return { ok: true, reservation, paymentMode };
 }

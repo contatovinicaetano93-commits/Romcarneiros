@@ -19,6 +19,8 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
+type ConfirmationEmailVariant = "deposit" | "pay_on_day";
+
 function buildHtml(input: {
   customerName: string;
   dateLabel: string;
@@ -26,7 +28,20 @@ function buildHtml(input: {
   services: string;
   depositLabel: string;
   totalLabel: string;
+  variant: ConfirmationEmailVariant;
 }): string {
+  const intro =
+    input.variant === "pay_on_day"
+      ? `Olá, ${escapeHtml(input.customerName)} — sua reserva está confirmada. O pagamento é feito no dia, na unidade.`
+      : `Olá, ${escapeHtml(input.customerName)} — recebemos o sinal e sua reserva está confirmada.`;
+  const paymentRowLabel = input.variant === "pay_on_day" ? "A pagar no dia" : "Sinal pago";
+  const paymentRowValue =
+    input.variant === "pay_on_day" ? input.totalLabel : input.depositLabel;
+  const footerNote =
+    input.variant === "pay_on_day"
+      ? `Leve o valor total no dia. ${escapeHtml(OPERATION.lateToleranceNote)}`
+      : `O restante é pago no dia, na unidade. ${escapeHtml(OPERATION.lateToleranceNote)}`;
+
   return `<!DOCTYPE html>
 <html lang="pt-BR">
   <body style="margin:0;padding:0;background:#f4f1ec;font-family:Georgia,'Times New Roman',serif;color:#2c2a26;">
@@ -43,7 +58,7 @@ function buildHtml(input: {
             <tr>
               <td style="padding:28px;">
                 <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">
-                  Olá, ${escapeHtml(input.customerName)} — recebemos o sinal e sua reserva está confirmada.
+                  ${intro}
                 </p>
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.6;">
                   <tr>
@@ -55,8 +70,8 @@ function buildHtml(input: {
                     <td style="padding:6px 0;text-align:right;"><strong>${escapeHtml(input.services)}</strong></td>
                   </tr>
                   <tr>
-                    <td style="padding:6px 0;color:#6b675f;">Sinal pago</td>
-                    <td style="padding:6px 0;text-align:right;"><strong>${escapeHtml(input.depositLabel)}</strong></td>
+                    <td style="padding:6px 0;color:#6b675f;">${escapeHtml(paymentRowLabel)}</td>
+                    <td style="padding:6px 0;text-align:right;"><strong>${escapeHtml(paymentRowValue)}</strong></td>
                   </tr>
                   <tr>
                     <td style="padding:6px 0;color:#6b675f;">Total estimado</td>
@@ -64,7 +79,7 @@ function buildHtml(input: {
                   </tr>
                 </table>
                 <p style="margin:20px 0 0;font-size:14px;line-height:1.55;color:#6b675f;">
-                  O restante é pago no dia, na unidade. ${escapeHtml(OPERATION.lateToleranceNote)}
+                  ${footerNote}
                 </p>
                 <p style="margin:16px 0 0;font-size:13px;line-height:1.5;color:#8a857c;">
                   Local: ${escapeHtml(OPERATION.unitName)} · ${escapeHtml(OPERATION.city)}
@@ -86,27 +101,43 @@ function buildText(input: {
   services: string;
   depositLabel: string;
   totalLabel: string;
+  variant: ConfirmationEmailVariant;
 }): string {
+  const intro =
+    input.variant === "pay_on_day"
+      ? `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada. O pagamento é feito no dia.`
+      : `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada.`;
+  const paymentLine =
+    input.variant === "pay_on_day"
+      ? `A pagar no dia: ${input.totalLabel}`
+      : `Sinal pago: ${input.depositLabel}`;
+  const footerNote =
+    input.variant === "pay_on_day"
+      ? `Leve o valor total no dia. ${OPERATION.lateToleranceNote}`
+      : `O restante é pago no dia. ${OPERATION.lateToleranceNote}`;
+
   return [
-    `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada.`,
+    intro,
     "",
     `Data: ${input.dateLabel} às ${input.time}`,
     `Serviços: ${input.services}`,
-    `Sinal pago: ${input.depositLabel}`,
+    paymentLine,
     `Total estimado: ${input.totalLabel}`,
     "",
-    `O restante é pago no dia. ${OPERATION.lateToleranceNote}`,
+    footerNote,
     `${OPERATION.unitName} · ${OPERATION.city}`,
   ].join("\n");
 }
 
 /**
- * Envia e-mail de confirmação após o sinal pago.
+ * Envia e-mail de confirmação da reserva.
  * Não lança — falha de e-mail não deve desfazer a confirmação do pagamento.
  */
 export async function sendReservationConfirmationEmail(input: {
   reservation: Reservation;
   depositCents: number;
+  /** deposit = sinal pago; pay_on_day = balcão integral (sem sinal). */
+  variant?: ConfirmationEmailVariant;
 }): Promise<{ sent: boolean; skipped?: string; error?: string; id?: string }> {
   if (!isResendConfigured()) {
     return { sent: false, skipped: "RESEND_API_KEY ausente" };
@@ -122,6 +153,8 @@ export async function sendReservationConfirmationEmail(input: {
     return { sent: false, skipped: "Cliente Resend indisponível" };
   }
 
+  const variant: ConfirmationEmailVariant =
+    input.variant ?? (input.depositCents > 0 ? "deposit" : "pay_on_day");
   const dateLabel = formatDate(input.reservation.date);
   const services = serviceNamesFor(input.reservation);
   const depositLabel = formatBRL(input.depositCents);
@@ -133,23 +166,30 @@ export async function sendReservationConfirmationEmail(input: {
     services,
     depositLabel,
     totalLabel,
+    variant,
   };
 
-  const { data, error } = await client.emails.send(
-    {
-      from: getResendFrom(),
-      to: [email],
-      subject: `Reserva confirmada — ${dateLabel} às ${input.reservation.startTime}`,
-      html: buildHtml(payload),
-      text: buildText(payload),
-    },
-    { idempotencyKey: `reservation-confirmation/${input.reservation.id}` },
-  );
+  try {
+    const { data, error } = await client.emails.send(
+      {
+        from: getResendFrom(),
+        to: [email],
+        subject: `Reserva confirmada — ${dateLabel} às ${input.reservation.startTime}`,
+        html: buildHtml(payload),
+        text: buildText(payload),
+      },
+      { idempotencyKey: `reservation-confirmation/${input.reservation.id}` },
+    );
 
-  if (error) {
-    console.error("[email] confirmação reserva falhou", error.message);
-    return { sent: false, error: error.message };
+    if (error) {
+      console.error("[email] confirmação reserva falhou", error.message);
+      return { sent: false, error: error.message };
+    }
+
+    return { sent: true, id: data?.id };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[email] confirmação reserva falhou", message);
+    return { sent: false, error: message };
   }
-
-  return { sent: true, id: data?.id };
 }

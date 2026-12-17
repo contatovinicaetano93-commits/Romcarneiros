@@ -280,7 +280,14 @@ export async function updateLedgerEntryAction(formData: FormData) {
   }
 
   if (updated.kind === "restante" && status === "paid" && updated.reservationId) {
-    await updateReservation(updated.reservationId, { status: "completed" });
+    const reservation = getReservation(updated.reservationId);
+    // Não reativa ficha cancelada/no-show ao regravar um restante já pago no Caixa.
+    if (
+      reservation &&
+      (reservation.status === "confirmed" || reservation.status === "pending_deposit")
+    ) {
+      await updateReservation(updated.reservationId, { status: "completed" });
+    }
   }
 
   revalidatePath("/admin/caixa");

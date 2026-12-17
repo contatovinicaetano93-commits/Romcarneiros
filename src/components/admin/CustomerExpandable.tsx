@@ -31,10 +31,10 @@ function canCancelReservation(status: ReservationStatus): boolean {
   switch (status) {
     case "pending_deposit":
     case "confirmed":
+    case "completed":
     case "no_show":
       return true;
     case "cancelled":
-    case "completed":
       return false;
     default: {
       const _never: never = status;

@@ -128,9 +128,7 @@ export default async function ReservasPage({
                     ) : r.status === "cancelled" ? (
                       <p className="text-sm text-ink/45">Reserva cancelada</p>
                     ) : null}
-                    {r.status === "pending_deposit" ||
-                    r.status === "confirmed" ||
-                    r.status === "no_show" ? (
+                    {r.status !== "cancelled" ? (
                       <CancelReservationButton
                         reservationId={r.id}
                         customerName={r.customerName}
