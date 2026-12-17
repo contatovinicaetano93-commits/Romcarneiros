@@ -399,6 +399,17 @@ export async function createWalkInReservationAction(formData: FormData) {
     amountCentsOverride = Math.round(value * 100);
   }
 
+  /** preferredPro = "svc_escova:pro_alex_mello" (um por preferência). */
+  const professionalByService: Record<string, string> = {};
+  for (const raw of formData.getAll("preferredPro")) {
+    const part = String(raw).trim();
+    const colon = part.indexOf(":");
+    if (colon <= 0) continue;
+    const serviceId = part.slice(0, colon).trim();
+    const professionalId = part.slice(colon + 1).trim();
+    if (serviceId && professionalId) professionalByService[serviceId] = professionalId;
+  }
+
   const result = await createWalkInReservation({
     customerName,
     customerPhone,
@@ -411,6 +422,7 @@ export async function createWalkInReservationAction(formData: FormData) {
     nsu: paymentMode === "sinal" && nsu ? nsu : undefined,
     notes: notes || undefined,
     amountCentsOverride,
+    professionalByService,
   });
 
   if (!result.ok) {
