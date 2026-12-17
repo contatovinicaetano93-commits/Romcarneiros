@@ -1,33 +1,16 @@
 import { NextResponse } from "next/server";
 import { applyItauPaymentEvent, parseItauPixWebhook } from "@/lib/payments/reconcile";
 import { ensureStoreReady } from "@/lib/store";
+import { assertWebhookToken } from "@/lib/webhook-auth";
 
 /**
  * Webhook PIX Recebimentos Itaú (COM sufixo /pix).
  *
- * Payload esperado:
- * {
- *   "pix": [{
- *     "endToEndId": "...",
- *     "txid": "...",
- *     "valor": "100.00",
- *     "horario": "2020-09-10T13:03:33.902Z",
- *     "infoPagador": "..."
- *   }]
- * }
+ * - Formato nativo `{ pix: [...] }` — aceito sem token (Itaú não envia header nosso).
+ * - Formato interno normalizado — exige ITAU_WEBHOOK_TOKEN (fecha forge manual).
  */
 export async function POST(request: Request) {
   await ensureStoreReady();
-
-  const token = process.env.ITAU_WEBHOOK_TOKEN;
-  if (token) {
-    const header =
-      request.headers.get("x-itau-webhook-token") ||
-      request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-    if (header !== token) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-    }
-  }
 
   const payload = await request.json().catch(() => null);
   if (!payload || typeof payload !== "object") {
@@ -45,16 +28,24 @@ export async function POST(request: Request) {
     for (const event of events) {
       results.push(await applyItauPaymentEvent(event));
     }
-    const failed = results.filter((r) => !r.ok);
     return NextResponse.json({
       received: true,
       applied: results.filter((r) => r.ok).length,
-      failed: failed.map((f) => f.error),
+      failed: results.filter((r) => !r.ok).map((f) => f.error),
       entries: results.map((r) => r.entry).filter(Boolean),
     });
   }
 
-  // Formato interno normalizado (testes / conciliação)
+  // Formato interno — só com token (evita confirmar/cancelar reserva à mão sem auth).
+  const auth = assertWebhookToken({
+    request,
+    envName: "ITAU_WEBHOOK_TOKEN",
+    headerNames: ["x-itau-webhook-token", "authorization"],
+  });
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
   const normalized = payload as {
     status?: string;
     externalReference?: string;

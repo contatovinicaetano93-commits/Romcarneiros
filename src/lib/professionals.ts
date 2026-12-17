@@ -35,6 +35,17 @@ const HAIR_BARBA = ["svc_barba"] as const;
 
 const MAKE = ["svc_maquiagem-social", "svc_maquiagem-festival"] as const;
 
+/** Sobrancelha / cílios / depilação — mesma equipe de make. */
+const ROSTO_EXTRA = [
+  "svc_lash-lifting",
+  "svc_brow-lamination",
+  "svc_design-sobrancelha",
+  "svc_depilacao-rosto",
+  "svc_depilacao-buco",
+  "svc_depilacao-queixo",
+  "svc_tintura-sobrancelhas",
+] as const;
+
 const NAILS = [
   "svc_mao-e-pe",
   "svc_mao",
@@ -42,6 +53,9 @@ const NAILS = [
   "svc_esmaltacao-gel",
   "svc_blindagem",
 ] as const;
+
+/** Finalizações de barbearia além de corte/barba. */
+const BARB_FINISH = ["svc_hidratacao-barbearia", "svc_celagem", "svc_tonalizante"] as const;
 
 /**
  * Equipe Carneiros — quem faz o quê (lista operacional da Amanda).
@@ -53,7 +67,7 @@ export const PROFESSIONALS: Professional[] = [
     name: "Alex Mello",
     role: "hairstylist",
     roleLabel: "Hairstylist",
-    serviceIds: [...HAIR_CUT, ...HAIR_BARBA, ...HAIR_CORE, ...HAIR_PENTEADO],
+    serviceIds: [...HAIR_CUT, ...HAIR_BARBA, ...BARB_FINISH, ...HAIR_CORE, ...HAIR_PENTEADO],
     accessPin: "1101",
     notes: "Corte masculino e feminino, barba, escova, babyliss e finalizações",
     instagram: "oficial_alexmello",
@@ -64,7 +78,7 @@ export const PROFESSIONALS: Professional[] = [
     name: "Elvis Teixeira",
     role: "hairstylist",
     roleLabel: "Hairstylist",
-    serviceIds: [...HAIR_CUT, ...HAIR_BARBA, ...HAIR_CORE, ...HAIR_PENTEADO],
+    serviceIds: [...HAIR_CUT, ...HAIR_BARBA, ...BARB_FINISH, ...HAIR_CORE, ...HAIR_PENTEADO],
     accessPin: "1102",
     notes: "Corte masculino e feminino, barba, escova, babyliss e finalizações",
     instagram: "elvisteixeirastyles",
@@ -108,7 +122,7 @@ export const PROFESSIONALS: Professional[] = [
     name: "Anderson Augusto",
     role: "make_up",
     roleLabel: "Make-up artist",
-    serviceIds: [...MAKE],
+    serviceIds: [...MAKE, ...ROSTO_EXTRA],
     accessPin: "2201",
     instagram: "augustomakeup",
     imageSrc: "/images/team/anderson-augusto.jpg",
@@ -118,7 +132,7 @@ export const PROFESSIONALS: Professional[] = [
     name: "Francine Couto",
     role: "make_up",
     roleLabel: "Make-up artist",
-    serviceIds: [...MAKE],
+    serviceIds: [...MAKE, ...ROSTO_EXTRA],
     accessPin: "2202",
     instagram: "francouto",
     imageSrc: "/images/team/francine-couto.jpg",
@@ -128,7 +142,7 @@ export const PROFESSIONALS: Professional[] = [
     name: "Gisele Faglioni",
     role: "make_up",
     roleLabel: "Make-up artist",
-    serviceIds: [...MAKE],
+    serviceIds: [...MAKE, ...ROSTO_EXTRA],
     accessPin: "2203",
     instagram: "gi_faglioni",
     imageSrc: "/images/team/gisele-faglioni.jpg",

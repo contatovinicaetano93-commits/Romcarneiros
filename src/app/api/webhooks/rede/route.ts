@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { applyRedePixWebhook } from "@/lib/payments/rede/webhook";
 import { ensureStoreReady } from "@/lib/store";
+import { assertWebhookToken } from "@/lib/webhook-auth";
 
 /**
  * Webhook e.Rede PIX (PV.UPDATE_TRANSACTION_PIX / PV.REFUND_PIX).
@@ -10,16 +11,13 @@ import { ensureStoreReady } from "@/lib/store";
 export async function POST(request: Request) {
   await ensureStoreReady();
 
-  const token = process.env.REDE_WEBHOOK_TOKEN;
-  if (token) {
-    const header =
-      request.headers.get("authorization") ||
-      request.headers.get("x-rede-webhook-token") ||
-      "";
-    const normalized = header.replace(/^Bearer\s+/i, "").trim();
-    if (normalized !== token) {
-      return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-    }
+  const auth = assertWebhookToken({
+    request,
+    envName: "REDE_WEBHOOK_TOKEN",
+    headerNames: ["x-rede-webhook-token", "authorization"],
+  });
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
   const payload = await request.json().catch(() => null);

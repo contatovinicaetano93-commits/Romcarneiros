@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PixQrCode } from "@/components/site/PixQrCode";
-import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
+import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
+import type { PricedService } from "@/lib/pricing";
 import { getProfessional } from "@/lib/professionals";
 import { expandServiceWindowsFromItems } from "@/lib/service-windows";
 import type { ServiceAssignment, ServiceCategory } from "@/lib/types";
@@ -25,7 +26,10 @@ type DepositResult = {
   externalReference: string;
 };
 
-const SERVICES = listActiveServices();
+type ReserveFormProps = {
+  /** Catálogo com overrides do admin (preço/duração). */
+  services: PricedService[];
+};
 
 function buildReservationWhatsappText({
   customerName,
@@ -77,7 +81,7 @@ function buildReservationWhatsappText({
   ].join("\n");
 }
 
-export function ReserveForm() {
+export function ReserveForm({ services }: ReserveFormProps) {
   const brand = getBrand();
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState("");
@@ -99,8 +103,8 @@ export function ReserveForm() {
   const [dateHint, setDateHint] = useState<string | null>(null);
 
   const selectedServices = useMemo(
-    () => SERVICES.filter((s) => selected.includes(s.id)),
-    [selected],
+    () => services.filter((s) => selected.includes(s.id)),
+    [selected, services],
   );
 
   const multiplier = priceMultiplierForDate(date);
@@ -358,6 +362,15 @@ export function ReserveForm() {
       setAssignments(
         Array.isArray(json.reservation?.assignments) ? json.reservation.assignments : [],
       );
+      if (!json.deposit.paymentUrl || !json.deposit.live) {
+        setError(
+          json.error ||
+            "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
+        );
+        setSending(false);
+        return;
+      }
+
       setDeposit({
         reservationId,
         paymentUrl: json.deposit.paymentUrl,
@@ -365,10 +378,6 @@ export function ReserveForm() {
         live: json.deposit.live,
         externalReference: json.deposit.externalReference,
       });
-
-      if (!json.deposit.paymentUrl) {
-        window.open(nextWhatsappUrl, "_blank", "noopener,noreferrer");
-      }
     } catch {
       setError("Falha de conexão. Tente de novo ou fale no WhatsApp.");
     } finally {
@@ -458,7 +467,7 @@ export function ReserveForm() {
                 {category.label}
               </p>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                {SERVICES.filter((s) => s.category === category.id).map((service) => {
+                {services.filter((s) => s.category === category.id).map((service) => {
                   const active = selected.includes(service.id);
                   const shownCents =
                     service.priceCents == null
@@ -653,7 +662,7 @@ export function ReserveForm() {
           {assignments.length > 0 ? (
             <ul className="space-y-1.5 rounded-xl border border-ink/10 bg-foam/80 px-3 py-2 text-xs">
               {assignments.map((assignment) => {
-                const service = SERVICES.find((item) => item.id === assignment.serviceId);
+                const service = services.find((item) => item.id === assignment.serviceId);
                 const pro = getProfessional(assignment.professionalId);
                 return (
                   <li

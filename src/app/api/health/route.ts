@@ -46,6 +46,8 @@ export async function GET() {
       itauRegister: "/api/webhooks/itau",
       itauPixNotify: "/api/webhooks/itau/pix",
       redePixNotify: "/api/webhooks/rede",
+      itauTokenConfigured: Boolean(process.env.ITAU_WEBHOOK_TOKEN?.trim()),
+      redeTokenConfigured: Boolean(process.env.REDE_WEBHOOK_TOKEN?.trim()),
     },
     timestamp: new Date().toISOString(),
   });
