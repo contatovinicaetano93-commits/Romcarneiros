@@ -52,14 +52,14 @@ function buildReservationWhatsappText({
   if (paymentConfirmed) {
     return [
       `Olá! Sou ${customerName}.`,
-      "Já paguei o sinal da minha reserva no Rom Carneiros e estou entrando em contato para confirmar.",
+      "Já paguei o sinal e minha reserva no Rom Carneiros está confirmada.",
       "",
       `Nome: ${customerName}`,
       `Telefone: ${customerPhone}`,
       `Data: ${when}`,
       `Serviços: ${serviceNames}${depositLine}`,
       "",
-      "Fico por aqui no WhatsApp caso ainda surjam dúvidas.",
+      "Qualquer dúvida, fico por aqui no WhatsApp.",
     ].join("\n");
   }
 
@@ -95,6 +95,7 @@ export function ReserveForm() {
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [paidAt, setPaidAt] = useState<string | null>(null);
   const [waitingPayment, setWaitingPayment] = useState(false);
+  const [dateHint, setDateHint] = useState<string | null>(null);
 
   const selectedServices = useMemo(
     () => SERVICES.filter((s) => selected.includes(s.id)),
@@ -258,12 +259,34 @@ export function ReserveForm() {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
+  function applyDateSelection(next: string) {
+    if (!next) {
+      setDateHint(null);
+      setDate("");
+      return;
+    }
+    if (!isOperationOpenDate(next)) {
+      setDate("");
+      setTime("");
+      const closed = (OPERATION.closedDates as readonly string[]).includes(next);
+      setDateHint(
+        closed
+          ? `${formatDate(next)} estamos fechados. Escolha outro dia (26/12 a 02/01, exceto 1º).`
+          : "Data fora dos dias de atendimento.",
+      );
+      return;
+    }
+    setDateHint(null);
+    setError(null);
+    setDate(next);
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name || !phone || !email || !date || !time || selected.length === 0 || sending) return;
 
     if (!isOperationOpenDate(date)) {
-      setError("Atendimento só nos dias 26/12 a 31/12 e 02/01.");
+      setError("Atendimento de 26/12 a 02/01, exceto 01/01 (fechado).");
       return;
     }
 
@@ -375,16 +398,17 @@ export function ReserveForm() {
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-olive text-2xl font-bold text-foam">
             ✓
           </span>
-          <h2 className="mt-4 font-sans text-2xl font-bold text-ink">Pagamento realizado!</h2>
-          <p className="mt-2 text-sm text-ink/60">
-            Seu sinal foi confirmado. Reserva garantida
-            {email.trim() ? ` — enviamos a confirmação para ${email.trim()}` : ""}.
+          <h2 className="mt-4 font-sans text-2xl font-bold text-ink">Reserva confirmada</h2>
+          <p className="mt-2 max-w-sm text-sm text-ink/70">
+            Seu sinal foi pago e o horário já está garantido
+            {email.trim() ? ` — enviamos a confirmação para ${email.trim()}` : ""}. Não precisa fazer
+            mais nada.
           </p>
         </div>
 
         <div className="rounded-2xl border border-ink/10 bg-mist px-4 py-4 text-sm text-ink">
           <p>
-            <span className="text-ink/50">Valor</span>
+            <span className="text-ink/50">Sinal pago</span>
             <br />
             <strong>{formatBRL(deposit.amountCents)} via Pix</strong>
           </p>
@@ -395,21 +419,26 @@ export function ReserveForm() {
           </p>
           {paidAt ? (
             <p className="mt-3">
-              <span className="text-ink/50">Data</span>
+              <span className="text-ink/50">Pago em</span>
               <br />
               <strong>{formatPaidAt(paidAt)}</strong>
             </p>
           ) : null}
         </div>
 
-        <a
-          href={whatsappUrl || `https://wa.me/${brand.whatsappE164}`}
-          className="cta-green inline-flex w-full items-center justify-center rounded-full px-5 py-3 text-sm font-semibold"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Confirmar reserva no WhatsApp
-        </a>
+        <div className="space-y-2 text-center">
+          <a
+            href={whatsappUrl || `https://wa.me/${brand.whatsappE164}`}
+            className="inline-flex w-full items-center justify-center rounded-full border border-ink/15 px-5 py-3 text-sm font-semibold text-ink transition hover:border-olive/40"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Falar no WhatsApp (opcional)
+          </a>
+          <p className="text-xs text-ink/50">
+            Só se quiser tirar dúvida — a reserva já está confirmada com o PIX.
+          </p>
+        </div>
       </div>
     );
   }
@@ -507,9 +536,17 @@ export function ReserveForm() {
             min={OPERATION.startDate}
             max={OPERATION.endDate}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onInput={(e) => applyDateSelection((e.target as HTMLInputElement).value)}
+            onChange={(e) => applyDateSelection(e.target.value)}
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2"
           />
+          <span className="mt-1 block text-xs text-ink/45">
+            26/12 a 02/01 · fechado em 01/01
+            {priceMultiplierForDate(date) > 1
+              ? ` · ${formatDate(date)} com acréscimo de 20%`
+              : ""}
+          </span>
+          {dateHint ? <span className="mt-1 block text-xs text-coral">{dateHint}</span> : null}
         </label>
         <div className="block text-sm sm:col-span-2">
           <span className="text-ink/60">Horário de início</span>

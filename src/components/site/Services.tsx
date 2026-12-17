@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
+import { formatBRL } from "@/lib/format";
 import type { ServiceCategory } from "@/lib/types";
 import { SITE_COPY } from "@/lib/site-copy";
 
@@ -41,8 +42,14 @@ export function Services() {
                 <p className="landing-prose mt-2 text-sm text-ink/85">{category.blurb}</p>
                 <ul className="mt-4 space-y-2 text-sm text-ink/90">
                   {items.map((service) => (
-                    <li key={service.id} className="service-dot relative pl-4">
-                      {service.name}
+                    <li
+                      key={service.id}
+                      className="service-dot relative flex items-baseline justify-between gap-3 pl-4"
+                    >
+                      <span>{service.name}</span>
+                      <span className="shrink-0 tabular-nums text-ink/70">
+                        {formatBRL(service.priceCents)}
+                      </span>
                     </li>
                   ))}
                 </ul>
