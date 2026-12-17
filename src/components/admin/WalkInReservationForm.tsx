@@ -166,6 +166,9 @@ export function WalkInReservationForm({
       <form action={createWalkInReservationAction} className="mt-4 space-y-4">
         <input type="hidden" name="next" value={nextPath} />
         <input type="hidden" name="paymentMode" value={paymentMode} />
+        {selected.map((serviceId) => (
+          <input key={serviceId} type="hidden" name="serviceIds" value={serviceId} />
+        ))}
         {Object.entries(preferredByService).map(([serviceId, professionalId]) => (
           <input
             key={`${serviceId}:${professionalId}`}
@@ -277,7 +280,6 @@ export function WalkInReservationForm({
                           >
                             <input
                               type="checkbox"
-                              name="serviceIds"
                               value={service.id}
                               checked={checked}
                               onChange={() => toggleService(service.id)}
