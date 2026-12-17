@@ -7,7 +7,7 @@ import { AdminStickySubmit, AdminSubmitButton } from "@/components/admin/AdminSt
 import { LedgerEntryEditor } from "@/components/admin/LedgerEntryEditor";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
-import { listActiveServices } from "@/lib/catalog";
+import { SERVICES } from "@/lib/catalog";
 import { formatBRL, formatDate } from "@/lib/format";
 import { isRedeSalesConfigured } from "@/lib/payments/rede/client";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
@@ -55,7 +55,7 @@ export default async function CaixaPage({
   const unmatched = firstParam(params.unmatched);
   const settled = firstParam(params.settled);
   const fetched = firstParam(params.fetched);
-  const serviceNameById = new Map(listActiveServices().map((s) => [s.id, s.name]));
+  const serviceNameById = new Map(SERVICES.map((s) => [s.id, s.name]));
 
   return (
     <div className="space-y-8">

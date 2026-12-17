@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { listAvailableSlots, sumServicesDurationMinutes } from "@/lib/scheduling";
@@ -48,6 +49,20 @@ export async function GET(request: Request) {
         error: "Selecione ao menos um serviço",
       },
       { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const bookable = assertBookableServiceIds(serviceIds);
+  if (!bookable.ok) {
+    return NextResponse.json(
+      {
+        date,
+        serviceIds,
+        durationMinutes: 0,
+        slots: [],
+        error: bookable.error,
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
 

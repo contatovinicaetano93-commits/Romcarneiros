@@ -1,4 +1,4 @@
-import { listActiveServices } from "@/lib/catalog";
+import { SERVICES } from "@/lib/catalog";
 import { getProfessional } from "@/lib/professionals";
 import { resolveReservationAssignments } from "@/lib/scheduling";
 import { listReservations } from "@/lib/store";
@@ -31,7 +31,7 @@ export function listAgendaForProfessional(professionalId: string): ProfessionalA
     byDate.set(reservation.date, list);
   }
 
-  const servicesById = new Map(listActiveServices().map((s) => [s.id, s.name]));
+  const servicesById = new Map(SERVICES.map((s) => [s.id, s.name]));
   const items: ProfessionalAgendaItem[] = [];
 
   for (const reservation of reservations) {

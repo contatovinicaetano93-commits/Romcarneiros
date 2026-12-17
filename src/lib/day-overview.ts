@@ -1,4 +1,4 @@
-import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
+import { listActiveServices, SERVICE_CATEGORIES, SERVICES } from "@/lib/catalog";
 import { formatBRL } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { findPendingRestante, listLedgerEntries, listReservations } from "@/lib/store";
@@ -69,7 +69,7 @@ function isActiveForFloor(status: ReservationStatus): boolean {
  */
 export function buildDayOverview(date: string): DayOverview {
   const services = listActiveServices();
-  const serviceById = new Map(services.map((service) => [service.id, service]));
+  const serviceById = new Map(SERVICES.map((service) => [service.id, service]));
   const categoryLabel = new Map(SERVICE_CATEGORIES.map((category) => [category.id, category.label]));
 
   const dayReservations = listReservations().filter((reservation) => reservation.date === date);

@@ -1,6 +1,6 @@
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ProfessionalAgendaCard } from "@/components/admin/ProfessionalAgendaCard";
-import { listActiveServices } from "@/lib/catalog";
+import { SERVICES } from "@/lib/catalog";
 import {
   PROFESSIONAL_ROLE_LABEL,
   PROFESSIONAL_ROLE_ORDER,
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function ProfissionaisPage() {
   await ensureStoreReady();
   const professionals = listProfessionals();
-  const servicesById = new Map(listActiveServices().map((service) => [service.id, service]));
+  const servicesById = new Map(SERVICES.map((service) => [service.id, service]));
 
   return (
     <div className="space-y-6">

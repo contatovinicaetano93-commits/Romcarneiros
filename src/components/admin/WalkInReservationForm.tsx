@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createWalkInReservationAction } from "@/app/admin/actions";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
-import { OPERATION, priceMultiplierForDate } from "@/lib/constants";
-import { formatBRL } from "@/lib/format";
+import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
+import { formatBRL, formatDate } from "@/lib/format";
 import { depositFromTotalCents } from "@/lib/pricing";
 
 const SERVICES = listActiveServices();
@@ -265,7 +265,20 @@ export function WalkInReservationForm({
               value={date}
               min={OPERATION.startDate}
               max={OPERATION.endDate}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                if (next && !isOperationOpenDate(next)) {
+                  setDate("");
+                  setTime("");
+                  window.alert(
+                    (OPERATION.closedDates as readonly string[]).includes(next)
+                      ? `${formatDate(next)} estamos fechados. Escolha outro dia.`
+                      : "Data fora dos dias de atendimento.",
+                  );
+                  return;
+                }
+                setDate(next);
+              }}
               className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
             />
           </label>

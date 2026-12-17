@@ -1,13 +1,12 @@
-import { listActiveServices } from "@/lib/catalog";
+import { getServiceById } from "@/lib/catalog";
 import { OPERATION } from "@/lib/constants";
 import { getResendClient, getResendFrom, isResendConfigured, isValidEmail } from "@/lib/email/resend";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { Reservation } from "@/lib/types";
 
 function serviceNamesFor(reservation: Reservation): string {
-  const catalog = listActiveServices();
   return reservation.serviceIds
-    .map((id) => catalog.find((service) => service.id === id)?.name ?? id)
+    .map((id) => getServiceById(id)?.name ?? id)
     .join(", ");
 }
 

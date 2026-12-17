@@ -19,14 +19,17 @@ const svc = (
 
 /** Catálogo Amanda — temporada Carneiros (valores base da tabela). */
 export const SERVICES: Service[] = [
-  // Teste de fluxo PIX — R$ 3,33 → sinal 30% = R$ 1,00
-  svc(
-    "teste",
-    "Teste",
-    "cabelo",
-    "Produto de teste do fluxo de sinal PIX (remover depois).",
-    333,
-  ),
+  // Fluxo PIX de homologação — oculto do site/público; reative só se precisar testar.
+  {
+    ...svc(
+      "teste",
+      "Teste",
+      "cabelo",
+      "Produto de teste do fluxo de sinal PIX (uso interno).",
+      333,
+    ),
+    active: false,
+  },
 
   // Cabelo
   svc("escova", "Escova", "cabelo", "Finalização com movimento e brilho de verão.", 43000),
@@ -155,4 +158,22 @@ export const SERVICE_CATEGORIES: {
 
 export function listActiveServices(): Service[] {
   return SERVICES.filter((service) => service.active);
+}
+
+/** Inclui serviços inativos — útil para nome em reservas/e-mails históricos. */
+export function getServiceById(id: string): Service | undefined {
+  return SERVICES.find((service) => service.id === id);
+}
+
+/** Só serviços ativos podem ser reservados no site / balcão. */
+export function assertBookableServiceIds(
+  serviceIds: string[],
+): { ok: true } | { ok: false; error: string } {
+  const activeIds = new Set(listActiveServices().map((service) => service.id));
+  for (const id of serviceIds) {
+    if (!activeIds.has(id)) {
+      return { ok: false, error: "Um ou mais serviços não estão disponíveis para reserva." };
+    }
+  }
+  return { ok: true };
 }
