@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { PixQrCode } from "@/components/site/PixQrCode";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
@@ -685,21 +686,24 @@ export function ReserveForm() {
             </p>
           )}
           {deposit.paymentUrl ? (
-            <div className="space-y-2">
-              <p className="text-ink/60">PIX copia e cola</p>
-              <textarea
-                readOnly
-                value={deposit.paymentUrl}
-                className="w-full rounded-xl border border-ink/10 bg-mist px-3 py-2 font-mono text-xs"
-                rows={4}
-              />
-              <button
-                type="button"
-                className="rounded-full border border-ink/15 px-4 py-2 text-xs font-semibold"
-                onClick={() => navigator.clipboard.writeText(deposit.paymentUrl || "")}
-              >
-                Copiar PIX
-              </button>
+            <div className="space-y-3">
+              <PixQrCode payload={deposit.paymentUrl} />
+              <div className="space-y-2">
+                <p className="text-ink/60">Ou use o PIX copia e cola</p>
+                <textarea
+                  readOnly
+                  value={deposit.paymentUrl}
+                  className="w-full rounded-xl border border-ink/10 bg-mist px-3 py-2 font-mono text-xs"
+                  rows={4}
+                />
+                <button
+                  type="button"
+                  className="rounded-full border border-ink/15 px-4 py-2 text-xs font-semibold"
+                  onClick={() => navigator.clipboard.writeText(deposit.paymentUrl || "")}
+                >
+                  Copiar PIX
+                </button>
+              </div>
               <p className="text-xs text-ink/55">
                 {waitingPayment
                   ? "Aguardando confirmação do pagamento…"

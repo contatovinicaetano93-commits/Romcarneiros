@@ -31,6 +31,9 @@ export function Footer() {
           <Link href="/#equipe" className="hover:text-ink">
             Equipe
           </Link>
+          <Link href="/#faq" className="hover:text-ink">
+            Dúvidas
+          </Link>
           <Link href="/reservar" className="hover:text-ink">
             Reservar
           </Link>

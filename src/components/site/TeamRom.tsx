@@ -1,9 +1,34 @@
+"use client";
+
 import Image from "next/image";
-import { listProfessionals, professionalInstagramUrl } from "@/lib/professionals";
+import { useMemo, useState } from "react";
+import {
+  listProfessionals,
+  professionalInstagramUrl,
+  type ProfessionalRole,
+} from "@/lib/professionals";
 import { SITE_COPY } from "@/lib/site-copy";
 
+type TeamFilter = "all" | ProfessionalRole;
+
+const FILTERS: { id: TeamFilter; label: string }[] = [
+  { id: "all", label: "Todos" },
+  { id: "hairstylist", label: "Cabelo" },
+  { id: "make_up", label: "Make" },
+  { id: "nail_designer", label: "Unhas" },
+];
+
 export function TeamRom() {
-  const professionals = listProfessionals().filter((pro) => pro.imageSrc);
+  const professionals = useMemo(
+    () => listProfessionals().filter((pro) => pro.imageSrc),
+    [],
+  );
+  const [filter, setFilter] = useState<TeamFilter>("all");
+
+  const visible = useMemo(() => {
+    if (filter === "all") return professionals;
+    return professionals.filter((pro) => pro.role === filter);
+  }, [filter, professionals]);
 
   return (
     <section id="equipe" className="bg-foam px-5 py-20 md:px-8 md:py-28">
@@ -17,8 +42,34 @@ export function TeamRom() {
           {SITE_COPY.team.subtitle}
         </p>
 
-        <ul className="mt-12 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-5">
-          {professionals.map((pro) => {
+        <div
+          className="mt-8 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label="Filtrar equipe"
+        >
+          {FILTERS.map((item) => {
+            const active = filter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(item.id)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "bg-olive text-foam"
+                    : "border border-ink/15 bg-transparent text-ink/70 hover:border-ink/30 hover:text-ink"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <ul className="mt-10 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-5">
+          {visible.map((pro) => {
             const ig = pro.instagram?.trim();
             const specialty = pro.notes?.trim() || pro.roleLabel;
             return (

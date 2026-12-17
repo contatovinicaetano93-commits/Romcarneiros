@@ -46,7 +46,14 @@ export function Services() {
                       key={service.id}
                       className="service-dot relative flex items-baseline justify-between gap-3 pl-4"
                     >
-                      <span>{service.name}</span>
+                      <span>
+                        {service.name}
+                        {service.durationMinutes != null && service.durationMinutes > 0 ? (
+                          <span className="ml-1.5 text-xs text-ink/45">
+                            {service.durationMinutes} min
+                          </span>
+                        ) : null}
+                      </span>
                       <span className="shrink-0 tabular-nums text-ink/70">
                         {formatBRL(service.priceCents)}
                       </span>
