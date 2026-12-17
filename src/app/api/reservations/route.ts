@@ -81,8 +81,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: slotCheck.error }, { status: 409 });
   }
 
-  const totalCents = body.totalCents ?? sumServicesTotalCents(body.serviceIds, body.date);
+  // Nunca confiar em totalCents do cliente — só catálogo + overrides do admin.
+  const totalCents = sumServicesTotalCents(body.serviceIds, body.date);
+  if (totalCents == null || totalCents <= 0) {
+    return NextResponse.json(
+      { error: "Preços indisponíveis para estes serviços. Tente de novo ou fale no WhatsApp." },
+      { status: 400 },
+    );
+  }
   const depositCents = depositFromTotalCents(totalCents);
+  if (depositCents <= 0) {
+    return NextResponse.json(
+      { error: "Não foi possível calcular o sinal. Tente de novo." },
+      { status: 400 },
+    );
+  }
   const externalReference = depositExternalReference(reservationId);
 
   const charge = await createCharge({
@@ -95,22 +108,15 @@ export async function POST(request: Request) {
     externalReference,
   });
 
-  const reservation: Reservation = {
-    id: reservationId,
-    customerName: body.customerName,
-    customerPhone: body.customerPhone,
-    customerEmail,
-    serviceIds: body.serviceIds,
-    date: body.date,
-    startTime,
-    status: "pending_deposit",
-    depositCents,
-    totalCents,
-    depositExternalReference: externalReference,
-    assignments: slotCheck.assignments,
-    notes: body.notes,
-    createdAt: new Date().toISOString(),
-  };
+  if (!charge.live || !charge.paymentUrl) {
+    return NextResponse.json(
+      {
+        error:
+          "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
+      },
+      { status: 502 },
+    );
+  }
 
   // Relê o banco e revalida (corrida entre dois clientes / isolates).
   await ensureStoreReady();
@@ -125,7 +131,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
   }
 
-  reservation.assignments = slotRecheck.assignments;
+  const reservation: Reservation = {
+    id: reservationId,
+    customerName: body.customerName,
+    customerPhone: body.customerPhone,
+    customerEmail,
+    serviceIds: body.serviceIds,
+    date: body.date,
+    startTime,
+    status: "pending_deposit",
+    depositCents,
+    totalCents,
+    depositExternalReference: externalReference,
+    assignments: slotRecheck.assignments,
+    notes: body.notes,
+    createdAt: new Date().toISOString(),
+  };
+
   await addReservation(reservation);
 
   const ledgerEntry: LedgerEntry = {
