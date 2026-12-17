@@ -2,14 +2,29 @@ import { NextResponse } from "next/server";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
-import { listAvailableSlots, sumServicesDurationMinutes } from "@/lib/scheduling";
+import {
+  assertProfessionalPreferences,
+  listAvailableSlots,
+  sumServicesDurationMinutes,
+} from "@/lib/scheduling";
 import { ensureStoreReady, listReservations } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
+/** prefs=svc_escova:pro_alex_mello,svc_mao:pro_samila_santos */
+function parsePrefsParam(raw: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw?.trim()) return out;
+  for (const part of raw.split(",")) {
+    const [serviceId, professionalId] = part.split(":").map((item) => item.trim());
+    if (serviceId && professionalId) out[serviceId] = professionalId;
+  }
+  return out;
+}
+
 /**
- * GET /api/availability?date=YYYY-MM-DD&serviceIds=svc_a,svc_b
- * Retorna horários livres considerando duração dos serviços e reservas ativas.
+ * GET /api/availability?date=YYYY-MM-DD&serviceIds=svc_a,svc_b&prefs=svc_a:pro_x
+ * Retorna horários livres considerando duração, preferência de profissional e reservas ativas.
  */
 export async function GET(request: Request) {
   await ensureStoreReady();
@@ -21,6 +36,7 @@ export async function GET(request: Request) {
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean);
+  const prefsRaw = parsePrefsParam(searchParams.get("prefs"));
 
   if (!date) {
     return NextResponse.json({ error: "Informe a data" }, { status: 400 });
@@ -66,16 +82,32 @@ export async function GET(request: Request) {
     );
   }
 
+  const prefs = assertProfessionalPreferences(serviceIds, prefsRaw);
+  if (!prefs.ok) {
+    return NextResponse.json(
+      {
+        date,
+        serviceIds,
+        durationMinutes: sumServicesDurationMinutes(serviceIds),
+        slots: [],
+        error: prefs.error,
+      },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const slots = listAvailableSlots({
     date,
     serviceIds,
     reservations: listReservations(),
+    preferredByService: prefs.preferredByService,
   });
 
   return NextResponse.json(
     {
       date,
       serviceIds,
+      preferredByService: prefs.preferredByService,
       durationMinutes: sumServicesDurationMinutes(serviceIds),
       slots,
     },

@@ -145,8 +145,24 @@ export function pickProfessionalForService(input: {
   endMinutes: number;
   busy: BusyBlock[];
   drawKey: string;
+  /** Se a cliente escolheu alguém, só aloca essa pessoa (e só se estiver livre). */
+  preferredProfessionalId?: string | null;
 }): string | null {
-  const free = professionalIdsForService(input.serviceId).filter((proId) =>
+  const eligible = professionalIdsForService(input.serviceId);
+
+  if (input.preferredProfessionalId) {
+    if (!eligible.includes(input.preferredProfessionalId)) return null;
+    return isProFree(
+      input.preferredProfessionalId,
+      input.startMinutes,
+      input.endMinutes,
+      input.busy,
+    )
+      ? input.preferredProfessionalId
+      : null;
+  }
+
+  const free = eligible.filter((proId) =>
     isProFree(proId, input.startMinutes, input.endMinutes, input.busy),
   );
   if (free.length === 0) return null;
@@ -170,6 +186,7 @@ export function assignProfessionalsForWindows(
   windows: ServiceWindow[],
   busy: BusyBlock[],
   drawKey = "default",
+  preferredByService: Readonly<Record<string, string>> = {},
 ): ServiceAssignment[] | null {
   const localBusy = [...busy];
   const assignments: ServiceAssignment[] = [];
@@ -185,6 +202,7 @@ export function assignProfessionalsForWindows(
       endMinutes: end,
       busy: localBusy,
       drawKey: `${drawKey}|${window.startTime}`,
+      preferredProfessionalId: preferredByService[window.serviceId] ?? null,
     });
     if (!freePro) return null;
 
@@ -338,6 +356,8 @@ export function planReservationAssignments(input: {
   nowMs?: number;
   /** Semente do sorteio (ex.: id da reserva) — estável entre tentativas. */
   drawKey?: string;
+  /** Preferência da cliente: serviceId → professionalId. */
+  preferredByService?: Readonly<Record<string, string>>;
 }): ServiceAssignment[] | null {
   const windows = expandReservationServiceWindows(input.startTime, input.serviceIds);
   if (windows.length === 0) return null;
@@ -348,7 +368,12 @@ export function planReservationAssignments(input: {
   const drawKey =
     input.drawKey ??
     `${input.date}|${input.startTime}|${input.serviceIds.join(",")}|${busy.length}`;
-  return assignProfessionalsForWindows(windows, busy, drawKey);
+  return assignProfessionalsForWindows(
+    windows,
+    busy,
+    drawKey,
+    input.preferredByService ?? {},
+  );
 }
 
 /**
@@ -361,6 +386,7 @@ export function listAvailableSlots(input: {
   reservations: Reservation[];
   excludeReservationId?: string;
   nowMs?: number;
+  preferredByService?: Readonly<Record<string, string>>;
 }): string[] {
   const duration = sumServicesDurationMinutes(input.serviceIds);
   const dayStart = OPERATION.openHour * 60;
@@ -376,6 +402,7 @@ export function listAvailableSlots(input: {
       date: input.date,
       excludeReservationId: input.excludeReservationId,
       nowMs: input.nowMs,
+      preferredByService: input.preferredByService,
     });
     if (plan) slots.push(startTime);
   }
@@ -391,6 +418,7 @@ export function assertSlotAvailable(input: {
   excludeReservationId?: string;
   nowMs?: number;
   drawKey?: string;
+  preferredByService?: Readonly<Record<string, string>>;
 }): { ok: true; assignments: ServiceAssignment[] } | { ok: false; error: string } {
   const start = parseTimeToMinutes(input.startTime);
   if (start == null) {
@@ -410,14 +438,46 @@ export function assertSlotAvailable(input: {
 
   const assignments = planReservationAssignments(input);
   if (!assignments) {
+    const hasPreference =
+      input.preferredByService != null && Object.keys(input.preferredByService).length > 0;
     return {
       ok: false,
-      error:
-        "Neste horário não há profissional livre para todos os serviços da sequência. Escolha outro na lista.",
+      error: hasPreference
+        ? "Neste horário o profissional escolhido não está livre para todos os serviços. Troque o horário ou a preferência."
+        : "Neste horário não há profissional livre para todos os serviços. Escolha outro na lista.",
     };
   }
 
   return { ok: true, assignments };
+}
+
+/** Valida mapa serviceId → professionalId (só quem faz o serviço). */
+export function assertProfessionalPreferences(
+  serviceIds: string[],
+  preferredByService: Readonly<Record<string, string>> | undefined | null,
+): { ok: true; preferredByService: Record<string, string> } | { ok: false; error: string } {
+  const cleaned: Record<string, string> = {};
+  if (!preferredByService) return { ok: true, preferredByService: cleaned };
+
+  const allowedServices = new Set(serviceIds);
+  for (const [serviceId, professionalIdRaw] of Object.entries(preferredByService)) {
+    const professionalId = professionalIdRaw?.trim();
+    if (!professionalId) continue;
+    if (!allowedServices.has(serviceId)) {
+      return { ok: false, error: "Preferência de profissional para serviço não selecionado." };
+    }
+    const eligible = professionalIdsForService(serviceId);
+    if (!eligible.includes(professionalId)) {
+      const pro = getProfessional(professionalId);
+      return {
+        ok: false,
+        error: `${pro?.name ?? "Profissional"} não realiza um dos serviços escolhidos.`,
+      };
+    }
+    cleaned[serviceId] = professionalId;
+  }
+
+  return { ok: true, preferredByService: cleaned };
 }
 
 export function assignmentLabel(assignment: ServiceAssignment): string {

@@ -7,7 +7,7 @@ import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { PricedService } from "@/lib/pricing";
-import { getProfessional } from "@/lib/professionals";
+import { getProfessional, professionalsForService } from "@/lib/professionals";
 import { expandServiceWindowsFromItems } from "@/lib/service-windows";
 import type { ServiceAssignment, ServiceCategory } from "@/lib/types";
 
@@ -101,11 +101,28 @@ export function ReserveForm({ services }: ReserveFormProps) {
   const [paidAt, setPaidAt] = useState<string | null>(null);
   const [waitingPayment, setWaitingPayment] = useState(false);
   const [dateHint, setDateHint] = useState<string | null>(null);
+  /** Preferência por serviço — string vazia = equipe escolhe. */
+  const [proByService, setProByService] = useState<Record<string, string>>({});
 
   const selectedServices = useMemo(
     () => services.filter((s) => selected.includes(s.id)),
     [selected, services],
   );
+
+  const preferredByService = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const service of selectedServices) {
+      const proId = proByService[service.id]?.trim();
+      if (proId) out[service.id] = proId;
+    }
+    return out;
+  }, [proByService, selectedServices]);
+
+  const prefsQuery = useMemo(() => {
+    return Object.entries(preferredByService)
+      .map(([serviceId, professionalId]) => `${serviceId}:${professionalId}`)
+      .join(",");
+  }, [preferredByService]);
 
   const multiplier = priceMultiplierForDate(date);
   const estimateCents = useMemo(() => {
@@ -153,6 +170,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
           date,
           serviceIds: selected.join(","),
         });
+        if (prefsQuery) params.set("prefs", prefsQuery);
         const response = await fetch(`/api/availability?${params.toString()}`, {
           cache: "no-store",
         });
@@ -183,7 +201,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
     return () => {
       cancelled = true;
     };
-  }, [date, selected]);
+  }, [date, selected, prefsQuery]);
 
   useEffect(() => {
     if (!deposit?.reservationId || paymentConfirmed || !deposit.paymentUrl) return;
@@ -261,7 +279,29 @@ export function ReserveForm({ services }: ReserveFormProps) {
   }, [brand.whatsappE164, date, deposit, name, paymentConfirmed, phone, selectedServices, time]);
 
   function toggle(id: string) {
-    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSelected((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      setProByService((current) => {
+        const cleaned: Record<string, string> = {};
+        for (const serviceId of next) {
+          if (current[serviceId]) cleaned[serviceId] = current[serviceId];
+        }
+        return cleaned;
+      });
+      return next;
+    });
+  }
+
+  function setProfessionalForService(serviceId: string, professionalId: string) {
+    setProByService((prev) => {
+      const next = { ...prev };
+      if (!professionalId) {
+        delete next[serviceId];
+      } else {
+        next[serviceId] = professionalId;
+      }
+      return next;
+    });
   }
 
   function applyDateSelection(next: string) {
@@ -319,6 +359,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
       serviceIds: selected,
       date,
       startTime: time,
+      professionalByService: preferredByService,
     };
 
     const serviceNames = selectedServices.map((s) => s.name).join(", ");
@@ -507,7 +548,47 @@ export function ReserveForm({ services }: ReserveFormProps) {
         </div>
       </div>
 
+      {selectedServices.length > 0 ? (
+        <div>
+          <h2 className="font-sans text-xl font-semibold text-ink">2. Escolha quem te atende</h2>
+          <p className="mt-2 text-xs text-ink/50">
+            Opcional — se não escolher, a equipe encaixa quem estiver livre.
+          </p>
+          <ul className="mt-4 space-y-3">
+            {selectedServices.map((service) => {
+              const options = professionalsForService(service.id);
+              return (
+                <li
+                  key={service.id}
+                  className="rounded-xl border border-ink/10 bg-mist/70 px-3 py-3 sm:flex sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <p className="text-sm font-medium text-ink">{service.name}</p>
+                  <label className="mt-2 block text-sm sm:mt-0 sm:min-w-[14rem]">
+                    <span className="sr-only">Profissional para {service.name}</span>
+                    <select
+                      value={proByService[service.id] ?? ""}
+                      onChange={(e) => setProfessionalForService(service.id, e.target.value)}
+                      className="w-full rounded-xl border border-ink/10 bg-foam px-3 py-2.5 text-sm text-ink outline-none ring-olive focus:ring-2"
+                    >
+                      <option value="">Sem preferência</option>
+                      {options.map((pro) => (
+                        <option key={pro.id} value={pro.id}>
+                          {pro.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <h2 className="font-sans text-xl font-semibold text-ink">3. Seus dados e horário</h2>
+        </div>
         <label className="block text-sm">
           <span className="text-ink/60">Nome</span>
           <input
@@ -620,8 +701,10 @@ export function ReserveForm({ services }: ReserveFormProps) {
             ))}
           </ul>
           <p className="mt-2 text-xs text-ink/50">
-            A equipe confirma quem vai atender você. Em seguida, é só pagar o sinal de{" "}
-            {OPERATION.depositPercent}% para garantir o horário.
+            {Object.keys(preferredByService).length > 0
+              ? "Mantemos sua preferência de profissional sempre que o horário permitir."
+              : "Se você não escolheu profissional, a equipe define quem está livre."}{" "}
+            Em seguida, é só pagar o sinal de {OPERATION.depositPercent}% para garantir o horário.
           </p>
         </div>
       ) : null}

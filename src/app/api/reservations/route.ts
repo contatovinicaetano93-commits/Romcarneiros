@@ -6,7 +6,7 @@ import { isValidEmail } from "@/lib/email/resend";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
-import { assertSlotAvailable } from "@/lib/scheduling";
+import { assertProfessionalPreferences, assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
   addReservation,
@@ -42,6 +42,8 @@ export async function POST(request: Request) {
     date?: string;
     startTime?: string;
     totalCents?: number | null;
+    /** Preferência da cliente: serviceId → professionalId. */
+    professionalByService?: Record<string, string>;
   };
 
   if (!body.customerName || !body.customerPhone || !body.serviceIds?.length || !body.date) {
@@ -68,6 +70,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: bookable.error }, { status: 400 });
   }
 
+  const prefs = assertProfessionalPreferences(body.serviceIds, body.professionalByService);
+  if (!prefs.ok) {
+    return NextResponse.json({ error: prefs.error }, { status: 400 });
+  }
+
   const startTime = body.startTime?.trim() || "10:00";
   const reservationId = `res_${Date.now()}`;
   const slotCheck = assertSlotAvailable({
@@ -76,6 +83,7 @@ export async function POST(request: Request) {
     serviceIds: body.serviceIds,
     reservations: listReservations(),
     drawKey: reservationId,
+    preferredByService: prefs.preferredByService,
   });
   if (!slotCheck.ok) {
     return NextResponse.json({ error: slotCheck.error }, { status: 409 });
@@ -126,6 +134,7 @@ export async function POST(request: Request) {
     serviceIds: body.serviceIds,
     reservations: listReservations(),
     drawKey: reservationId,
+    preferredByService: prefs.preferredByService,
   });
   if (!slotRecheck.ok) {
     return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
