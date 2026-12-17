@@ -51,7 +51,7 @@ export function durationForServiceId(serviceId: string): number {
 export function sumServicesDurationMinutes(serviceIds: string[]): number {
   if (serviceIds.length === 0) return FALLBACK_DURATION_MINUTES;
   const total = serviceIds.reduce((sum, id) => sum + durationForServiceId(id), 0);
-  return Math.max(total, SLOT_STEP_MINUTES);
+  return Math.max(total, 1);
 }
 
 /**

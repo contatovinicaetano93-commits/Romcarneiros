@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { PixQrCode } from "@/components/site/PixQrCode";
+import { isPixEmvPayload, PixQrCode } from "@/components/site/PixQrCode";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
@@ -687,9 +687,15 @@ export function ReserveForm() {
           )}
           {deposit.paymentUrl ? (
             <div className="space-y-3">
-              <PixQrCode payload={deposit.paymentUrl} />
+              {isPixEmvPayload(deposit.paymentUrl) ? (
+                <PixQrCode payload={deposit.paymentUrl} />
+              ) : null}
               <div className="space-y-2">
-                <p className="text-ink/60">Ou use o PIX copia e cola</p>
+                <p className="text-ink/60">
+                  {isPixEmvPayload(deposit.paymentUrl)
+                    ? "Ou use o PIX copia e cola"
+                    : "PIX copia e cola"}
+                </p>
                 <textarea
                   readOnly
                   value={deposit.paymentUrl}

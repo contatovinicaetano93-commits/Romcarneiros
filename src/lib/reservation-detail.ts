@@ -2,6 +2,8 @@ import { formatBRL } from "@/lib/format";
 import { FALLBACK_CHAIR_ID, getProfessional } from "@/lib/professionals";
 import {
   expandReservationServiceWindows,
+  formatMinutesToTime,
+  parseTimeToMinutes,
   reservationEndTime,
   resolveReservationAssignments,
   sumServicesDurationMinutes,
@@ -114,14 +116,41 @@ export function buildReservationDetail(
 
   const windows: ReservationServiceLine[] = windowsBase.map((window) => {
     const assignment = byService.get(window.serviceId);
+    const startTime = assignment?.startTime ?? window.startTime;
+    const endTime = assignment?.endTime ?? window.endTime;
+    const startMin = parseTimeToMinutes(startTime);
+    const endMin = parseTimeToMinutes(endTime);
     return {
       ...window,
-      startTime: assignment?.startTime ?? window.startTime,
-      endTime: assignment?.endTime ?? window.endTime,
+      startTime,
+      endTime,
+      durationMinutes:
+        startMin != null && endMin != null && endMin > startMin
+          ? endMin - startMin
+          : window.durationMinutes,
       professionalId: assignment?.professionalId ?? null,
       professionalName: professionalLabel(assignment?.professionalId),
     };
   });
+
+  const windowEndMinutes = windows
+    .map((window) => parseTimeToMinutes(window.endTime))
+    .filter((minutes): minutes is number => minutes != null);
+  const maxEndMinutes =
+    windowEndMinutes.length > 0 ? Math.max(...windowEndMinutes) : null;
+  const startMinutes = parseTimeToMinutes(reservation.startTime);
+
+  const endTime =
+    maxEndMinutes != null
+      ? formatMinutesToTime(maxEndMinutes)
+      : reservationEndTime(reservation.startTime, reservation.serviceIds);
+
+  const durationMinutes =
+    maxEndMinutes != null && startMinutes != null && maxEndMinutes > startMinutes
+      ? maxEndMinutes - startMinutes
+      : windows.length > 0
+        ? windows.reduce((sum, window) => sum + window.durationMinutes, 0)
+        : sumServicesDurationMinutes(reservation.serviceIds);
 
   return {
     id: reservation.id,
@@ -130,9 +159,9 @@ export function buildReservationDetail(
     customerEmail: reservation.customerEmail,
     date: reservation.date,
     startTime: reservation.startTime,
-    endTime: reservationEndTime(reservation.startTime, reservation.serviceIds),
+    endTime,
     status: reservation.status,
-    durationMinutes: sumServicesDurationMinutes(reservation.serviceIds),
+    durationMinutes,
     windows,
     money: buildReservationMoneyDetail(reservation),
     notes: reservation.notes,

@@ -7,21 +7,30 @@ type PixQrCodeProps = {
   payload: string;
 };
 
+/** Payload EMV do PIX (BR Code) sempre começa com Payload Format Indicator 000201. */
+export function isPixEmvPayload(payload: string): boolean {
+  return payload.trim().startsWith("000201");
+}
+
 /**
  * Gera QR do PIX (EMV) no cliente — sem depender de API externa.
  */
 export function PixQrCode({ payload }: PixQrCodeProps) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const normalized = payload.trim();
+  const isEmv = isPixEmvPayload(normalized);
 
   useEffect(() => {
     let cancelled = false;
     setFailed(false);
     setDataUrl(null);
 
+    if (!isEmv) return;
+
     async function build() {
       try {
-        const url = await QRCode.toDataURL(payload, {
+        const url = await QRCode.toDataURL(normalized, {
           errorCorrectionLevel: "M",
           margin: 2,
           width: 240,
@@ -37,7 +46,9 @@ export function PixQrCode({ payload }: PixQrCodeProps) {
     return () => {
       cancelled = true;
     };
-  }, [payload]);
+  }, [isEmv, normalized]);
+
+  if (!isEmv) return null;
 
   if (failed) {
     return (
