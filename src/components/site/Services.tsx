@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
-import { formatBRL } from "@/lib/format";
 import type { ServiceCategory } from "@/lib/types";
 import { SITE_COPY } from "@/lib/site-copy";
 
@@ -42,21 +41,8 @@ export function Services() {
                 <p className="landing-prose mt-2 text-sm text-ink/85">{category.blurb}</p>
                 <ul className="mt-4 space-y-2 text-sm text-ink/90">
                   {items.map((service) => (
-                    <li
-                      key={service.id}
-                      className="flex items-baseline justify-between gap-3"
-                    >
-                      <span>
-                        {service.name}
-                        {service.durationMinutes != null && service.durationMinutes > 0 ? (
-                          <span className="ml-1.5 text-xs text-ink/45">
-                            {service.durationMinutes} min
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="shrink-0 tabular-nums text-ink/70">
-                        {formatBRL(service.priceCents)}
-                      </span>
+                    <li key={service.id} className="flex items-baseline gap-3">
+                      <span>{service.name}</span>
                     </li>
                   ))}
                 </ul>
@@ -65,9 +51,7 @@ export function Services() {
           })}
         </div>
 
-        <p className="mt-10 text-sm font-medium text-ink/80">{SITE_COPY.services.newYearNote}</p>
-
-        <div className="mt-8">
+        <div className="mt-10">
           <Link
             href="/reservar"
             className="cta-green inline-flex items-center gap-3 rounded-full px-5 py-3 text-sm font-semibold transition"
