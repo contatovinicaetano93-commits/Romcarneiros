@@ -35,10 +35,8 @@ const HAIR_BARBA = ["svc_barba"] as const;
 
 const MAKE = ["svc_maquiagem-social", "svc_maquiagem-festival"] as const;
 
-/** Sobrancelha / cílios / depilação — mesma equipe de make. */
+/** Sobrancelha / depilação — mesma equipe de make. */
 const ROSTO_EXTRA = [
-  "svc_lash-lifting",
-  "svc_brow-lamination",
   "svc_design-sobrancelha",
   "svc_depilacao-rosto",
   "svc_depilacao-buco",

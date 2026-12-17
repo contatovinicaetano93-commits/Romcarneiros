@@ -71,15 +71,22 @@ export const SERVICES: Service[] = [
     80000,
     75,
   ),
-  svc("lash-lifting", "Lash Lifting", "rosto", "Curvatura e definição dos cílios.", 52000, 45),
-  svc(
-    "brow-lamination",
-    "Brow Lamination",
-    "rosto",
-    "Alinhamento e fixação das sobrancelhas.",
-    59000,
-    45,
-  ),
+  // Fora da temporada — ocultos do site/balcão; IDs preservados por fichas antigas.
+  {
+    ...svc("lash-lifting", "Lash Lifting", "rosto", "Curvatura e definição dos cílios.", 52000, 45),
+    active: false,
+  },
+  {
+    ...svc(
+      "brow-lamination",
+      "Brow Lamination",
+      "rosto",
+      "Alinhamento e fixação das sobrancelhas.",
+      59000,
+      45,
+    ),
+    active: false,
+  },
   svc(
     "design-sobrancelha",
     "Design Sobrancelha",
