@@ -46,6 +46,12 @@ export function DayOverviewPanel({ overview, busyDates = [] }: DayOverviewPanelP
           >
             Abrir agenda
           </Link>
+          <Link
+            href={`/admin/imprimir?dia=${overview.date}&modo=preenchida`}
+            className="rounded-full border border-ink/15 bg-foam px-4 py-2 text-sm font-medium text-ink transition hover:border-olive/40"
+          >
+            Imprimir dia
+          </Link>
         </form>
       </div>
 

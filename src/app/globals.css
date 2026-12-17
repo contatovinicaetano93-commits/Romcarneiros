@@ -190,3 +190,18 @@ body {
 .cta-green:hover {
   background: var(--olive-deep);
 }
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: white !important;
+    color: #111 !important;
+  }
+
+  .emergency-sheet {
+    font-size: 11px;
+  }
+}

@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { AgendaBoard } from "@/components/admin/AgendaBoard";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { OPERATION } from "@/lib/constants";
+import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/store";
 import type { LedgerEntry } from "@/lib/types";
 
@@ -32,6 +34,8 @@ export default async function AdminAgendaPage({
     if (pending) pendingByReservationId.set(reservation.id, pending);
   }
 
+  const printDay = todayIsoSaoPaulo();
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -39,6 +43,21 @@ export default async function AdminAgendaPage({
         title="Agenda"
         description={`Horários das ${OPERATION.openHour}h às ${OPERATION.closeHour}h. Toque no card para ver serviços, profissional e restante. Após cobrar na Rede, use PIX Rede ou Cartão — ou vá em Caixa.`}
       />
+
+      <div className="flex flex-wrap gap-2">
+        <Link
+          href={`/admin/imprimir?dia=${printDay}&modo=preenchida`}
+          className="rounded-full border border-ink/15 bg-foam px-4 py-2 text-sm font-medium text-ink transition hover:border-olive/40"
+        >
+          Imprimir dia (sistema)
+        </Link>
+        <Link
+          href={`/admin/imprimir?dia=${printDay}&modo=branco`}
+          className="rounded-full border border-ink/15 bg-mist px-4 py-2 text-sm font-medium text-ink/80 transition hover:border-olive/40"
+        >
+          Imprimir grade em branco
+        </Link>
+      </div>
 
       {baixa === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
