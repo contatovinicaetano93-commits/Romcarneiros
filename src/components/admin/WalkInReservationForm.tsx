@@ -6,6 +6,7 @@ import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
 import { depositFromTotalCents } from "@/lib/pricing";
+import { professionalsForService } from "@/lib/professionals";
 
 const SERVICES = listActiveServices();
 
@@ -36,12 +37,29 @@ export function WalkInReservationForm({
   const [paymentMode, setPaymentMode] = useState<"sinal" | "integral">("sinal");
   const [depositOverride, setDepositOverride] = useState("");
   const [totalOverride, setTotalOverride] = useState("");
+  /** Preferência por serviço — string vazia = equipe escolhe. */
+  const [proByService, setProByService] = useState<Record<string, string>>({});
   const isIntegral = paymentMode === "integral";
 
   const selectedServices = useMemo(
     () => SERVICES.filter((service) => selected.includes(service.id)),
     [selected],
   );
+
+  const preferredByService = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const service of selectedServices) {
+      const proId = proByService[service.id]?.trim();
+      if (proId) out[service.id] = proId;
+    }
+    return out;
+  }, [proByService, selectedServices]);
+
+  const prefsQuery = useMemo(() => {
+    return Object.entries(preferredByService)
+      .map(([serviceId, professionalId]) => `${serviceId}:${professionalId}`)
+      .join(",");
+  }, [preferredByService]);
 
   const baseTotal = useMemo(() => {
     if (selectedServices.length === 0) return null;
@@ -71,6 +89,7 @@ export function WalkInReservationForm({
       date,
       serviceIds: selected.join(","),
     });
+    if (prefsQuery) params.set("prefs", prefsQuery);
 
     void fetch(`/api/availability?${params.toString()}`, {
       signal: controller.signal,
@@ -100,14 +119,36 @@ export function WalkInReservationForm({
       });
 
     return () => controller.abort();
-  }, [date, selected]);
+  }, [date, selected, prefsQuery]);
 
   function toggleService(serviceId: string) {
-    setSelected((current) =>
-      current.includes(serviceId)
+    setSelected((current) => {
+      const removing = current.includes(serviceId);
+      const next = removing
         ? current.filter((id) => id !== serviceId)
-        : [...current, serviceId],
-    );
+        : [...current, serviceId];
+      if (removing) {
+        setProByService((prev) => {
+          if (!(serviceId in prev)) return prev;
+          const cleaned = { ...prev };
+          delete cleaned[serviceId];
+          return cleaned;
+        });
+      }
+      return next;
+    });
+  }
+
+  function setProfessionalForService(serviceId: string, professionalId: string) {
+    setProByService((prev) => {
+      const next = { ...prev };
+      if (!professionalId) {
+        delete next[serviceId];
+      } else {
+        next[serviceId] = professionalId;
+      }
+      return next;
+    });
   }
 
   return (
@@ -117,13 +158,22 @@ export function WalkInReservationForm({
     >
       <h2 className="font-sans text-lg font-semibold text-ink">Entrada no balcão</h2>
       <p className="mt-1 text-sm text-ink/55">
-        Cliente sem reserva no site: cadastre serviços e horário. Com sinal, registra o que já
-        cobrou; com pagamento integral, a ficha entra para atender agora e cobrar o total depois.
+        Cliente sem reserva no site: cadastre serviços, profissional (opcional) e horário. Com
+        sinal, registra o que já cobrou; com pagamento integral, a ficha entra para atender agora
+        e cobrar o total depois.
       </p>
 
       <form action={createWalkInReservationAction} className="mt-4 space-y-4">
         <input type="hidden" name="next" value={nextPath} />
         <input type="hidden" name="paymentMode" value={paymentMode} />
+        {Object.entries(preferredByService).map(([serviceId, professionalId]) => (
+          <input
+            key={`${serviceId}:${professionalId}`}
+            type="hidden"
+            name="preferredPro"
+            value={`${serviceId}:${professionalId}`}
+          />
+        ))}
 
         <fieldset>
           <legend className="text-sm font-medium text-ink">Forma de pagamento</legend>
@@ -255,6 +305,45 @@ export function WalkInReservationForm({
           </div>
         </fieldset>
 
+        {selectedServices.length > 0 ? (
+          <fieldset>
+            <legend className="text-sm font-medium text-ink">Profissional por serviço</legend>
+            <p className="mt-1 text-xs text-ink/50">
+              Opcional — se não escolher, a equipe encaixa quem estiver livre.
+            </p>
+            <ul className="mt-2 space-y-2">
+              {selectedServices.map((service) => {
+                const options = professionalsForService(service.id);
+                return (
+                  <li
+                    key={service.id}
+                    className="rounded-xl border border-ink/10 bg-mist/70 px-3 py-3 sm:flex sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <p className="text-sm font-medium text-ink">{service.name}</p>
+                    <label className="mt-2 block text-sm sm:mt-0 sm:min-w-[14rem]">
+                      <span className="sr-only">Profissional para {service.name}</span>
+                      <select
+                        value={proByService[service.id] ?? ""}
+                        onChange={(event) =>
+                          setProfessionalForService(service.id, event.target.value)
+                        }
+                        className="w-full rounded-xl border border-ink/10 bg-foam px-3 py-2.5 text-sm text-ink outline-none ring-olive focus:ring-2"
+                      >
+                        <option value="">Sem preferência</option>
+                        {options.map((pro) => (
+                          <option key={pro.id} value={pro.id}>
+                            {pro.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        ) : null}
+
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm text-ink/60">
             Data
@@ -310,6 +399,11 @@ export function WalkInReservationForm({
           </label>
         </div>
         {slotsError ? <p className="text-xs text-coral">{slotsError}</p> : null}
+        {Object.keys(preferredByService).length > 0 && !slotsLoading && slots.length === 0 && !slotsError ? (
+          <p className="text-xs text-ink/55">
+            Com essa preferência não há horário livre — tente outro profissional ou “Sem preferência”.
+          </p>
+        ) : null}
 
         <div className="rounded-xl bg-mist/80 px-3 py-3 text-sm text-ink/70">
           <p>

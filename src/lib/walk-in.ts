@@ -4,7 +4,10 @@ import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confir
 import { depositExternalReference } from "@/lib/payments";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
-import { assertSlotAvailable } from "@/lib/scheduling";
+import {
+  assertProfessionalPreferences,
+  assertSlotAvailable,
+} from "@/lib/scheduling";
 import {
   addLedgerEntry,
   addReservation,
@@ -33,6 +36,8 @@ export type CreateWalkInInput = {
   notes?: string;
   /** Sobrescreve o sinal (modo sinal) ou o total a cobrar (modo integral). */
   amountCentsOverride?: number;
+  /** Preferência serviceId → professionalId (opcional; vazio = rodízio). */
+  professionalByService?: Readonly<Record<string, string>>;
 };
 
 export type CreateWalkInResult =
@@ -120,6 +125,11 @@ export async function createWalkInReservation(
     }
   }
 
+  const prefs = assertProfessionalPreferences(serviceIds, input.professionalByService);
+  if (!prefs.ok) {
+    return { ok: false, error: prefs.error };
+  }
+
   const reservationId = `res_${Date.now()}_balcao`;
   const now = new Date().toISOString();
   const modeNote =
@@ -135,6 +145,7 @@ export async function createWalkInReservation(
     serviceIds,
     reservations: listReservations(),
     drawKey: reservationId,
+    preferredByService: prefs.preferredByService,
   });
   if (!slotCheck.ok) {
     return { ok: false, error: slotCheck.error };
@@ -168,6 +179,7 @@ export async function createWalkInReservation(
     serviceIds,
     reservations: listReservations(),
     drawKey: reservationId,
+    preferredByService: prefs.preferredByService,
   });
   if (!slotRecheck.ok) {
     return { ok: false, error: slotRecheck.error };
