@@ -118,6 +118,8 @@ export function ReserveForm({ services }: ReserveFormProps) {
     return out;
   }, [proByService, selectedServices]);
 
+  const hasPreference = Object.keys(preferredByService).length > 0;
+
   const prefsQuery = useMemo(() => {
     return Object.entries(preferredByService)
       .map(([serviceId, professionalId]) => `${serviceId}:${professionalId}`)
@@ -647,8 +649,9 @@ export function ReserveForm({ services }: ReserveFormProps) {
             <p className="mt-2 text-sm text-ink/45">Escolha serviços e data para ver a grade.</p>
           ) : availableSlots.length === 0 ? (
             <p className="mt-2 text-sm text-coral">
-              Neste dia não há horário disponível para esses serviços juntos. Escolha outra data ou
-              outros serviços.
+              {hasPreference
+                ? "Neste dia não há horário disponível para esses serviços com a preferência de profissional escolhida. Tente “Sem preferência”, outra data ou outros serviços."
+                : "Neste dia não há horário disponível para esses serviços juntos. Escolha outra data ou outros serviços."}
             </p>
           ) : (
             <div className="mt-2 flex flex-wrap gap-2">
@@ -701,7 +704,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
             ))}
           </ul>
           <p className="mt-2 text-xs text-ink/50">
-            {Object.keys(preferredByService).length > 0
+            {hasPreference
               ? "Mantemos sua preferência de profissional sempre que o horário permitir."
               : "Se você não escolheu profissional, a equipe define quem está livre."}{" "}
             Em seguida, é só pagar o sinal de {OPERATION.depositPercent}% para garantir o horário.

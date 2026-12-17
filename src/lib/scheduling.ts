@@ -440,9 +440,12 @@ export function assertSlotAvailable(input: {
   if (!assignments) {
     const hasPreference =
       input.preferredByService != null && Object.keys(input.preferredByService).length > 0;
+    const availableWithoutPreference =
+      hasPreference &&
+      planReservationAssignments({ ...input, preferredByService: {} }) !== null;
     return {
       ok: false,
-      error: hasPreference
+      error: availableWithoutPreference
         ? "Neste horário o profissional escolhido não está livre para todos os serviços. Troque o horário ou a preferência."
         : "Neste horário não há profissional livre para todos os serviços. Escolha outro na lista.",
     };
