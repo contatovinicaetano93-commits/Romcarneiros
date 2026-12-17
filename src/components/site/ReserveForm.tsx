@@ -449,7 +449,7 @@ export function ReserveForm() {
       <div>
         <h2 className="font-sans text-xl font-semibold text-ink">1. Escolha os serviços</h2>
         <p className="mt-2 text-xs text-ink/50">
-          Valores da tabela Amanda. No dia 31/12 aplica-se +20%.
+          No dia 31/12 os serviços têm acréscimo de 20%.
         </p>
         <div className="mt-4 space-y-6">
           {SERVICE_CATEGORIES.map((category) => (
@@ -557,7 +557,8 @@ export function ReserveForm() {
             <p className="mt-2 text-sm text-ink/45">Escolha serviços e data para ver a grade.</p>
           ) : availableSlots.length === 0 ? (
             <p className="mt-2 text-sm text-coral">
-              Sem horários livres neste dia para essa sequência. Troque a data ou os serviços.
+              Neste dia não há horário disponível para esses serviços juntos. Escolha outra data ou
+              outros serviços.
             </p>
           ) : (
             <div className="mt-2 flex flex-wrap gap-2">
@@ -584,8 +585,8 @@ export function ReserveForm() {
           <input type="hidden" value={time} readOnly aria-hidden tabIndex={-1} />
           {slotsDurationMinutes != null && selected.length > 0 ? (
             <span className="mt-2 block text-xs text-ink/45">
-              Só entram horários em que a sequência inteira cabe e há profissional livre em cada
-              faixa ({slotsDurationMinutes} min no total). Nada é marcado em cima do outro.
+              Mostramos só horários em que dá para fazer todos os seus serviços sem conflito —
+              cerca de {slotsDurationMinutes} min no total.
             </span>
           ) : null}
         </div>
@@ -594,7 +595,7 @@ export function ReserveForm() {
       {serviceTimeline.length > 0 ? (
         <div className="rounded-2xl border border-olive/20 bg-olive/5 px-4 py-3 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wide text-olive">
-            Antes do PIX — confira sua sequência
+            Seu atendimento
           </p>
           <ul className="mt-2 space-y-1.5">
             {serviceTimeline.map((window) => (
@@ -610,8 +611,8 @@ export function ReserveForm() {
             ))}
           </ul>
           <p className="mt-2 text-xs text-ink/50">
-            O profissional de cada serviço é definido na confirmação (rodízio entre quem está
-            livre). Depois disso você paga o sinal de {OPERATION.depositPercent}%.
+            A equipe confirma quem vai atender você. Em seguida, é só pagar o sinal de{" "}
+            {OPERATION.depositPercent}% para garantir o horário.
           </p>
         </div>
       ) : null}
