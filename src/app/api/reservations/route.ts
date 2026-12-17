@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasAdminSession } from "@/lib/admin-auth";
+import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { isValidEmail } from "@/lib/email/resend";
 import { createCharge, depositExternalReference } from "@/lib/payments";
@@ -60,6 +61,11 @@ export async function POST(request: Request) {
       { error: "Data fora dos dias de atendimento (26/12–31/12 e 02/01)." },
       { status: 400 },
     );
+  }
+
+  const bookable = assertBookableServiceIds(body.serviceIds);
+  if (!bookable.ok) {
+    return NextResponse.json({ error: bookable.error }, { status: 400 });
   }
 
   const startTime = body.startTime?.trim() || "10:00";

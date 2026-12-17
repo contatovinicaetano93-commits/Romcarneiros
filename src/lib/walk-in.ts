@@ -1,3 +1,4 @@
+import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { depositExternalReference } from "@/lib/payments";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
@@ -58,6 +59,10 @@ export async function createWalkInReservation(
   }
   if (serviceIds.length === 0) {
     return { ok: false, error: "Selecione ao menos um serviço." };
+  }
+  const bookable = assertBookableServiceIds(serviceIds);
+  if (!bookable.ok) {
+    return { ok: false, error: bookable.error };
   }
   if (!date || !isOperationOpenDate(date)) {
     return { ok: false, error: "Data fora dos dias de atendimento." };

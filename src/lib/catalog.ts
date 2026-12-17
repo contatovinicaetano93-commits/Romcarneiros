@@ -159,3 +159,21 @@ export const SERVICE_CATEGORIES: {
 export function listActiveServices(): Service[] {
   return SERVICES.filter((service) => service.active);
 }
+
+/** Inclui serviços inativos — útil para nome em reservas/e-mails históricos. */
+export function getServiceById(id: string): Service | undefined {
+  return SERVICES.find((service) => service.id === id);
+}
+
+/** Só serviços ativos podem ser reservados no site / balcão. */
+export function assertBookableServiceIds(
+  serviceIds: string[],
+): { ok: true } | { ok: false; error: string } {
+  const activeIds = new Set(listActiveServices().map((service) => service.id));
+  for (const id of serviceIds) {
+    if (!activeIds.has(id)) {
+      return { ok: false, error: "Um ou mais serviços não estão disponíveis para reserva." };
+    }
+  }
+  return { ok: true };
+}
