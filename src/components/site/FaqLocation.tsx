@@ -16,7 +16,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "O que muda no dia 31/12?",
-    a: "Em 31/12 os serviços têm acréscimo de 20% sobre a tabela base. Nos demais dias de atendimento vale o valor listado em Serviços.",
+    a: "Em 31/12 os serviços têm acréscimo de 20% sobre a tabela base. Nos demais dias de atendimento vale a tabela base, sem acréscimo.",
   },
   {
     q: "Onde fica o ROM Carneiros?",
