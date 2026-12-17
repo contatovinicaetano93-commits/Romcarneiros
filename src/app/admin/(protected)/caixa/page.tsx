@@ -90,6 +90,11 @@ export default async function CaixaPage({
           Lançamento atualizado.
         </p>
       ) : null}
+      {edit === "apagado" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Lançamento apagado do caixa.
+        </p>
+      ) : null}
       {edit === "erro" ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível editar o lançamento."}
@@ -253,6 +258,7 @@ export default async function CaixaPage({
                   reservationDate={reservation?.date}
                   reservationTime={reservation?.startTime}
                   serviceSummary={serviceSummary}
+                  reservationStatus={reservation?.status ?? null}
                 />
               );
             })}
