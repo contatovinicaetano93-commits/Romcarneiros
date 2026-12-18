@@ -10,7 +10,7 @@ import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
 import { settleRestanteManually } from "@/lib/payments/settle";
-import { pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
+import { normalizePin, pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
 import {
   deleteLedgerEntry,
   ensureStoreReady,
@@ -450,7 +450,7 @@ export async function signInProfessional(formData: FormData) {
   }
 
   const jar = await cookies();
-  jar.set(PRO_COOKIE, proSessionValue(proId, pin), {
+  jar.set(PRO_COOKIE, proSessionValue(proId, normalizePin(pin)), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

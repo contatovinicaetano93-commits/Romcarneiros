@@ -24,7 +24,13 @@ export async function getProSession(): Promise<{ proId: string; name: string } |
   return { proId: pro.id, name: pro.name };
 }
 
+/** Aceita espaços / pontuação no digitado; compara só os dígitos. */
+export function normalizePin(pin: string): string {
+  return pin.replace(/\D/g, "");
+}
+
 export function pinMatches(proId: string, pin: string): boolean {
   const pro = getProfessional(proId);
-  return Boolean(pro && pro.accessPin === pin.trim());
+  if (!pro) return false;
+  return pro.accessPin === normalizePin(pin);
 }
