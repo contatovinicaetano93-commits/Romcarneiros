@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
@@ -8,6 +9,7 @@ import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { OPERATION } from "@/lib/constants";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/store";
+import type { Reservation } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,120 @@ function suggestedRestanteCents(totalCents: number | null, depositCents: number)
   return Math.max(totalCents - depositCents, 0);
 }
 
+function compareByDateThenTime(a: Reservation, b: Reservation): number {
+  const byDate = a.date.localeCompare(b.date);
+  if (byDate !== 0) return byDate;
+  const byTime = a.startTime.localeCompare(b.startTime);
+  if (byTime !== 0) return byTime;
+  return a.customerName.localeCompare(b.customerName, "pt-BR", { sensitivity: "base" });
+}
+
+function groupByDate(items: Reservation[]): Array<{ date: string; items: Reservation[] }> {
+  const sorted = [...items].sort(compareByDateThenTime);
+  const groups: Array<{ date: string; items: Reservation[] }> = [];
+  for (const item of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && last.date === item.date) {
+      last.items.push(item);
+    } else {
+      groups.push({ date: item.date, items: [item] });
+    }
+  }
+  return groups;
+}
+
+function ReservationCard({ reservation }: { reservation: Reservation }) {
+  const detail = buildReservationDetail(reservation);
+  const pending = findPendingRestante(reservation.id);
+  const suggested = suggestedRestanteCents(reservation.totalCents, reservation.depositCents);
+  const settleCents = pending?.amountCents ?? suggested;
+  const canSettle =
+    settleCents != null &&
+    settleCents > 0 &&
+    (reservation.status === "confirmed" ||
+      (reservation.status === "pending_deposit" && Boolean(pending)));
+
+  return (
+    <ReservationExpandable
+      detail={detail}
+      summary={
+        <>
+          <p className="font-medium text-ink">{reservation.customerName}</p>
+          <p className="text-xs text-ink/50">
+            {formatDate(reservation.date)} · {reservation.startTime}
+            {detail.endTime ? `–${detail.endTime}` : ""} ·{" "}
+            {RESERVATION_STATUS_LABEL[reservation.status]}
+          </p>
+          <p className="mt-1 text-xs text-ink/45">
+            Restante: {detail.money.remainingLabel}
+            {detail.windows.length > 0
+              ? ` · ${detail.windows.map((window) => window.name).join(", ")}`
+              : ""}
+          </p>
+        </>
+      }
+      actions={
+        <div className="space-y-3">
+          {canSettle && settleCents != null ? (
+            <RestanteSettleCard
+              reservationId={reservation.id}
+              customerName={reservation.customerName}
+              dateLabel={formatDate(reservation.date)}
+              timeLabel={reservation.startTime}
+              amountBrl={amountBrlFromCents(settleCents)}
+              amountLabel={formatBRL(settleCents)}
+              nextPath="/admin/reservas"
+              actionsOnly
+            />
+          ) : reservation.status === "completed" ? (
+            <p className="text-sm text-ink/45">Quitado</p>
+          ) : reservation.status === "cancelled" ? (
+            <p className="text-sm text-ink/45">Reserva cancelada</p>
+          ) : null}
+          {reservation.status !== "cancelled" ? (
+            <CancelReservationButton
+              reservationId={reservation.id}
+              customerName={reservation.customerName}
+              nextPath="/admin/reservas"
+            />
+          ) : null}
+        </div>
+      }
+    />
+  );
+}
+
+function DayGroups({
+  groups,
+  empty,
+}: {
+  groups: Array<{ date: string; items: Reservation[] }>;
+  empty: ReactNode;
+}) {
+  if (groups.length === 0) return <>{empty}</>;
+
+  return (
+    <div className="space-y-6">
+      {groups.map((group) => (
+        <section key={group.date} className="space-y-3">
+          <h2 className="font-sans text-sm font-semibold uppercase tracking-wide text-ink/55">
+            {formatDate(group.date)}
+            <span className="ml-2 font-normal normal-case tracking-normal text-ink/40">
+              {group.items.length}{" "}
+              {group.items.length === 1 ? "reserva" : "reservas"}
+            </span>
+          </h2>
+          <div className="space-y-3">
+            {group.items.map((reservation) => (
+              <ReservationCard key={reservation.id} reservation={reservation} />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export default async function ReservasPage({
   searchParams,
 }: {
@@ -37,11 +153,16 @@ export default async function ReservasPage({
   const msg = firstParam(params.msg);
   const reservations = listReservations();
 
+  const active = reservations.filter((reservation) => reservation.status !== "cancelled");
+  const cancelled = reservations.filter((reservation) => reservation.status === "cancelled");
+  const activeByDay = groupByDate(active);
+  const cancelledByDay = groupByDate(cancelled);
+
   return (
     <div>
       <PageHeader
         title="Reservas"
-        description={`Pedidos do site. Sinal ${OPERATION.depositPercent}% via PIX Conta; restante na maquininha. Toque no card para detalhe, baixa ou cancelar.`}
+        description={`Pedidos do site. Sinal ${OPERATION.depositPercent}% via PIX Conta; restante na maquininha. Organizado por dia; canceladas ficam no fim. Toque no card para detalhe, baixa ou cancelar.`}
       />
 
       {baixa === "ok" ? (
@@ -73,74 +194,37 @@ export default async function ReservasPage({
         .
       </p>
 
-      <div className="mt-6 space-y-3">
-        {reservations.length === 0 ? (
-          <p className="rounded-2xl border border-ink/10 bg-foam px-4 py-6 text-sm text-ink/50">
-            Nenhuma reserva ainda.
-          </p>
-        ) : (
-          reservations.map((r) => {
-            const detail = buildReservationDetail(r);
-            const pending = findPendingRestante(r.id);
-            const suggested = suggestedRestanteCents(r.totalCents, r.depositCents);
-            const settleCents = pending?.amountCents ?? suggested;
-            const canSettle =
-              settleCents != null &&
-              settleCents > 0 &&
-              (r.status === "confirmed" ||
-                (r.status === "pending_deposit" && Boolean(pending)));
+      <div className="mt-6 space-y-10">
+        <DayGroups
+          groups={activeByDay}
+          empty={
+            <p className="rounded-2xl border border-ink/10 bg-foam px-4 py-6 text-sm text-ink/50">
+              {reservations.length === 0
+                ? "Nenhuma reserva ainda."
+                : "Nenhuma reserva ativa — só canceladas abaixo."}
+            </p>
+          }
+        />
 
-            return (
-              <ReservationExpandable
-                key={r.id}
-                detail={detail}
-                summary={
-                  <>
-                    <p className="font-medium text-ink">{r.customerName}</p>
-                    <p className="text-xs text-ink/50">
-                      {formatDate(r.date)} · {r.startTime}
-                      {detail.endTime ? `–${detail.endTime}` : ""} ·{" "}
-                      {RESERVATION_STATUS_LABEL[r.status]}
-                    </p>
-                    <p className="mt-1 text-xs text-ink/45">
-                      Restante: {detail.money.remainingLabel}
-                      {detail.windows.length > 0
-                        ? ` · ${detail.windows.map((w) => w.name).join(", ")}`
-                        : ""}
-                    </p>
-                  </>
-                }
-                actions={
-                  <div className="space-y-3">
-                    {canSettle && settleCents != null ? (
-                      <RestanteSettleCard
-                        reservationId={r.id}
-                        customerName={r.customerName}
-                        dateLabel={formatDate(r.date)}
-                        timeLabel={r.startTime}
-                        amountBrl={amountBrlFromCents(settleCents)}
-                        amountLabel={formatBRL(settleCents)}
-                        nextPath="/admin/reservas"
-                        actionsOnly
-                      />
-                    ) : r.status === "completed" ? (
-                      <p className="text-sm text-ink/45">Quitado</p>
-                    ) : r.status === "cancelled" ? (
-                      <p className="text-sm text-ink/45">Reserva cancelada</p>
-                    ) : null}
-                    {r.status !== "cancelled" ? (
-                      <CancelReservationButton
-                        reservationId={r.id}
-                        customerName={r.customerName}
-                        nextPath="/admin/reservas"
-                      />
-                    ) : null}
-                  </div>
-                }
-              />
-            );
-          })
-        )}
+        {cancelled.length > 0 ? (
+          <section className="space-y-4 border-t border-ink/10 pt-8">
+            <div>
+              <h2 className="font-sans text-lg font-semibold text-ink">Canceladas</h2>
+              <p className="mt-1 text-sm text-ink/50">
+                {cancelled.length}{" "}
+                {cancelled.length === 1 ? "reserva cancelada" : "reservas canceladas"}, por dia.
+              </p>
+            </div>
+            <DayGroups
+              groups={cancelledByDay}
+              empty={
+                <p className="rounded-2xl border border-ink/10 bg-foam px-4 py-6 text-sm text-ink/50">
+                  Nenhuma cancelada.
+                </p>
+              }
+            />
+          </section>
+        ) : null}
       </div>
     </div>
   );
