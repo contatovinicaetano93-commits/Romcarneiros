@@ -236,7 +236,7 @@ export function WalkInReservationForm({
               inputMode="tel"
               autoComplete="tel"
               className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
-              placeholder="(81) 9……"
+              placeholder="(11) 9……"
             />
           </label>
         </div>

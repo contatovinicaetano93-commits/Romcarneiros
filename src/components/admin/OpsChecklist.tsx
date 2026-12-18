@@ -14,7 +14,7 @@ export function OpsChecklist() {
       ok: !placeholderWhatsapp,
       label: "WhatsApp da operação",
       detail: placeholderWhatsapp
-        ? "Ainda é o número de exemplo — defina NEXT_PUBLIC_WHATSAPP no Vercel."
+        ? "Ainda é o número de exemplo — atualize BRAND ou NEXT_PUBLIC_WHATSAPP."
         : brand.whatsappDisplay,
     },
     {

@@ -3,8 +3,8 @@ export const BRAND = {
   shortName: "ROM",
   domain: "romcarneiros.com.br",
   tagline: "Cuide da sua beleza onde o Réveillon acontece",
-  whatsappE164: "5581999999999",
-  whatsappDisplay: "(81) 99999-9999",
+  whatsappE164: "5511949156036",
+  whatsappDisplay: "(11) 94915-6036",
 } as const;
 
 export const OPERATION = {

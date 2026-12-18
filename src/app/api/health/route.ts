@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
+import { getBrand } from "@/lib/brand";
 import { isResendConfigured } from "@/lib/email/resend";
 import { isItauConfigured } from "@/lib/payments/itau/client";
 import { hasItauMtls } from "@/lib/payments/itau/mtls";
 import { isRedeConfigured, isRedeSalesConfigured } from "@/lib/payments/rede/client";
 import { getDurableStoreCounts, isStoreDurable } from "@/lib/store";
 
+/** Número de exemplo antigo — se ainda aparecer, WhatsApp não está configurado. */
+const WHATSAPP_PLACEHOLDER = "5581999999999";
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const store = await getDurableStoreCounts();
+  const brand = getBrand();
 
   return NextResponse.json({
     ok: true,
@@ -37,8 +42,7 @@ export async function GET() {
       durableStore: isStoreDurable(),
       emailResend: isResendConfigured(),
       whatsappConfigured: Boolean(
-        process.env.NEXT_PUBLIC_WHATSAPP &&
-          process.env.NEXT_PUBLIC_WHATSAPP.replace(/\D/g, "") !== "5581999999999",
+        brand.whatsappE164 && brand.whatsappE164 !== WHATSAPP_PLACEHOLDER,
       ),
       store,
     },
