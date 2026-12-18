@@ -51,7 +51,10 @@ export function ProfessionalAgendaCard({
             Serviços no catálogo
           </p>
           <p className="mt-1 text-xs text-ink/65">{serviceNames.join(" · ")}</p>
-          <p className="mt-2 text-xs text-olive">
+          <p className="mt-2 text-xs text-ink/55">
+            PIN{" "}
+            <span className="font-mono font-semibold tracking-wider text-ink">{accessPin}</span>
+            {" · "}
             {agenda.length} na agenda · toque para ver
           </p>
         </div>
