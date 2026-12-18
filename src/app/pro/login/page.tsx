@@ -54,8 +54,6 @@ export default async function ProLoginPage({
             inputMode="numeric"
             autoComplete="one-time-code"
             required
-            maxLength={4}
-            pattern="[0-9]{4}"
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 text-sm outline-none ring-olive focus:ring-2"
             placeholder="4 dígitos"
           />
