@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 
 export const DONO_COOKIE = "rom_dono";
 
-export type DonoUserId = "henrique" | "romeu";
+export type DonoUserId = "henrique" | "romeu" | "waltter";
 
 export type DonoUser = {
   id: DonoUserId;
@@ -31,12 +31,21 @@ function romeuAccount(): DonoAccount {
     id: "romeu",
     name: "Romeu",
     login: (process.env.ROMEU_LOGIN?.trim() || "romeu").toLowerCase(),
-    password: process.env.ROMEU_PASSWORD?.trim() || "Waltter",
+    password: process.env.ROMEU_PASSWORD?.trim() || "87654321",
+  };
+}
+
+function waltterAccount(): DonoAccount {
+  return {
+    id: "waltter",
+    name: "Waltter",
+    login: (process.env.WALTTER_LOGIN?.trim() || "waltter").toLowerCase(),
+    password: process.env.WALTTER_PASSWORD?.trim() || "12345678",
   };
 }
 
 function accounts(): DonoAccount[] {
-  return [henriqueAccount(), romeuAccount()];
+  return [henriqueAccount(), romeuAccount(), waltterAccount()];
 }
 
 function digest(value: string): Buffer {
