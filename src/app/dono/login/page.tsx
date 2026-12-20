@@ -51,7 +51,6 @@ export default async function DonoLoginPage({
             type="password"
             name="password"
             required
-            inputMode="numeric"
             autoComplete="current-password"
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-3 text-base outline-none ring-olive focus:ring-2"
           />

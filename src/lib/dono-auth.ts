@@ -31,7 +31,7 @@ function romeuAccount(): DonoAccount {
     id: "romeu",
     name: "Romeu",
     login: (process.env.ROMEU_LOGIN?.trim() || "romeu").toLowerCase(),
-    password: process.env.ROMEU_PASSWORD?.trim() || "87654321",
+    password: process.env.ROMEU_PASSWORD?.trim() || "Waltter",
   };
 }
 
