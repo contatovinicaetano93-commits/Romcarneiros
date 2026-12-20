@@ -37,6 +37,9 @@ function seasonLine(snapshot: ReturnType<typeof buildDonoSnapshot>): string {
 
 function dayHeadline(snapshot: ReturnType<typeof buildDonoSnapshot>): string {
   const { day } = snapshot;
+  if (snapshot.isClosed && day.reservationCount === 0) {
+    return `${formatDate(day.date)} · salão fechado`;
+  }
   if (day.reservationCount === 0) {
     return `${formatDate(day.date)} ainda está livre.`;
   }
@@ -52,10 +55,7 @@ export default async function DonoHomePage({
   const params = await searchParams;
   const date = resolveDonoDate(firstParam(params.dia));
   const snapshot = buildDonoSnapshot(date);
-  const { day } = snapshot;
-  const nextSlot = day.timeline.find(
-    (slot) => slot.status === "confirmed" || slot.status === "pending_deposit",
-  );
+  const { day, nextSlot } = snapshot;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 pb-16">
@@ -83,7 +83,9 @@ export default async function DonoHomePage({
         <p className="text-sm text-foam/75">{dayHeadline(snapshot)}</p>
         <p className="mt-2 font-display text-3xl font-semibold leading-tight">
           {day.reservationCount === 0
-            ? "Ninguém marcado neste dia"
+            ? snapshot.isClosed
+              ? "Sem atendimento neste dia"
+              : "Ninguém marcado neste dia"
             : `Já entrou ${day.paidLabel}`}
         </p>
         {day.reservationCount > 0 ? (
@@ -155,7 +157,9 @@ export default async function DonoHomePage({
         <h2 className="font-sans text-lg font-semibold text-ink">Quem vem neste dia</h2>
         {day.timeline.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-ink/10 bg-foam px-4 py-5 text-sm text-ink/55">
-            Nenhum cliente marcado. A equipe está pronta.
+            {snapshot.isClosed
+              ? "Salão fechado neste dia. Sem atendimentos."
+              : "Nenhum cliente marcado. A equipe está pronta."}
           </p>
         ) : (
           <ul className="mt-3 space-y-2">
@@ -213,7 +217,9 @@ export default async function DonoHomePage({
                 <p className="text-sm text-ink/55">
                   {pro.dayCount > 0
                     ? atendimentosLabel(pro.dayCount)
-                    : "livre neste dia"}
+                    : snapshot.isClosed
+                      ? "folga neste dia"
+                      : "livre neste dia"}
                   {pro.seasonCount > 0 ? ` · ${pro.seasonCount} na temporada` : ""}
                 </p>
               </div>

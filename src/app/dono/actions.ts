@@ -7,13 +7,14 @@ import { credentialsMatch, DONO_COOKIE, donoSessionToken } from "@/lib/dono-auth
 export async function signInDono(formData: FormData) {
   const login = String(formData.get("login") ?? "");
   const password = String(formData.get("password") ?? "");
+  const token = donoSessionToken();
 
-  if (!credentialsMatch(login, password)) {
-    redirect("/dono/login?erro=1");
+  if (!token || !credentialsMatch(login, password)) {
+    redirect(token ? "/dono/login?erro=1" : "/dono/login?erro=config");
   }
 
   const jar = await cookies();
-  jar.set(DONO_COOKIE, donoSessionToken(), {
+  jar.set(DONO_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

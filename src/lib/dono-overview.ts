@@ -1,5 +1,5 @@
 import { OPERATION, isOperationOpenDate } from "@/lib/constants";
-import { buildDayOverview, type DayOverview } from "@/lib/day-overview";
+import { buildDayOverview, type DayOverview, type DayOverviewSlot } from "@/lib/day-overview";
 import { formatBRL } from "@/lib/format";
 import { listAgendaForProfessional } from "@/lib/professional-agenda";
 import { listProfessionals } from "@/lib/professionals";
@@ -27,8 +27,10 @@ export type DonoSnapshot = {
   greeting: string;
   today: string;
   date: string;
+  isClosed: boolean;
   phase: DonoSeasonPhase;
   day: DayOverview;
+  nextSlot: DayOverviewSlot | null;
   seasonClients: number;
   seasonPaidCents: number;
   seasonPaidLabel: string;
@@ -49,6 +51,34 @@ function greetingSaoPaulo(now = new Date()): string {
   if (hour < 12) return "Bom dia";
   if (hour < 18) return "Boa tarde";
   return "Boa noite";
+}
+
+function currentTimeSaoPaulo(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const hour = parts.find((part) => part.type === "hour")?.value ?? "00";
+  const minute = parts.find((part) => part.type === "minute")?.value ?? "00";
+  return `${hour}:${minute}`;
+}
+
+function findNextSlot(
+  timeline: DayOverviewSlot[],
+  date: string,
+  today: string,
+  nowTime: string,
+): DayOverviewSlot | null {
+  if (date < today) return null;
+  return (
+    timeline.find(
+      (slot) =>
+        (slot.status === "confirmed" || slot.status === "pending_deposit") &&
+        (date > today || slot.startTime >= nowTime),
+    ) ?? null
+  );
 }
 
 function seasonPhase(today: string): DonoSeasonPhase {
@@ -78,8 +108,10 @@ export function resolveDonoDate(raw: string | undefined, today = todayIsoSaoPaul
   if (raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) && raw >= OPERATION.startDate && raw <= OPERATION.endDate) {
     return raw;
   }
-  if (today >= OPERATION.startDate && today <= OPERATION.endDate && isOperationOpenDate(today)) {
-    return today;
+  if (today >= OPERATION.startDate && today <= OPERATION.endDate) {
+    if (isOperationOpenDate(today)) return today;
+    const nextOpen = listSeasonDates().find((d) => d > today && isOperationOpenDate(d));
+    return nextOpen ?? today;
   }
   if (today > OPERATION.endDate) return OPERATION.endDate;
   return OPERATION.startDate;
@@ -88,6 +120,7 @@ export function resolveDonoDate(raw: string | undefined, today = todayIsoSaoPaul
 export function buildDonoSnapshot(date: string, now = new Date()): DonoSnapshot {
   const today = todayIsoSaoPaulo(now);
   const day = buildDayOverview(date);
+  const nextSlot = findNextSlot(day.timeline, date, today, currentTimeSaoPaulo(now));
   const reservations = listReservations();
   const active = reservations.filter((reservation) => reservation.status !== "cancelled");
   const activeIds = new Set(active.map((reservation) => reservation.id));
@@ -126,8 +159,10 @@ export function buildDonoSnapshot(date: string, now = new Date()): DonoSnapshot 
     greeting: greetingSaoPaulo(now),
     today,
     date,
+    isClosed: !isOperationOpenDate(date),
     phase: seasonPhase(today),
     day,
+    nextSlot,
     seasonClients: active.length,
     seasonPaidCents,
     seasonPaidLabel: formatBRL(seasonPaidCents),

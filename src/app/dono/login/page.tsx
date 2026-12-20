@@ -6,6 +6,12 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function loginErrorMessage(erro: string | undefined): string | null {
+  if (erro === "config") return "Defina DONO_PASSWORD no Vercel para liberar o painel.";
+  if (erro) return "Login ou senha incorretos. Tente de novo.";
+  return null;
+}
+
 export default async function DonoLoginPage({
   searchParams,
 }: {
@@ -16,7 +22,7 @@ export default async function DonoLoginPage({
   }
 
   const params = await searchParams;
-  const erro = firstParam(params.erro);
+  const loginError = loginErrorMessage(firstParam(params.erro));
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10">
@@ -28,9 +34,9 @@ export default async function DonoLoginPage({
         Entre para ver como está o salão — o dia, a equipe e a temporada.
       </p>
 
-      {erro ? (
+      {loginError ? (
         <p className="mt-4 rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
-          Login ou senha incorretos. Tente de novo.
+          {loginError}
         </p>
       ) : null}
 
