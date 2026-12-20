@@ -23,7 +23,7 @@ export default async function DonoLoginPage({
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-olive">
         ROM Carneiros
       </p>
-      <h1 className="mt-2 font-display text-4xl font-semibold text-ink">Olá, Henrique</h1>
+      <h1 className="mt-2 font-display text-4xl font-semibold text-ink">Olá</h1>
       <p className="mt-2 text-sm text-ink/60">
         Entre para ver como está o salão — o dia, a equipe e a temporada.
       </p>

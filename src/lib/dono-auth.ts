@@ -3,16 +3,40 @@ import { cookies } from "next/headers";
 
 export const DONO_COOKIE = "rom_dono";
 
-const SESSION_CONTEXT = "rom-carneiros-dono-session";
-const DEFAULT_LOGIN = "henrique";
-const DEFAULT_PASSWORD = "12345678";
+export type DonoUserId = "henrique" | "romeu";
 
-function donoLogin(): string {
-  return (process.env.DONO_LOGIN?.trim() || DEFAULT_LOGIN).toLowerCase();
+export type DonoUser = {
+  id: DonoUserId;
+  name: string;
+};
+
+type DonoAccount = DonoUser & {
+  login: string;
+  password: string;
+};
+
+const SESSION_CONTEXT = "rom-carneiros-dono-session";
+
+function henriqueAccount(): DonoAccount {
+  return {
+    id: "henrique",
+    name: "Henrique",
+    login: (process.env.DONO_LOGIN?.trim() || "henrique").toLowerCase(),
+    password: process.env.DONO_PASSWORD?.trim() || "12345678",
+  };
 }
 
-function donoPassword(): string {
-  return process.env.DONO_PASSWORD?.trim() || DEFAULT_PASSWORD;
+function romeuAccount(): DonoAccount {
+  return {
+    id: "romeu",
+    name: "Romeu",
+    login: (process.env.ROMEU_LOGIN?.trim() || "romeu").toLowerCase(),
+    password: process.env.ROMEU_PASSWORD?.trim() || "87654321",
+  };
+}
+
+function accounts(): DonoAccount[] {
+  return [henriqueAccount(), romeuAccount()];
 }
 
 function digest(value: string): Buffer {
@@ -23,26 +47,56 @@ function safeEqual(left: string, right: string): boolean {
   return timingSafeEqual(digest(left), digest(right));
 }
 
-export function credentialsMatch(login: string, password: string): boolean {
-  const loginOk = safeEqual(login.trim().toLowerCase(), donoLogin());
-  const passwordOk = safeEqual(password, donoPassword());
-  return loginOk && passwordOk;
+function accountById(id: string): DonoAccount | undefined {
+  return accounts().find((account) => account.id === id);
 }
 
-export function donoSessionToken(): string {
-  return createHmac("sha256", donoPassword()).update(SESSION_CONTEXT).digest("hex");
+function sessionTokenFor(account: DonoAccount): string {
+  return createHmac("sha256", account.password)
+    .update(`${SESSION_CONTEXT}:${account.id}`)
+    .digest("hex");
 }
 
-export function donoSessionMatches(value: string | undefined): boolean {
-  if (!value) return false;
-  const expected = donoSessionToken();
-  const left = Buffer.from(value);
+export function authenticateDono(login: string, password: string): DonoUser | null {
+  const normalized = login.trim().toLowerCase();
+  for (const account of accounts()) {
+    const loginOk = safeEqual(normalized, account.login);
+    const passwordOk = safeEqual(password, account.password);
+    if (loginOk && passwordOk) {
+      return { id: account.id, name: account.name };
+    }
+  }
+  return null;
+}
+
+export function donoSessionValue(user: DonoUser): string {
+  const account = accountById(user.id);
+  if (!account) return "";
+  return `${account.id}.${sessionTokenFor(account)}`;
+}
+
+export function parseDonoSession(raw: string | undefined): DonoUser | null {
+  if (!raw) return null;
+  const dot = raw.indexOf(".");
+  if (dot <= 0) return null;
+  const id = raw.slice(0, dot);
+  const token = raw.slice(dot + 1);
+  const account = accountById(id);
+  if (!account || !token) return null;
+
+  const expected = sessionTokenFor(account);
+  const left = Buffer.from(token);
   const right = Buffer.from(expected);
-  if (left.length !== right.length) return false;
-  return timingSafeEqual(left, right);
+  if (left.length !== right.length) return null;
+  if (!timingSafeEqual(left, right)) return null;
+  return { id: account.id, name: account.name };
+}
+
+export async function getDonoSession(): Promise<DonoUser | null> {
+  const jar = await cookies();
+  return parseDonoSession(jar.get(DONO_COOKIE)?.value);
 }
 
 export async function hasDonoSession(): Promise<boolean> {
-  const jar = await cookies();
-  return donoSessionMatches(jar.get(DONO_COOKIE)?.value);
+  return (await getDonoSession()) != null;
 }

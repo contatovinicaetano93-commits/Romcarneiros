@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import { signOutDono } from "@/app/dono/actions";
 import { OPERATION } from "@/lib/constants";
+import { getDonoSession } from "@/lib/dono-auth";
 import { buildDonoSnapshot, resolveDonoDate } from "@/lib/dono-overview";
 import { formatBRL, formatDate } from "@/lib/format";
 import { ensureStoreReady } from "@/lib/store";
@@ -49,6 +51,8 @@ export default async function DonoHomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await ensureStoreReady();
+  const user = await getDonoSession();
+  if (!user) redirect("/dono/login");
   const params = await searchParams;
   const date = resolveDonoDate(firstParam(params.dia));
   const snapshot = buildDonoSnapshot(date);
@@ -65,7 +69,7 @@ export default async function DonoHomePage({
             ROM Carneiros
           </p>
           <h1 className="mt-1 font-display text-4xl font-semibold text-ink">
-            {snapshot.greeting}, Henrique
+            {snapshot.greeting}, {user.name}
           </h1>
           <p className="mt-2 text-base text-ink/65">{seasonLine(snapshot)}</p>
         </div>
