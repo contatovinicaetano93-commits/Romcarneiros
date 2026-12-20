@@ -17,26 +17,32 @@ type DonoAccount = DonoUser & {
 
 const SESSION_CONTEXT = "rom-carneiros-dono-session";
 
-function henriqueAccount(): DonoAccount {
+function henriqueAccount(): DonoAccount | null {
+  const password = process.env.DONO_PASSWORD?.trim();
+  if (!password) return null;
   return {
     id: "henrique",
     name: "Henrique",
     login: (process.env.DONO_LOGIN?.trim() || "henrique").toLowerCase(),
-    password: process.env.DONO_PASSWORD?.trim() || "12345678",
+    password,
   };
 }
 
-function romeuAccount(): DonoAccount {
+function romeuAccount(): DonoAccount | null {
+  const password = process.env.ROMEU_PASSWORD?.trim();
+  if (!password) return null;
   return {
     id: "romeu",
     name: "Romeu",
     login: (process.env.ROMEU_LOGIN?.trim() || "romeu").toLowerCase(),
-    password: process.env.ROMEU_PASSWORD?.trim() || "87654321",
+    password,
   };
 }
 
 function accounts(): DonoAccount[] {
-  return [henriqueAccount(), romeuAccount()];
+  return [henriqueAccount(), romeuAccount()].filter(
+    (account): account is DonoAccount => account !== null
+  );
 }
 
 function digest(value: string): Buffer {
