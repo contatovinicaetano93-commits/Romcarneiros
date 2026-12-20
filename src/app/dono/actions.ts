@@ -2,18 +2,19 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { credentialsMatch, DONO_COOKIE, donoSessionToken } from "@/lib/dono-auth";
+import { authenticateDono, DONO_COOKIE, donoSessionValue } from "@/lib/dono-auth";
 
 export async function signInDono(formData: FormData) {
   const login = String(formData.get("login") ?? "");
   const password = String(formData.get("password") ?? "");
+  const user = authenticateDono(login, password);
 
-  if (!credentialsMatch(login, password)) {
+  if (!user) {
     redirect("/dono/login?erro=1");
   }
 
   const jar = await cookies();
-  jar.set(DONO_COOKIE, donoSessionToken(), {
+  jar.set(DONO_COOKIE, donoSessionValue(user), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

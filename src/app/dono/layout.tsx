@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Henrique",
+  title: "Painel",
   robots: { index: false, follow: false },
 };
 
