@@ -3,6 +3,7 @@ import { assertBookableServiceIds, getServiceById } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { createCharge, depositExternalReference } from "@/lib/payments";
+import { isUnpaidDepositExpired } from "@/lib/payments/expire-deposit";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
 import {
@@ -337,6 +338,14 @@ export async function loadEncaixeCharge(reservationId: string): Promise<CreateEn
     ? findLedgerByExternalReference(reservation.depositExternalReference)
     : undefined;
 
+  if (ledger?.channel === "paypal") {
+    return {
+      ok: false,
+      error: "Este sinal é PayPal. Espere a confirmação do pagamento.",
+      status: 409,
+    };
+  }
+
   if (ledger?.channel === "pix_conta" || reservation.depositPaymentUrl) {
     let paymentUrl = reservation.depositPaymentUrl ?? null;
     if (!paymentUrl && reservation.depositExternalReference) {
@@ -361,7 +370,15 @@ export async function loadEncaixeCharge(reservationId: string): Promise<CreateEn
     };
   }
 
-  return { ok: true, reservation, view: viewFromReservation(reservation, "machine", null) };
+  if (ledger?.channel === "card_machine" || ledger?.channel === "pix_rede") {
+    return { ok: true, reservation, view: viewFromReservation(reservation, "machine", null) };
+  }
+
+  return {
+    ok: false,
+    error: "Esta ficha não está aguardando cobrança na maquininha.",
+    status: 409,
+  };
 }
 
 export async function confirmEncaixeMachinePayment(input: {
@@ -399,16 +416,33 @@ export async function confirmEncaixeMachinePayment(input: {
   if (!ledger || ledger.kind !== "sinal") {
     return { ok: false, error: "Lançamento do sinal não encontrado.", status: 404 };
   }
-  if (ledger.channel === "pix_conta") {
+  if (ledger.channel === "pix_conta" || ledger.channel === "paypal") {
     return {
       ok: false,
-      error: "Este sinal é PIX. Espere o pagamento ou reenvie o código no WhatsApp.",
+      error:
+        ledger.channel === "paypal"
+          ? "Este sinal é PayPal. Espere a confirmação do pagamento."
+          : "Este sinal é PIX. Espere o pagamento ou reenvie o código no WhatsApp.",
+      status: 409,
+    };
+  }
+  if (ledger.channel !== "card_machine" && ledger.channel !== "pix_rede") {
+    return { ok: false, error: "Esta ficha não pode ser baixada na maquininha.", status: 409 };
+  }
+  if (ledger.status !== "paid" && isUnpaidDepositExpired(reservation)) {
+    return {
+      ok: false,
+      error: "O prazo deste encaixe acabou. Faça o encaixe de novo se o horário ainda estiver livre.",
       status: 409,
     };
   }
   if (ledger.status === "paid") {
     await updateReservation(reservation.id, { status: "confirmed" });
+    if (reservation.totalCents != null) {
+      await ensureRestanteEntry(reservation.id, reservation.totalCents, reservation.depositCents);
+    }
     const refreshed = getReservation(reservation.id) ?? reservation;
+    revalidateOps();
     return { ok: true, reservation: refreshed, view: viewFromReservation(refreshed, "paid", null) };
   }
 

@@ -2,7 +2,9 @@
 export function clientWhatsappUrl(phone: string, text: string): string | null {
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 10) return null;
-  const e164 = digits.startsWith("55") ? digits : `55${digits}`;
+  // 12–13 dígitos com 55 já trazem o DDI. 10–11 dígitos são DDD + número,
+  // inclusive DDD 55, e ainda precisam do código do país.
+  const e164 = digits.length >= 12 && digits.startsWith("55") ? digits : `55${digits}`;
   return `https://wa.me/${e164}?text=${encodeURIComponent(text)}`;
 }
 

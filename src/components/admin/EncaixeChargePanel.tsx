@@ -31,10 +31,8 @@ export function EncaixeChargePanel({ view, onClose, onPaid }: EncaixeChargePanel
   useEffect(() => {
     if (current.mode !== "pix" || current.confirmed) return;
     let cancelled = false;
-    let attempts = 0;
 
     async function poll() {
-      attempts += 1;
       try {
         const response = await fetch(`/api/reservations/${current.reservationId}/deposit-status`, {
           cache: "no-store",
@@ -55,7 +53,7 @@ export function EncaixeChargePanel({ view, onClose, onPaid }: EncaixeChargePanel
       } catch {
         // Continua tentando — falha de rede temporária.
       }
-      if (!cancelled && attempts < 120) {
+      if (!cancelled) {
         window.setTimeout(poll, 2500);
       }
     }
