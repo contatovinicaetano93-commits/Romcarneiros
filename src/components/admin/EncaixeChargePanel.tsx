@@ -199,7 +199,7 @@ export function EncaixeChargePanel({ view, onClose, onPaid }: EncaixeChargePanel
         {current.mode === "machine" ? (
           <div className="space-y-3">
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-ink">
-              Mostre a maquininha Rede e cobre este valor. Só confirme depois que a máquina aprovar.
+              Mostre a maquininha Rede e cobre este valor. Só confirme depois que a máquina aprovar. Se a cliente desistir, feche e cancele a ficha em Reservas.
             </p>
             <p className="text-center text-3xl font-semibold text-ink">{amountLabel}</p>
             <div className="grid gap-2">

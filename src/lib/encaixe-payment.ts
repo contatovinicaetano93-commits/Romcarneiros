@@ -3,7 +3,6 @@ import { assertBookableServiceIds, getServiceById } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { createCharge, depositExternalReference } from "@/lib/payments";
-import { isUnpaidDepositExpired } from "@/lib/payments/expire-deposit";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
 import {
@@ -98,6 +97,9 @@ async function prepareHold(input: CreateEncaixeInput): Promise<
 
   if (!customerName || !customerPhone) {
     return { ok: false, error: "Informe nome e WhatsApp da cliente.", status: 400 };
+  }
+  if (customerPhone.replace(/\D/g, "").length < 10) {
+    return { ok: false, error: "WhatsApp incompleto. Coloque DDD e o número.", status: 400 };
   }
   if (serviceIds.length === 0) {
     return { ok: false, error: "Escolha o serviço.", status: 400 };
@@ -209,29 +211,11 @@ async function createPixEncaixe(input: CreateEncaixeInput): Promise<CreateEncaix
   const firstHold = await holdSlot(prepared);
   if (!firstHold.ok) return firstHold;
 
-  const externalReference = depositExternalReference(prepared.reservationId);
-  const charge = await createCharge({
-    reservationId: prepared.reservationId,
-    kind: "sinal",
-    channel: "pix_conta",
-    amountCents: prepared.depositCents,
-    customerName: prepared.customerName,
-    customerPhone: prepared.customerPhone,
-    externalReference,
-  });
-
-  if (!charge.live || !charge.paymentUrl) {
-    return {
-      ok: false,
-      error: "Não foi possível gerar o PIX agora. Tente de novo ou cobre na maquininha.",
-      status: 502,
-    };
-  }
-
   const slotRecheck = await holdSlot(prepared);
   if (!slotRecheck.ok) return slotRecheck;
 
   const now = new Date().toISOString();
+  const externalReference = depositExternalReference(prepared.reservationId);
   const reservation: Reservation = {
     id: prepared.reservationId,
     customerName: prepared.customerName,
@@ -243,14 +227,16 @@ async function createPixEncaixe(input: CreateEncaixeInput): Promise<CreateEncaix
     depositCents: prepared.depositCents,
     totalCents: prepared.totalCents,
     depositExternalReference: externalReference,
-    depositPaymentUrl: charge.paymentUrl,
     assignments: slotRecheck.assignments,
     notes: "Encaixe — sinal PIX, aguardando pagamento",
     createdAt: now,
   };
 
+  // Segura o horário e o lançamento antes de criar o PIX. Se a cobrança
+  // falhar, cancela a ficha para o horário não ficar preso e para um PIX
+  // pago não cair sem reserva.
   await addReservation(reservation);
-  await addLedgerEntry({
+  const ledger = await addLedgerEntry({
     id: `led_${Date.now()}_sinal`,
     reservationId: reservation.id,
     kind: "sinal",
@@ -258,18 +244,45 @@ async function createPixEncaixe(input: CreateEncaixeInput): Promise<CreateEncaix
     status: "pending",
     amountCents: prepared.depositCents,
     externalReference,
-    providerPaymentId: charge.providerPaymentId,
+    providerPaymentId: null,
     nsu: null,
     paidAt: null,
     reconciledAt: null,
     createdAt: now,
   });
 
+  const charge = await createCharge({
+    reservationId: prepared.reservationId,
+    kind: "sinal",
+    channel: "pix_conta",
+    amountCents: prepared.depositCents,
+    customerName: prepared.customerName,
+    customerPhone: prepared.customerPhone,
+    externalReference,
+  });
+
+  if (!charge.live || !charge.paymentUrl) {
+    await updateReservation(reservation.id, { status: "cancelled" });
+    await updateLedgerStatus(ledger.id, "cancelled");
+    revalidateOps();
+    return {
+      ok: false,
+      error: "Não foi possível gerar o PIX agora. Tente de novo ou cobre na maquininha.",
+      status: 502,
+    };
+  }
+
+  await updateReservation(reservation.id, { depositPaymentUrl: charge.paymentUrl });
+  await updateLedgerStatus(ledger.id, "pending", {
+    providerPaymentId: charge.providerPaymentId,
+  });
+
+  const saved = getReservation(reservation.id) ?? reservation;
   revalidateOps();
   return {
     ok: true,
-    reservation,
-    view: viewFromReservation(reservation, "pix", charge.paymentUrl),
+    reservation: saved,
+    view: viewFromReservation(saved, "pix", charge.paymentUrl),
   };
 }
 
@@ -428,13 +441,6 @@ export async function confirmEncaixeMachinePayment(input: {
   }
   if (ledger.channel !== "card_machine" && ledger.channel !== "pix_rede") {
     return { ok: false, error: "Esta ficha não pode ser baixada na maquininha.", status: 409 };
-  }
-  if (ledger.status !== "paid" && isUnpaidDepositExpired(reservation)) {
-    return {
-      ok: false,
-      error: "O prazo deste encaixe acabou. Faça o encaixe de novo se o horário ainda estiver livre.",
-      status: 409,
-    };
   }
   if (ledger.status === "paid") {
     await updateReservation(reservation.id, { status: "confirmed" });

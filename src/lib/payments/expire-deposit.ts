@@ -31,11 +31,13 @@ export function isUnpaidDepositExpired(
   const ledger = reservation.depositExternalReference
     ? findLedgerByExternalReference(reservation.depositExternalReference)
     : undefined;
-  // Maquininha é cobrada no balcão: não usa a janela de 1h do PIX.
-  const windowMs =
-    ledger?.channel === "card_machine" || ledger?.channel === "pix_rede"
-      ? PENDING_DEPOSIT_HOLD_MS
-      : Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
+  // Maquininha não expira sozinha: a Amanda confirma depois que a máquina
+  // aprova, ou cancela se a cliente desistir. Senão um sinal já cobrado
+  // poderia perder o horário.
+  if (ledger?.channel === "card_machine" || ledger?.channel === "pix_rede") {
+    return false;
+  }
+  const windowMs = Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
   return nowMs - created >= windowMs;
 }
 
