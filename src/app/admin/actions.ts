@@ -380,8 +380,12 @@ export async function createWalkInReservationAction(formData: FormData) {
   await ensureStoreReady();
 
   const nextRaw = String(formData.get("next") ?? "/admin/caixa").trim();
+  const [nextPath, nextQuery] = nextRaw.split("?");
+  const dia = new URLSearchParams(nextQuery ?? "").get("dia");
+  const nextBase =
+    nextPath.startsWith("/admin/") || nextPath === "/admin" ? nextPath : "/admin/caixa";
   const next =
-    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw.split("?")[0] : "/admin/caixa";
+    dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? `${nextBase}?dia=${dia}` : nextBase;
 
   const customerName = String(formData.get("customerName") ?? "");
   const customerPhone = String(formData.get("customerPhone") ?? "");
@@ -413,13 +417,15 @@ export async function createWalkInReservationAction(formData: FormData) {
     const value = Number(normalized);
     if (!Number.isFinite(value) || value <= 0) {
       redirect(
-        `${next}?walkin=erro&msg=${encodeURIComponent(
+        `${next}${next.includes("?") ? "&" : "?"}walkin=erro&msg=${encodeURIComponent(
           paymentMode === "integral" ? "Valor total inválido" : "Valor do sinal inválido",
         )}`,
       );
     }
     amountCentsOverride = Math.round(value * 100);
   }
+
+  const nextJoin = next.includes("?") ? "&" : "?";
 
   /** preferredPro = "svc_escova:pro_alex_mello" (um por preferência). */
   const professionalByService: Record<string, string> = {};
@@ -448,7 +454,7 @@ export async function createWalkInReservationAction(formData: FormData) {
   });
 
   if (!result.ok) {
-    redirect(`${next}?walkin=erro&msg=${encodeURIComponent(result.error)}`);
+    redirect(`${next}${nextJoin}walkin=erro&msg=${encodeURIComponent(result.error)}`);
   }
 
   revalidatePath("/admin/caixa");
@@ -459,7 +465,7 @@ export async function createWalkInReservationAction(formData: FormData) {
   revalidatePath("/admin/profissionais");
 
   redirect(
-    `${next}?walkin=ok&modo=${result.paymentMode}&cliente=${encodeURIComponent(result.reservation.customerName)}&res=${encodeURIComponent(result.reservation.id)}`,
+    `${next}${nextJoin}walkin=ok&modo=${result.paymentMode}&cliente=${encodeURIComponent(result.reservation.customerName)}&res=${encodeURIComponent(result.reservation.id)}`,
   );
 }
 

@@ -1,0 +1,172 @@
+import { getServiceById } from "@/lib/catalog";
+import { OPERATION, isOperationOpenDate } from "@/lib/constants";
+import { formatDate } from "@/lib/format";
+import { buildReservationDetail } from "@/lib/reservation-detail";
+import {
+  resolveReservationAssignments,
+  reservationHoldsSlot,
+  SLOT_STEP_MINUTES,
+} from "@/lib/scheduling";
+import {
+  formatMinutesToTime,
+  intervalsOverlap,
+  parseTimeToMinutes,
+} from "@/lib/service-windows";
+import { FALLBACK_CHAIR_ID, listProfessionals } from "@/lib/professionals";
+import type { Reservation, ReservationStatus } from "@/lib/types";
+
+export type OpsBoardCard = {
+  reservationId: string;
+  customerName: string;
+  customerPhone: string;
+  startTime: string;
+  endTime: string;
+  services: string;
+  status: ReservationStatus;
+  remainingLabel: string;
+  awaitingPayment: boolean;
+};
+
+export type OpsBoardCell =
+  | { kind: "free"; time: string }
+  | { kind: "busy"; time: string; card: OpsBoardCard; continues: boolean };
+
+export type OpsBoardColumn = {
+  professionalId: string;
+  name: string;
+  roleLabel: string;
+  freeSlots: number;
+  cells: OpsBoardCell[];
+};
+
+export type OpsDayBoard = {
+  date: string;
+  dateLabel: string;
+  slots: string[];
+  columns: OpsBoardColumn[];
+  reservationCount: number;
+  awaitingPaymentCount: number;
+  freeSlotCount: number;
+};
+
+export function operationDates(): string[] {
+  const dates: string[] = [];
+  const cursor = new Date(`${OPERATION.startDate}T12:00:00Z`);
+  const end = new Date(`${OPERATION.endDate}T12:00:00Z`);
+  while (cursor <= end) {
+    const iso = cursor.toISOString().slice(0, 10);
+    if (isOperationOpenDate(iso)) dates.push(iso);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+export function agendaSlots(): string[] {
+  const slots: string[] = [];
+  const start = OPERATION.openHour * 60;
+  const end = OPERATION.closeHour * 60;
+  for (let minutes = start; minutes < end; minutes += SLOT_STEP_MINUTES) {
+    slots.push(formatMinutesToTime(minutes));
+  }
+  return slots;
+}
+
+export function buildOpsDayBoard(date: string, reservations: Reservation[]): OpsDayBoard {
+  const dayReservations = reservations.filter(
+    (reservation) => reservation.date === date && reservationHoldsSlot(reservation),
+  );
+  const slots = agendaSlots();
+  const professionals = [
+    ...listProfessionals(),
+    {
+      id: FALLBACK_CHAIR_ID,
+      name: "Equipe",
+      roleLabel: "Sem profissional definido",
+    },
+  ];
+
+  const columns: OpsBoardColumn[] = professionals.map((professional) => {
+    const blocks: Array<{ start: number; end: number; card: OpsBoardCard }> = [];
+
+    for (const reservation of dayReservations) {
+      const resolved = resolveReservationAssignments(reservation, dayReservations);
+      const assignments =
+        resolved.length > 0
+          ? resolved
+          : [
+              {
+                serviceId: reservation.serviceIds[0] ?? "servico",
+                professionalId: FALLBACK_CHAIR_ID,
+                startTime: reservation.startTime,
+                endTime:
+                  buildReservationDetail(reservation, dayReservations).endTime ??
+                  reservation.startTime,
+              },
+            ];
+      const detail = buildReservationDetail(reservation, dayReservations);
+      for (const assignment of assignments) {
+        if (assignment.professionalId !== professional.id) continue;
+        const start = parseTimeToMinutes(assignment.startTime);
+        const end = parseTimeToMinutes(assignment.endTime);
+        if (start == null || end == null) continue;
+        const serviceName = getServiceById(assignment.serviceId)?.name ?? assignment.serviceId;
+        blocks.push({
+          start,
+          end,
+          card: {
+            reservationId: reservation.id,
+            customerName: reservation.customerName,
+            customerPhone: reservation.customerPhone,
+            startTime: assignment.startTime,
+            endTime: assignment.endTime,
+            services: serviceName,
+            status: reservation.status,
+            remainingLabel: detail.money.remainingLabel,
+            awaitingPayment: reservation.status === "pending_deposit",
+          },
+        });
+      }
+    }
+
+    const cells: OpsBoardCell[] = slots.map((time) => {
+      const slotStart = parseTimeToMinutes(time) ?? 0;
+      const slotEnd = slotStart + SLOT_STEP_MINUTES;
+      const hit = blocks.find((block) =>
+        intervalsOverlap(slotStart, slotEnd, block.start, block.end),
+      );
+      if (!hit) return { kind: "free", time };
+      return {
+        kind: "busy",
+        time,
+        card: hit.card,
+        continues: hit.start < slotStart,
+      };
+    });
+
+    return {
+      professionalId: professional.id,
+      name: professional.name,
+      roleLabel: professional.roleLabel,
+      freeSlots: cells.filter((cell) => cell.kind === "free").length,
+      cells,
+    };
+  });
+
+  const visibleColumns = columns.filter(
+    (column) =>
+      column.professionalId !== FALLBACK_CHAIR_ID ||
+      column.cells.some((cell) => cell.kind === "busy"),
+  );
+
+  return {
+    date,
+    dateLabel: formatDate(date),
+    slots,
+    columns: visibleColumns,
+    reservationCount: dayReservations.length,
+    awaitingPaymentCount: dayReservations.filter(
+      (reservation) => reservation.status === "pending_deposit",
+    ).length,
+    freeSlotCount: visibleColumns.reduce((sum, column) => sum + column.freeSlots, 0),
+  };
+}

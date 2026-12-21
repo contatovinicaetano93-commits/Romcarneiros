@@ -1,15 +1,25 @@
 import Link from "next/link";
-import { AgendaBoard } from "@/components/admin/AgendaBoard";
+import { OpsKanbanBoard } from "@/components/admin/OpsKanbanBoard";
 import { PageHeader } from "@/components/admin/PageHeader";
-import { OPERATION } from "@/lib/constants";
+import { OPERATION, isOperationOpenDate, priceMultiplierForDate } from "@/lib/constants";
+import { formatBRL, formatDate } from "@/lib/format";
+import { buildOpsDayBoard, operationDates } from "@/lib/ops-board";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
-import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/store";
-import type { LedgerEntry } from "@/lib/types";
+import { listPricedServices } from "@/lib/pricing";
+import { professionalIdsForService } from "@/lib/professionals";
+import { ensureStoreReady, listReservations } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
+}
+
+function resolveBoardDate(raw: string | undefined): string {
+  if (raw && isOperationOpenDate(raw)) return raw;
+  const today = todayIsoSaoPaulo();
+  if (isOperationOpenDate(today)) return today;
+  return OPERATION.startDate;
 }
 
 export default async function AdminAgendaPage({
@@ -21,44 +31,66 @@ export default async function AdminAgendaPage({
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
   const cancelar = firstParam(params.cancelar);
+  const walkin = firstParam(params.walkin);
   const flashCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
+  const date = resolveBoardDate(firstParam(params.dia));
 
-  const reservations = listReservations().filter(
-    (r) => r.status !== "cancelled" && r.status !== "no_show",
-  );
-
-  const pendingByReservationId = new Map<string, LedgerEntry>();
-  for (const reservation of reservations) {
-    const pending = findPendingRestante(reservation.id);
-    if (pending) pendingByReservationId.set(reservation.id, pending);
-  }
-
-  const printDay = todayIsoSaoPaulo();
+  const reservations = listReservations();
+  const board = buildOpsDayBoard(date, reservations);
+  const dates = operationDates().map((iso) => ({ iso, label: formatDate(iso) }));
+  const multiplier = priceMultiplierForDate(date);
+  const services = listPricedServices({ activeOnly: true }).map((service) => ({
+    id: service.id,
+    name: service.name,
+    durationMinutes: service.durationMinutes ?? 60,
+    priceCents:
+      service.priceCents == null ? null : Math.round(service.priceCents * multiplier),
+    priceLabel: formatBRL(
+      service.priceCents == null ? null : Math.round(service.priceCents * multiplier),
+    ),
+    professionalIds: professionalIdsForService(service.id),
+  }));
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Chão de loja"
-        title="Agenda"
-        description={`Horários das ${OPERATION.openHour}h às ${OPERATION.closeHour}h. Toque no card para ver serviços, profissional e restante. Após cobrar na Rede, use PIX Rede ou Cartão — ou vá em Caixa.`}
+        title="Agenda do dia"
+        description="Veja quem está em cada cadeira. Horário livre tem o botão Encaixar. Amarelo ainda não pagou: não atender."
       />
 
       <div className="flex flex-wrap gap-2">
         <Link
-          href={`/admin/imprimir?dia=${printDay}&modo=preenchida`}
-          className="rounded-full border border-ink/15 bg-foam px-4 py-2 text-sm font-medium text-ink transition hover:border-olive/40"
+          href={`/admin/imprimir?dia=${date}&modo=preenchida`}
+          className="rounded-full border border-ink/15 bg-foam px-4 py-2 text-sm font-medium text-ink"
         >
-          Imprimir dia (sistema)
+          Imprimir este dia
         </Link>
         <Link
-          href={`/admin/imprimir?dia=${printDay}&modo=branco`}
-          className="rounded-full border border-ink/15 bg-mist px-4 py-2 text-sm font-medium text-ink/80 transition hover:border-olive/40"
+          href="/admin/reservas"
+          className="rounded-full border border-ink/15 bg-mist px-4 py-2 text-sm font-medium text-ink"
         >
-          Imprimir grade em branco
+          Ver reservas por etapa
         </Link>
       </div>
 
+      {multiplier > 1 ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-ink">
+          Em 31/12 os serviços têm acréscimo de 20%. O encaixe já mostra o valor com esse acréscimo.
+        </p>
+      ) : null}
+
+      {walkin === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Encaixe feito{flashCliente ? ` para ${flashCliente}` : ""}. A ficha já aparece na agenda.
+        </p>
+      ) : null}
+      {walkin === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível encaixar. Escolha outro horário livre."}
+        </p>
+      ) : null}
       {baixa === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
           Restante baixado. A reserva foi marcada como concluída.
@@ -80,9 +112,11 @@ export default async function AdminAgendaPage({
         </p>
       ) : null}
 
-      <AgendaBoard
-        reservations={reservations}
-        pendingByReservationId={pendingByReservationId}
+      <OpsKanbanBoard
+        board={board}
+        dates={dates}
+        services={services}
+        nextPath={`/admin/agenda?dia=${date}`}
       />
     </div>
   );
