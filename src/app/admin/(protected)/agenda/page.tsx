@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { OpsKanbanBoard } from "@/components/admin/OpsKanbanBoard";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { OPERATION, isOperationOpenDate, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
 import { buildOpsDayBoard, operationDates } from "@/lib/ops-board";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { listPricedServices } from "@/lib/pricing";
 import { professionalIdsForService } from "@/lib/professionals";
 import { ensureStoreReady, listReservations } from "@/lib/store";
-import { OPERATION, isOperationOpenDate } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -39,11 +39,16 @@ export default async function AdminAgendaPage({
   const reservations = listReservations();
   const board = buildOpsDayBoard(date, reservations);
   const dates = operationDates().map((iso) => ({ iso, label: formatDate(iso) }));
+  const multiplier = priceMultiplierForDate(date);
   const services = listPricedServices({ activeOnly: true }).map((service) => ({
     id: service.id,
     name: service.name,
     durationMinutes: service.durationMinutes ?? 60,
-    priceLabel: formatBRL(service.priceCents),
+    priceCents:
+      service.priceCents == null ? null : Math.round(service.priceCents * multiplier),
+    priceLabel: formatBRL(
+      service.priceCents == null ? null : Math.round(service.priceCents * multiplier),
+    ),
     professionalIds: professionalIdsForService(service.id),
   }));
 
@@ -69,6 +74,12 @@ export default async function AdminAgendaPage({
           Ver reservas por etapa
         </Link>
       </div>
+
+      {multiplier > 1 ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-ink">
+          Em 31/12 os serviços têm acréscimo de 20%. O encaixe já mostra o valor com esse acréscimo.
+        </p>
+      ) : null}
 
       {walkin === "ok" ? (
         <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">

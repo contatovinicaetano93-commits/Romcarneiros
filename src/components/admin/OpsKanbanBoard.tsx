@@ -41,7 +41,7 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
         {dates.map((date) => (
           <Link
             key={date.iso}
-            href={`${nextPath}?dia=${date.iso}`}
+            href={`/admin/agenda?dia=${date.iso}`}
             className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${
               date.iso === board.date
                 ? "bg-olive text-foam"
