@@ -75,7 +75,7 @@ export async function GET(_request: Request, context: RouteContext) {
         paidAt,
         externalReference: reservation.depositExternalReference ?? null,
       },
-      confirmed: status === "paid" || refreshed?.status === "confirmed",
+      confirmed: status === "paid" && refreshed?.status === "confirmed",
       expired:
         Boolean(refreshed?.status === "cancelled") &&
         status !== "paid" &&

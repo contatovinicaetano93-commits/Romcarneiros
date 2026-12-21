@@ -153,8 +153,17 @@ export default async function ReservasPage({
   const msg = firstParam(params.msg);
   const reservations = listReservations();
 
-  const active = reservations.filter((reservation) => reservation.status !== "cancelled");
+  const awaitingPix = reservations.filter(
+    (reservation) => reservation.status === "pending_deposit",
+  );
+  const active = reservations.filter(
+    (reservation) =>
+      reservation.status === "confirmed" ||
+      reservation.status === "completed" ||
+      reservation.status === "no_show",
+  );
   const cancelled = reservations.filter((reservation) => reservation.status === "cancelled");
+  const awaitingByDay = groupByDate(awaitingPix);
   const activeByDay = groupByDate(active);
   const cancelledByDay = groupByDate(cancelled);
 
@@ -195,6 +204,25 @@ export default async function ReservasPage({
       </p>
 
       <div className="mt-6 space-y-10">
+        {awaitingPix.length > 0 ? (
+          <section className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+            <div>
+              <h2 className="font-sans text-lg font-semibold text-ink">Aguardando PIX</h2>
+              <p className="mt-1 text-sm text-ink/60">
+                Ainda não pagaram o sinal. Não estão confirmadas — o horário cai se o PIX expirar.
+              </p>
+            </div>
+            <DayGroups
+              groups={awaitingByDay}
+              empty={
+                <p className="rounded-2xl border border-ink/10 bg-foam px-4 py-6 text-sm text-ink/50">
+                  Nenhuma aguardando.
+                </p>
+              }
+            />
+          </section>
+        ) : null}
+
         <DayGroups
           groups={activeByDay}
           empty={

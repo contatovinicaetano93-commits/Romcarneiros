@@ -37,11 +37,11 @@ export type EmergencyDaySheet = {
 
 function isFloorStatus(status: ReservationStatus): boolean {
   switch (status) {
-    case "pending_deposit":
     case "confirmed":
     case "completed":
     case "no_show":
       return true;
+    case "pending_deposit":
     case "cancelled":
       return false;
     default: {

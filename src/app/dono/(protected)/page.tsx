@@ -37,12 +37,11 @@ function seasonLine(snapshot: ReturnType<typeof buildDonoSnapshot>): string {
   }
 }
 
-function dayHeadline(snapshot: ReturnType<typeof buildDonoSnapshot>): string {
-  const { day } = snapshot;
-  if (day.reservationCount === 0) {
-    return `${formatDate(day.date)} ainda está livre.`;
+function dayHeadline(date: string, confirmedCount: number): string {
+  if (confirmedCount === 0) {
+    return `${formatDate(date)} ainda está livre.`;
   }
-  return `${formatDate(day.date)} · ${peopleLabel(day.reservationCount)}`;
+  return `${formatDate(date)} · ${peopleLabel(confirmedCount)}`;
 }
 
 export default async function DonoHomePage({
@@ -57,9 +56,11 @@ export default async function DonoHomePage({
   const date = resolveDonoDate(firstParam(params.dia));
   const snapshot = buildDonoSnapshot(date);
   const { day } = snapshot;
-  const nextSlot = day.timeline.find(
-    (slot) => slot.status === "confirmed" || slot.status === "pending_deposit",
+  const confirmedTimeline = day.timeline.filter(
+    (slot) => slot.status === "confirmed" || slot.status === "completed",
   );
+  const nextSlot = confirmedTimeline.find((slot) => slot.status === "confirmed");
+  const confirmedCount = confirmedTimeline.length;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 pb-16">
@@ -84,13 +85,13 @@ export default async function DonoHomePage({
       </header>
 
       <section className="mt-6 rounded-3xl bg-olive px-5 py-6 text-foam">
-        <p className="text-sm text-foam/75">{dayHeadline(snapshot)}</p>
+        <p className="text-sm text-foam/75">{dayHeadline(day.date, confirmedCount)}</p>
         <p className="mt-2 font-display text-3xl font-semibold leading-tight">
-          {day.reservationCount === 0
+          {confirmedCount === 0
             ? "Ninguém marcado neste dia"
             : `Já entrou ${day.paidLabel}`}
         </p>
-        {day.reservationCount > 0 ? (
+        {confirmedCount > 0 ? (
           <p className="mt-2 text-base text-foam/85">
             {day.pendingRestanteCents > 0
               ? `Ainda falta receber ${day.pendingRestanteLabel}`
@@ -103,7 +104,7 @@ export default async function DonoHomePage({
       <section className="mt-4 grid grid-cols-2 gap-3">
         <article className="rounded-2xl border border-ink/10 bg-foam px-4 py-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">Clientes</p>
-          <p className="mt-1 text-3xl font-bold text-ink">{day.reservationCount}</p>
+          <p className="mt-1 text-3xl font-bold text-ink">{confirmedCount}</p>
         </article>
         <article className="rounded-2xl border border-ink/10 bg-foam px-4 py-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">Já recebido</p>
@@ -157,13 +158,13 @@ export default async function DonoHomePage({
 
       <section className="mt-8">
         <h2 className="font-sans text-lg font-semibold text-ink">Quem vem neste dia</h2>
-        {day.timeline.length === 0 ? (
+        {confirmedTimeline.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-ink/10 bg-foam px-4 py-5 text-sm text-ink/55">
             Nenhum cliente marcado. A equipe está pronta.
           </p>
         ) : (
           <ul className="mt-3 space-y-2">
-            {day.timeline.map((slot) => (
+            {confirmedTimeline.map((slot) => (
               <li
                 key={slot.reservationId}
                 className="flex items-start justify-between gap-3 rounded-2xl border border-ink/10 bg-foam px-4 py-3"

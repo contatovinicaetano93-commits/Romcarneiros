@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { getProfessional } from "@/lib/professionals";
 import { listAgendaForProfessional } from "@/lib/professional-agenda";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { getProSession } from "@/lib/pro-auth";
 import { ensureStoreReady } from "@/lib/store";
 
@@ -16,6 +17,7 @@ export default async function ProAgendaPage({
   params: Promise<{ proId: string }>;
 }) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const { proId } = await params;
   const session = await getProSession();
   if (!session || session.proId !== proId) {
