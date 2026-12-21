@@ -1,4 +1,5 @@
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
+import { isUnpaidDepositExpired } from "@/lib/payments/expire-deposit";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import type { PayPalCaptureResult } from "@/lib/paypal/client";
 import {
@@ -8,7 +9,7 @@ import {
   type InternationalPayment,
 } from "@/lib/paypal/international-payments";
 import { normalizeUsdAmount } from "@/lib/paypal/money";
-import { assertSlotAvailable } from "@/lib/scheduling";
+import { assertSlotAvailable, reservationHoldsSlot } from "@/lib/scheduling";
 import {
   findLedgerByExternalReference,
   getReservation,
@@ -17,6 +18,31 @@ import {
   updateLedgerStatus,
   updateReservation,
 } from "@/lib/store";
+import type { Reservation, ServiceAssignment } from "@/lib/types";
+
+function preferredFromReservation(reservation: Reservation): Record<string, string> | undefined {
+  if (!reservation.assignments || reservation.assignments.length === 0) return undefined;
+  return Object.fromEntries(
+    reservation.assignments.map((assignment) => [assignment.serviceId, assignment.professionalId]),
+  );
+}
+
+export function checkPendingPayPalSlot(
+  reservation: Reservation,
+): { ok: true; assignments: ServiceAssignment[] } | { ok: false; error: string } {
+  if (isUnpaidDepositExpired(reservation) || !reservationHoldsSlot(reservation)) {
+    return { ok: false, error: "Prazo do horário expirou antes da confirmação." };
+  }
+  return assertSlotAvailable({
+    date: reservation.date,
+    startTime: reservation.startTime,
+    serviceIds: reservation.serviceIds,
+    reservations: listReservations(),
+    excludeReservationId: reservation.id,
+    drawKey: reservation.id,
+    preferredByService: preferredFromReservation(reservation),
+  });
+}
 
 async function cancelPendingPayPalLedger(reservationId: string): Promise<void> {
   for (const entry of listLedgerEntries()) {
@@ -35,65 +61,71 @@ async function confirmPaidReservation(
   const reservation = getReservation(payment.bookingId);
   if (!reservation) return { ok: false, error: "Reserva do pagamento não encontrada." };
 
-  if (reservation.status === "cancelled" || reservation.status === "no_show") {
-    const slot = assertSlotAvailable({
-      date: reservation.date,
-      startTime: reservation.startTime,
-      serviceIds: reservation.serviceIds,
-      reservations: listReservations(),
-      excludeReservationId: reservation.id,
-      drawKey: reservation.id,
-    });
-    if (!slot.ok) {
-      const notes = [reservation.notes, "PayPal pago sem horário livre — conferir estorno"]
-        .filter(Boolean)
-        .join(" — ");
-      await updateReservation(reservation.id, { notes });
-      return {
-        ok: false,
-        error: "O horário não está mais disponível. O pagamento precisa de estorno.",
-      };
-    }
-  }
-
   const ledger = reservation.depositExternalReference
     ? findLedgerByExternalReference(reservation.depositExternalReference)
     : undefined;
-  if (ledger && ledger.status !== "paid") {
-    await updateLedgerStatus(ledger.id, "paid", {
-      paidAt,
-      providerPaymentId: payment.paypalCaptureId,
-      channel: "paypal",
-      amountCents: payment.chargeBrlCents,
-    });
-  }
 
-  const shouldConfirm =
-    reservation.status === "pending_deposit" ||
-    reservation.status === "cancelled" ||
-    reservation.status === "no_show";
-  if (shouldConfirm) {
-    await updateReservation(reservation.id, {
-      status: "confirmed",
-      depositCents: payment.chargeBrlCents,
-    });
-  }
+  switch (reservation.status) {
+    case "cancelled":
+    case "no_show": {
+      return {
+        ok: false,
+        error: "Reserva expirada ou cancelada; horário não está mais disponível.",
+      };
+    }
+    case "confirmed":
+    case "completed": {
+      if (ledger && ledger.status === "pending") {
+        await updateLedgerStatus(ledger.id, "paid", {
+          paidAt,
+          providerPaymentId: payment.paypalCaptureId,
+          channel: "paypal",
+          amountCents: payment.chargeBrlCents,
+        });
+      }
+      if (reservation.totalCents != null) {
+        await ensureRestanteEntry(reservation.id, reservation.totalCents, payment.chargeBrlCents);
+      }
+      return { ok: true };
+    }
+    case "pending_deposit": {
+      const slot = checkPendingPayPalSlot(reservation);
+      if (!slot.ok) return slot;
 
-  const refreshed = getReservation(payment.bookingId);
-  if (refreshed?.totalCents != null) {
-    await ensureRestanteEntry(refreshed.id, refreshed.totalCents, payment.chargeBrlCents);
-  }
-  if (refreshed && shouldConfirm) {
-    const paidInFull = payment.paymentType === "FULL_SERVICE";
-    await sendReservationConfirmationEmail({
-      reservation: refreshed,
-      depositCents: payment.chargeBrlCents,
-      variant: paidInFull ? "paid_in_full" : "deposit",
-      paidUsd: payment.amountUsd,
-    });
-  }
+      if (ledger && ledger.status === "pending") {
+        await updateLedgerStatus(ledger.id, "paid", {
+          paidAt,
+          providerPaymentId: payment.paypalCaptureId,
+          channel: "paypal",
+          amountCents: payment.chargeBrlCents,
+        });
+      }
+      await updateReservation(reservation.id, {
+        status: "confirmed",
+        depositCents: payment.chargeBrlCents,
+        assignments: slot.assignments,
+      });
 
-  return { ok: true };
+      const refreshed = getReservation(payment.bookingId);
+      if (refreshed?.totalCents != null) {
+        await ensureRestanteEntry(refreshed.id, refreshed.totalCents, payment.chargeBrlCents);
+      }
+      if (refreshed) {
+        const paidInFull = payment.paymentType === "FULL_SERVICE";
+        await sendReservationConfirmationEmail({
+          reservation: refreshed,
+          depositCents: payment.chargeBrlCents,
+          variant: paidInFull ? "paid_in_full" : "deposit",
+          paidUsd: payment.amountUsd,
+        });
+      }
+      return { ok: true };
+    }
+    default: {
+      const _never: never = reservation.status;
+      return { ok: false, error: `Status inválido: ${String(_never)}` };
+    }
+  }
 }
 
 export async function repairPaidInternationalPayment(
