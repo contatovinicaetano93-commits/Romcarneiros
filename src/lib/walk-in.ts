@@ -103,6 +103,8 @@ export async function createWalkInReservation(
       case "manual":
       case "pix_conta":
         break;
+      case "paypal":
+        return { ok: false, error: "PayPal é só no checkout internacional do site." };
       default: {
         const _exhaustive: never = channel;
         return { ok: false, error: `Canal inválido: ${String(_exhaustive)}` };

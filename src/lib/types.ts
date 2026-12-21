@@ -55,7 +55,7 @@ export type PaymentKind = "sinal" | "restante";
  * - card_machine: crédito/débito na máquina (baixa manual + extrato diário)
  * - manual: ajuste operacional
  */
-export type PaymentChannel = "pix_conta" | "pix_rede" | "card_machine" | "manual";
+export type PaymentChannel = "pix_conta" | "pix_rede" | "card_machine" | "manual" | "paypal";
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded" | "cancelled";
 

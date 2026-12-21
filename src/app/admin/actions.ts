@@ -238,7 +238,7 @@ export async function updateLedgerEntryAction(formData: FormData) {
     : null;
 
   const channel = (
-    ["pix_conta", "pix_rede", "card_machine", "manual"] as PaymentChannel[]
+    ["pix_conta", "pix_rede", "card_machine", "manual", "paypal"] as PaymentChannel[]
   ).includes(channelRaw as PaymentChannel)
     ? (channelRaw as PaymentChannel)
     : null;

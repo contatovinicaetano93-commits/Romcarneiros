@@ -50,6 +50,15 @@ export async function GET() {
       itauRegister: "/api/webhooks/itau",
       itauPixNotify: "/api/webhooks/itau/pix",
       redePixNotify: "/api/webhooks/rede",
+      paypalNotify: "/api/webhooks/paypal",
+      paypalConfigured: Boolean(
+        process.env.PAYPAL_CLIENT_ID?.trim() &&
+          process.env.PAYPAL_CLIENT_SECRET?.trim() &&
+          process.env.PAYPAL_BRL_PER_USD?.trim() &&
+          process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim(),
+      ),
+      paypalEnv: process.env.PAYPAL_ENV?.trim() === "live" ? "live" : "sandbox",
+      paypalWebhookConfigured: Boolean(process.env.PAYPAL_WEBHOOK_ID?.trim()),
       itauTokenConfigured: Boolean(process.env.ITAU_WEBHOOK_TOKEN?.trim()),
       redeTokenConfigured: Boolean(process.env.REDE_WEBHOOK_TOKEN?.trim()),
     },

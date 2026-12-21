@@ -39,6 +39,7 @@ const CHANNEL_OPTIONS: PaymentChannel[] = [
   "pix_rede",
   "card_machine",
   "manual",
+  "paypal",
 ];
 
 export function LedgerEntryEditor({

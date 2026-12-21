@@ -44,7 +44,10 @@ export default async function ReservarPage() {
       </header>
 
       <div className="mx-auto max-w-3xl px-5 py-8 md:py-12">
-        <ReserveForm services={services} />
+        <ReserveForm
+          services={services}
+          paypalClientId={process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim() ?? ""}
+        />
       </div>
       <Footer />
     </main>
