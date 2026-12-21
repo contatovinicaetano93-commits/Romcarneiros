@@ -13,7 +13,11 @@ import {
   addLedgerEntry,
   addReservation,
   ensureStoreReady,
+  findLedgerByExternalReference,
+  getReservation,
   listReservations,
+  updateLedgerStatus,
+  updateReservation,
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -28,6 +32,8 @@ export type CreateInternationalBookingInput = {
   professionalByService?: Record<string, string>;
 };
 
+const PAYPAL_HOLD_NOTE = "Checkout internacional PayPal";
+
 export async function createInternationalPayPalOrder(
   input: CreateInternationalBookingInput,
 ): Promise<
@@ -36,6 +42,7 @@ export async function createInternationalPayPalOrder(
 > {
   await ensureStoreReady();
   await expireUnpaidDeposits();
+  await releaseAbandonedPayPalHolds(input.customerEmail);
 
   if (!isPayPalConfigured()) {
     return { ok: false, status: 503, error: "PayPal ainda não está configurado." };
@@ -118,7 +125,7 @@ export async function createInternationalPayPalOrder(
     totalCents: quoted.quote.totalBrlCents,
     depositExternalReference: externalReference,
     assignments: recheck.assignments,
-    notes: `Checkout internacional PayPal USD ${quoted.quote.amountUsd}`,
+    notes: `${PAYPAL_HOLD_NOTE} USD ${quoted.quote.amountUsd}`,
     createdAt: now,
   };
   await addReservation(reservation);
@@ -166,4 +173,43 @@ export async function createInternationalPayPalOrder(
     amountUsd: quoted.quote.amountUsd,
     reservationId,
   };
+}
+
+export async function releasePendingPayPalHold(
+  reservationId: string,
+  customerEmail?: string,
+): Promise<boolean> {
+  await ensureStoreReady();
+  const reservation = getReservation(reservationId);
+  if (!reservation || reservation.status !== "pending_deposit") return false;
+  if (!reservation.notes?.includes(PAYPAL_HOLD_NOTE)) return false;
+  if (
+    customerEmail &&
+    reservation.customerEmail?.trim().toLowerCase() !== customerEmail.trim().toLowerCase()
+  ) {
+    return false;
+  }
+
+  await updateReservation(reservation.id, { status: "cancelled" });
+  if (reservation.depositExternalReference) {
+    const ledger = findLedgerByExternalReference(reservation.depositExternalReference);
+    if (ledger && ledger.status === "pending") {
+      await updateLedgerStatus(ledger.id, "cancelled");
+    }
+  }
+  return true;
+}
+
+async function releaseAbandonedPayPalHolds(customerEmail: string): Promise<void> {
+  const email = customerEmail.trim().toLowerCase();
+  if (!email) return;
+  const holds = listReservations().filter(
+    (reservation) =>
+      reservation.status === "pending_deposit" &&
+      reservation.notes?.includes(PAYPAL_HOLD_NOTE) &&
+      reservation.customerEmail?.trim().toLowerCase() === email,
+  );
+  for (const hold of holds) {
+    await releasePendingPayPalHold(hold.id, email);
+  }
 }

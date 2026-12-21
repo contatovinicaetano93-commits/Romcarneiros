@@ -47,6 +47,10 @@ export async function settleRestanteManually(input: SettleRestanteInput): Promis
         : 0);
 
     if (fallbackAmount <= 0) {
+      if (reservation.status === "confirmed") {
+        await updateReservation(input.reservationId, { status: "completed" });
+        return { ok: true };
+      }
       return {
         ok: false,
         error: "Informe o valor do restante (total ainda sem preço ou já quitado)",

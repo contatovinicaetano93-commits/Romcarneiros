@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
+import { isPayPalConfigured } from "@/lib/paypal/client";
 import { quoteInternationalCharge, type InternationalPaymentType } from "@/lib/paypal/money";
 import { ensureStoreReady } from "@/lib/store";
 
@@ -13,6 +14,12 @@ function parsePaymentType(raw: string | null): InternationalPaymentType | null {
 
 export async function GET(request: Request) {
   await ensureStoreReady();
+  if (!isPayPalConfigured()) {
+    return NextResponse.json(
+      { error: "Checkout internacional ainda não está configurado." },
+      { status: 503 },
+    );
+  }
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date")?.trim() ?? "";
   const serviceIds = (searchParams.get("serviceIds") ?? "")

@@ -5,6 +5,7 @@ import { Footer } from "@/components/site/Footer";
 import { ReserveForm } from "@/components/site/ReserveForm";
 import { getBrand } from "@/lib/brand";
 import { LOGO_SRC } from "@/lib/images";
+import { isPayPalConfigured } from "@/lib/paypal/client";
 import { listPricedServices } from "@/lib/pricing";
 import { ensureStoreReady } from "@/lib/store";
 
@@ -46,7 +47,9 @@ export default async function ReservarPage() {
       <div className="mx-auto max-w-3xl px-5 py-8 md:py-12">
         <ReserveForm
           services={services}
-          paypalClientId={process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim() ?? ""}
+          paypalClientId={
+            isPayPalConfigured() ? (process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim() ?? "") : ""
+          }
         />
       </div>
       <Footer />

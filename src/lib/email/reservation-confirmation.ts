@@ -18,7 +18,7 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-type ConfirmationEmailVariant = "deposit" | "pay_on_day";
+type ConfirmationEmailVariant = "deposit" | "pay_on_day" | "paid_in_full";
 
 function buildHtml(input: {
   customerName: string;
@@ -27,19 +27,37 @@ function buildHtml(input: {
   services: string;
   depositLabel: string;
   totalLabel: string;
+  paidUsd?: string;
   variant: ConfirmationEmailVariant;
 }): string {
-  const intro =
-    input.variant === "pay_on_day"
-      ? `Olá, ${escapeHtml(input.customerName)} — sua reserva está confirmada. O pagamento é feito no dia, na unidade.`
-      : `Olá, ${escapeHtml(input.customerName)} — recebemos o sinal e sua reserva está confirmada.`;
-  const paymentRowLabel = input.variant === "pay_on_day" ? "A pagar no dia" : "Sinal pago";
-  const paymentRowValue =
-    input.variant === "pay_on_day" ? input.totalLabel : input.depositLabel;
-  const footerNote =
-    input.variant === "pay_on_day"
-      ? `Leve o valor total no dia. ${escapeHtml(OPERATION.lateToleranceNote)}`
-      : `O restante é pago no dia, na unidade. ${escapeHtml(OPERATION.lateToleranceNote)}`;
+  let intro: string;
+  let paymentRowLabel: string;
+  let paymentRowValue: string;
+  let footerNote: string;
+  switch (input.variant) {
+    case "pay_on_day":
+      intro = `Olá, ${escapeHtml(input.customerName)} — sua reserva está confirmada. O pagamento é feito no dia, na unidade.`;
+      paymentRowLabel = "A pagar no dia";
+      paymentRowValue = input.totalLabel;
+      footerNote = `Leve o valor total no dia. ${escapeHtml(OPERATION.lateToleranceNote)}`;
+      break;
+    case "paid_in_full":
+      intro = `Olá, ${escapeHtml(input.customerName)} — recebemos o pagamento integral e sua reserva está confirmada.`;
+      paymentRowLabel = "Pago";
+      paymentRowValue = input.paidUsd ? `USD ${input.paidUsd}` : input.totalLabel;
+      footerNote = `Não há restante a pagar no dia. ${escapeHtml(OPERATION.lateToleranceNote)}`;
+      break;
+    case "deposit":
+      intro = `Olá, ${escapeHtml(input.customerName)} — recebemos o sinal e sua reserva está confirmada.`;
+      paymentRowLabel = "Sinal pago";
+      paymentRowValue = input.paidUsd ? `USD ${input.paidUsd}` : input.depositLabel;
+      footerNote = `O restante é pago no dia, na unidade. ${escapeHtml(OPERATION.lateToleranceNote)}`;
+      break;
+    default: {
+      const _never: never = input.variant;
+      throw new Error(`Variante de e-mail inválida: ${String(_never)}`);
+    }
+  }
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -100,20 +118,33 @@ function buildText(input: {
   services: string;
   depositLabel: string;
   totalLabel: string;
+  paidUsd?: string;
   variant: ConfirmationEmailVariant;
 }): string {
-  const intro =
-    input.variant === "pay_on_day"
-      ? `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada. O pagamento é feito no dia.`
-      : `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada.`;
-  const paymentLine =
-    input.variant === "pay_on_day"
-      ? `A pagar no dia: ${input.totalLabel}`
-      : `Sinal pago: ${input.depositLabel}`;
-  const footerNote =
-    input.variant === "pay_on_day"
-      ? `Leve o valor total no dia. ${OPERATION.lateToleranceNote}`
-      : `O restante é pago no dia. ${OPERATION.lateToleranceNote}`;
+  let intro: string;
+  let paymentLine: string;
+  let footerNote: string;
+  switch (input.variant) {
+    case "pay_on_day":
+      intro = `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada. O pagamento é feito no dia.`;
+      paymentLine = `A pagar no dia: ${input.totalLabel}`;
+      footerNote = `Leve o valor total no dia. ${OPERATION.lateToleranceNote}`;
+      break;
+    case "paid_in_full":
+      intro = `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada.`;
+      paymentLine = `Pago: ${input.paidUsd ? `USD ${input.paidUsd}` : input.totalLabel}`;
+      footerNote = `Não há restante a pagar no dia. ${OPERATION.lateToleranceNote}`;
+      break;
+    case "deposit":
+      intro = `Olá, ${input.customerName} — sua reserva no Rom Carneiros está confirmada.`;
+      paymentLine = `Sinal pago: ${input.paidUsd ? `USD ${input.paidUsd}` : input.depositLabel}`;
+      footerNote = `O restante é pago no dia. ${OPERATION.lateToleranceNote}`;
+      break;
+    default: {
+      const _never: never = input.variant;
+      throw new Error(`Variante de e-mail inválida: ${String(_never)}`);
+    }
+  }
 
   return [
     intro,
@@ -135,8 +166,9 @@ function buildText(input: {
 export async function sendReservationConfirmationEmail(input: {
   reservation: Reservation;
   depositCents: number;
-  /** deposit = sinal pago; pay_on_day = balcão integral (sem sinal). */
+  /** deposit = sinal pago; pay_on_day = balcão integral (sem sinal); paid_in_full = serviço quitado. */
   variant?: ConfirmationEmailVariant;
+  paidUsd?: string;
 }): Promise<{ sent: boolean; skipped?: string; error?: string; id?: string }> {
   if (!isResendConfigured()) {
     return { sent: false, skipped: "RESEND_API_KEY ausente" };
@@ -165,6 +197,7 @@ export async function sendReservationConfirmationEmail(input: {
     services,
     depositLabel,
     totalLabel,
+    paidUsd: input.paidUsd,
     variant,
   };
 

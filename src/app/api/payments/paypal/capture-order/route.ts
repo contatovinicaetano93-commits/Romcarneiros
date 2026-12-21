@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { capturePayPalOrder } from "@/lib/paypal/client";
 import { findInternationalPaymentByOrderId } from "@/lib/paypal/international-payments";
-import { markInternationalPaymentPaid } from "@/lib/paypal/settle";
-import { ensureStoreReady } from "@/lib/store";
+import {
+  markInternationalPaymentPaid,
+  repairPaidInternationalPayment,
+} from "@/lib/paypal/settle";
+import { assertSlotAvailable } from "@/lib/scheduling";
+import { ensureStoreReady, getReservation, listReservations } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +23,43 @@ export async function POST(request: Request) {
   if (!existing) {
     return NextResponse.json({ error: "Pedido internacional não encontrado." }, { status: 404 });
   }
+  if (existing.status === "REFUNDED") {
+    return NextResponse.json({ error: "Este pagamento PayPal foi estornado." }, { status: 409 });
+  }
   if (existing.status === "PAID") {
+    const repaired = await repairPaidInternationalPayment(orderId);
+    if (!repaired.ok) {
+      return NextResponse.json({ error: repaired.error }, { status: 409 });
+    }
     return NextResponse.json({
       ok: true,
       alreadyPaid: true,
-      reservationId: existing.bookingId,
-      amountUsd: existing.amountUsd,
-      status: existing.status,
+      reservationId: repaired.payment.bookingId,
+      amountUsd: repaired.payment.amountUsd,
+      status: repaired.payment.status,
     });
+  }
+
+  await expireUnpaidDeposits();
+  const reservation = existing.bookingId ? getReservation(existing.bookingId) : undefined;
+  if (
+    reservation &&
+    (reservation.status === "cancelled" || reservation.status === "no_show")
+  ) {
+    const slot = assertSlotAvailable({
+      date: reservation.date,
+      startTime: reservation.startTime,
+      serviceIds: reservation.serviceIds,
+      reservations: listReservations(),
+      excludeReservationId: reservation.id,
+      drawKey: reservation.id,
+    });
+    if (!slot.ok) {
+      return NextResponse.json(
+        { error: "O horário não está mais disponível. O PayPal não foi cobrado." },
+        { status: 409 },
+      );
+    }
   }
 
   try {

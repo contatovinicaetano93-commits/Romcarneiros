@@ -50,6 +50,28 @@ export async function signOutAdmin() {
   redirect("/admin/login");
 }
 
+export async function completePrepaidReservationAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  await ensureStoreReady();
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const nextRaw = String(formData.get("next") ?? "/admin/reservas").trim();
+  const next =
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw.split("?")[0] : "/admin/reservas";
+
+  const result = await settleRestanteManually({ reservationId });
+  if (!result.ok) {
+    redirect(`${next}?baixa=erro&msg=${encodeURIComponent(result.error ?? "Falha ao concluir")}`);
+  }
+
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/agenda");
+  revalidatePath("/admin/clientes");
+  redirect(next);
+}
+
 export async function settleRestanteAction(formData: FormData) {
   if (!(await hasAdminSession())) {
     redirect("/admin/login?erro=1");

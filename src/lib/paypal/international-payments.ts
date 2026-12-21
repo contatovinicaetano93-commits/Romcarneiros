@@ -87,7 +87,10 @@ export async function claimInternationalPaymentPaid(
   const sql = getSql();
   if (!sql) {
     const current = memory.get(paid.id);
-    if (current?.status === "PAID") return { claimed: false, payment: current };
+    if (!current) return { claimed: false, payment: paid };
+    if (current.status !== "PENDING" && current.status !== "APPROVED") {
+      return { claimed: false, payment: current };
+    }
     memory.set(paid.id, paid);
     return { claimed: true, payment: paid };
   }
@@ -102,7 +105,7 @@ export async function claimInternationalPaymentPaid(
       status = 'PAID',
       payload = ${JSON.stringify(paid)}
     WHERE id = ${paid.id}
-      AND status IS DISTINCT FROM 'PAID'
+      AND status IN ('PENDING', 'APPROVED')
     RETURNING id
   `;
 

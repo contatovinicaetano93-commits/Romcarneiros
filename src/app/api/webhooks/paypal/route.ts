@@ -6,6 +6,7 @@ import {
   findInternationalPaymentByOrderId,
 } from "@/lib/paypal/international-payments";
 import {
+  applyInternationalRefund,
   markInternationalPaymentPaid,
   markInternationalPaymentStatus,
 } from "@/lib/paypal/settle";
@@ -21,6 +22,9 @@ type PayPalEvent = {
     status?: string;
     supplementary_data?: { related_ids?: { order_id?: string; capture_id?: string } };
     amount?: { currency_code?: string; value?: string };
+    seller_payable_breakdown?: {
+      total_refunded_amount?: { currency_code?: string; value?: string };
+    };
     links?: Array<{ href?: string; rel?: string }>;
   };
 };
@@ -87,7 +91,12 @@ export async function POST(request: Request) {
         (captureId ? await findInternationalPaymentByCaptureId(captureId) : null) ??
         (orderId ? await findInternationalPaymentByOrderId(orderId) : null);
       if (payment) {
-        await markInternationalPaymentStatus(payment.paypalOrderId, "REFUNDED", body);
+        await applyInternationalRefund({
+          orderId: payment.paypalOrderId,
+          refundedUsd: resource.amount?.value ?? null,
+          totalRefundedUsd: resource.seller_payable_breakdown?.total_refunded_amount?.value ?? null,
+          raw: body,
+        });
       }
       return NextResponse.json({ ok: true });
     }

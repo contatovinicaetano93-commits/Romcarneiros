@@ -1,7 +1,7 @@
 "use client";
 
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OPERATION } from "@/lib/constants";
 
 type PayPalUsdCheckoutProps = {
@@ -24,6 +24,18 @@ export function PayPalUsdCheckout({ clientId, booking, onPaid }: PayPalUsdChecko
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [payError, setPayError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const holdRef = useRef<string | null>(null);
+
+  async function releaseHold(reservationId: string) {
+    await fetch("/api/payments/paypal/cancel-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reservationId,
+        customerEmail: booking.customerEmail,
+      }),
+    }).catch(() => undefined);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -119,12 +131,14 @@ export function PayPalUsdCheckout({ clientId, booking, onPaid }: PayPalUsdChecko
               });
               const json = (await response.json().catch(() => null)) as {
                 orderId?: string;
+                reservationId?: string;
                 error?: string;
               } | null;
               setBusy(false);
-              if (!response.ok || !json?.orderId) {
+              if (!response.ok || !json?.orderId || !json.reservationId) {
                 throw new Error(json?.error || "Could not start PayPal.");
               }
+              holdRef.current = json.reservationId;
               return json.orderId;
             }}
             onApprove={async (data) => {
@@ -145,12 +159,17 @@ export function PayPalUsdCheckout({ clientId, booking, onPaid }: PayPalUsdChecko
                 setPayError(json?.error || "Payment was not confirmed.");
                 return;
               }
+              holdRef.current = null;
               onPaid({ reservationId: json.reservationId, amountUsd: json.amountUsd });
             }}
             onCancel={() => {
-              setPayError("PayPal checkout cancelled. The time is released if payment does not finish.");
+              if (holdRef.current) void releaseHold(holdRef.current);
+              holdRef.current = null;
+              setPayError("PayPal checkout cancelled. You can try again.");
             }}
             onError={() => {
+              if (holdRef.current) void releaseHold(holdRef.current);
+              holdRef.current = null;
               setPayError("PayPal could not complete. Try again.");
             }}
           />
