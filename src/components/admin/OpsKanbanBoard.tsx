@@ -223,7 +223,7 @@ function SlotCell({
         className="flex w-full items-center justify-between rounded-xl border border-dashed border-olive/30 bg-white px-3 py-2 text-left text-sm"
       >
         <span className="font-medium text-ink">{cell.time}</span>
-        <span className="text-xs font-semibold text-olive">Encaixar</span>
+        <span className="text-xs font-semibold text-olive">Livre</span>
       </button>
     );
   }
