@@ -1,4 +1,4 @@
-import { OPERATION } from "@/lib/constants";
+import { OPERATION, paypalComingSoonNotice } from "@/lib/constants";
 import { SITE_COPY } from "@/lib/site-copy";
 
 const FAQ_ITEMS = [
@@ -28,7 +28,14 @@ const MAP_QUERY = encodeURIComponent(
   "Villa Mouton Estrada Praia dos Carneiros Tamandaré PE",
 );
 
-export function FaqLocation() {
+export function FaqLocation({ showPayPalNotice = false }: { showPayPalNotice?: boolean }) {
+  const items = showPayPalNotice
+    ? [
+        ...FAQ_ITEMS.slice(0, 1),
+        { q: "Quando o PayPal fica disponível?", a: paypalComingSoonNotice() },
+        ...FAQ_ITEMS.slice(1),
+      ]
+    : FAQ_ITEMS;
   return (
     <section id="faq" className="bg-greige px-5 py-20 md:px-8 md:py-28">
       <div className="mx-auto grid max-w-6xl gap-14 lg:grid-cols-2 lg:gap-16">
@@ -43,7 +50,7 @@ export function FaqLocation() {
           </p>
 
           <dl className="mt-10 space-y-6">
-            {FAQ_ITEMS.map((item) => (
+            {items.map((item) => (
               <div key={item.q} className="border-t border-ink/10 pt-5">
                 <dt className="font-sans text-base font-semibold text-ink">{item.q}</dt>
                 <dd className="landing-prose mt-2 text-sm leading-relaxed text-ink/75">{item.a}</dd>

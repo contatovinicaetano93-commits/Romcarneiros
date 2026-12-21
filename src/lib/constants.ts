@@ -38,6 +38,13 @@ export const OPERATION = {
 
 export const DEPOSIT_PERCENT = OPERATION.depositPercent;
 
+/** Prazo anunciado no site até o checkout PayPal em dólar ficar disponível. */
+export const PAYPAL_READY_IN_DAYS = 5;
+
+export function paypalComingSoonNotice(): string {
+  return `A opção PayPal em dólar ficará pronta em ${PAYPAL_READY_IN_DAYS} dias. Enquanto isso, a reserva é pelo PIX.`;
+}
+
 export function isOperationOpenDate(date: string): boolean {
   if (date < OPERATION.startDate || date > OPERATION.endDate) return false;
   return !OPERATION.closedDates.includes(date);

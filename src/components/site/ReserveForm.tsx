@@ -5,7 +5,7 @@ import { PayPalUsdCheckout } from "@/components/checkout/PayPalUsdCheckout";
 import { PixQrCode } from "@/components/site/PixQrCode";
 import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
-import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
+import { isOperationOpenDate, OPERATION, paypalComingSoonNotice, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { PricedService } from "@/lib/pricing";
 import { getProfessional, professionalsForService } from "@/lib/professionals";
@@ -791,7 +791,7 @@ export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps)
           <p className="text-sm text-ink/55">
             {paypalClientId
               ? "Preencha nome, WhatsApp, e-mail, data e horário para pagar em dólar."
-              : "Checkout internacional ainda não está ligado. Fale no WhatsApp."}
+              : paypalComingSoonNotice()}
           </p>
         )
       ) : null}
