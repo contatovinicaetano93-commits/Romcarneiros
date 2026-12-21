@@ -7,6 +7,7 @@ import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { OPERATION } from "@/lib/constants";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
@@ -146,6 +147,7 @@ export default async function ReservasPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
   const cancelar = firstParam(params.cancelar);
@@ -229,7 +231,11 @@ export default async function ReservasPage({
             <p className="rounded-2xl border border-ink/10 bg-foam px-4 py-6 text-sm text-ink/50">
               {reservations.length === 0
                 ? "Nenhuma reserva ainda."
-                : "Nenhuma reserva ativa — só canceladas abaixo."}
+                : awaitingPix.length > 0 && cancelled.length > 0
+                  ? "Nenhuma reserva confirmada ainda — há aguardando PIX acima e canceladas abaixo."
+                  : awaitingPix.length > 0
+                    ? "Nenhuma reserva confirmada ainda — só aguardando PIX acima."
+                    : "Nenhuma reserva ativa — só canceladas abaixo."}
             </p>
           }
         />

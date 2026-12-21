@@ -2,12 +2,14 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { formatBRL, formatDate } from "@/lib/format";
 import { buildInsightsSnapshot } from "@/lib/insights";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { ensureStoreReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function InsightsPage() {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const insights = buildInsightsSnapshot();
 
   return (

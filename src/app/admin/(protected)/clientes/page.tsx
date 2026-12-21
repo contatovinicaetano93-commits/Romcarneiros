@@ -3,6 +3,7 @@ import { CustomersDirectory } from "@/components/admin/CustomersDirectory";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm";
 import { formatBRL, formatDate } from "@/lib/format";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
@@ -29,6 +30,7 @@ export default async function ClientesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
   const walkin = firstParam(params.walkin);

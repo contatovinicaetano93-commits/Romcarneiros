@@ -6,6 +6,7 @@ import {
   buildEmergencyDaySheet,
   parseEmergencyPrintMode,
 } from "@/lib/emergency-print";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { ensureStoreReady } from "@/lib/store";
 
@@ -30,6 +31,7 @@ export default async function AdminImprimirPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const params = await searchParams;
   const date = resolveDate(firstParam(params.dia));
   const mode = parseEmergencyPrintMode(firstParam(params.modo));

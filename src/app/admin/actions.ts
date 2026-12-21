@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { ADMIN_COOKIE, hasAdminSession, passwordMatches, sessionToken } from "@/lib/admin-auth";
 import { SERVICES } from "@/lib/catalog";
 import { reconcileDailyExtract } from "@/lib/payments/extract";
+import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
@@ -276,6 +277,23 @@ export async function updateLedgerEntryAction(formData: FormData) {
         ? reservation.notes
         : [reservation.notes, noteLine].filter(Boolean).join(" · ");
       await updateReservation(updated.reservationId, { notes });
+    }
+  }
+
+  if (updated.kind === "sinal" && status === "paid" && updated.reservationId) {
+    const reservation = getReservation(updated.reservationId);
+    if (reservation && reservation.status === "pending_deposit") {
+      await updateReservation(updated.reservationId, {
+        status: "confirmed",
+        depositCents: updated.amountCents,
+      });
+      if (reservation.totalCents != null) {
+        await ensureRestanteEntry(
+          updated.reservationId,
+          reservation.totalCents,
+          updated.amountCents,
+        );
+      }
     }
   }
 

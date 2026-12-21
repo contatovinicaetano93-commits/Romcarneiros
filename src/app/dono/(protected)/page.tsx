@@ -4,6 +4,7 @@ import { OPERATION } from "@/lib/constants";
 import { getDonoSession } from "@/lib/dono-auth";
 import { buildDonoSnapshot, resolveDonoDate } from "@/lib/dono-overview";
 import { formatBRL, formatDate } from "@/lib/format";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { ensureStoreReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ export default async function DonoHomePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const user = await getDonoSession();
   if (!user) redirect("/dono/login");
   const params = await searchParams;
@@ -57,7 +59,10 @@ export default async function DonoHomePage({
   const snapshot = buildDonoSnapshot(date);
   const { day } = snapshot;
   const confirmedTimeline = day.timeline.filter(
-    (slot) => slot.status === "confirmed" || slot.status === "completed",
+    (slot) =>
+      slot.status === "confirmed" ||
+      slot.status === "completed" ||
+      slot.status === "no_show",
   );
   const nextSlot = confirmedTimeline.find((slot) => slot.status === "confirmed");
   const confirmedCount = confirmedTimeline.length;

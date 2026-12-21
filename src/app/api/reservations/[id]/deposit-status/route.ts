@@ -52,6 +52,26 @@ export async function GET(_request: Request, context: RouteContext) {
         paidAt = result.entry.paidAt;
       }
     }
+  } else if (
+    status === "paid" &&
+    reservation.status === "pending_deposit" &&
+    ledger &&
+    reservation.depositExternalReference
+  ) {
+    const result = await applyItauPaymentEvent({
+      status: "paid",
+      externalReference: reservation.depositExternalReference,
+      providerPaymentId: ledger.providerPaymentId ?? undefined,
+      nsu: ledger.nsu ?? undefined,
+      amountCents: ledger.amountCents,
+      paidAt: ledger.paidAt ?? undefined,
+      channel: ledger.channel,
+    });
+    if (result.ok && result.entry) {
+      status = result.entry.status;
+      amountCents = result.entry.amountCents;
+      paidAt = result.entry.paidAt;
+    }
   }
 
   if (status !== "paid" && isUnpaidDepositExpired(reservation)) {
@@ -64,22 +84,22 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   const refreshed = getReservation(id);
+  const reservationStatus = refreshed?.status ?? reservation.status;
 
   return NextResponse.json(
     {
       reservationId: id,
-      reservationStatus: refreshed?.status ?? reservation.status,
+      reservationStatus,
       deposit: {
         status,
         amountCents,
         paidAt,
         externalReference: reservation.depositExternalReference ?? null,
       },
-      confirmed: status === "paid" && refreshed?.status === "confirmed",
-      expired:
-        Boolean(refreshed?.status === "cancelled") &&
-        status !== "paid" &&
-        refreshed?.status !== "confirmed",
+      confirmed:
+        status === "paid" &&
+        (reservationStatus === "confirmed" || reservationStatus === "completed"),
+      expired: reservationStatus === "cancelled" && status !== "paid",
     },
     { headers: { "Cache-Control": "no-store" } },
   );

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AgendaBoard } from "@/components/admin/AgendaBoard";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { OPERATION } from "@/lib/constants";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/store";
 import type { LedgerEntry } from "@/lib/types";
@@ -18,6 +19,7 @@ export default async function AdminAgendaPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
   const cancelar = firstParam(params.cancelar);

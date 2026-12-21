@@ -7,12 +7,14 @@ import {
   listProfessionals,
 } from "@/lib/professionals";
 import { listAgendaForProfessional } from "@/lib/professional-agenda";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { ensureStoreReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProfissionaisPage() {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const professionals = listProfessionals();
   const servicesById = new Map(SERVICES.map((service) => [service.id, service]));
 

@@ -3,7 +3,7 @@ import { buildDayOverview, type DayOverview } from "@/lib/day-overview";
 import { formatBRL } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { buildReservationDetail, type ReservationDetailModel } from "@/lib/reservation-detail";
-import { listReservations } from "@/lib/store";
+import { findPendingRestante, listLedgerEntries, listReservations } from "@/lib/store";
 import type { ReservationStatus } from "@/lib/types";
 
 export type EmergencyPrintMode = "preenchida" | "branco";
@@ -111,7 +111,43 @@ export function buildEmergencyDaySheet(
     };
   });
 
-  return { date, mode, overview, blankSlots, rows };
+  const floorIds = new Set(floor.map((reservation) => reservation.id));
+  let expectedTotalCents = 0;
+  let pendingRestanteCents = 0;
+  let pendingRestanteReservations = 0;
+  for (const reservation of floor) {
+    if (reservation.totalCents != null) {
+      expectedTotalCents += reservation.totalCents;
+    }
+    if (reservation.status !== "completed") {
+      const pending = findPendingRestante(reservation.id);
+      if (pending && pending.amountCents > 0) {
+        pendingRestanteCents += pending.amountCents;
+        pendingRestanteReservations += 1;
+      }
+    }
+  }
+
+  let paidCents = 0;
+  for (const entry of listLedgerEntries()) {
+    if (!floorIds.has(entry.reservationId)) continue;
+    if (entry.status !== "paid") continue;
+    paidCents += entry.amountCents;
+  }
+
+  const floorOverview: DayOverview = {
+    ...overview,
+    reservationCount: floor.length,
+    expectedTotalCents,
+    expectedTotalLabel: formatBRL(expectedTotalCents),
+    paidCents,
+    paidLabel: formatBRL(paidCents),
+    pendingRestanteCents,
+    pendingRestanteLabel: formatBRL(pendingRestanteCents),
+    pendingRestanteReservations,
+  };
+
+  return { date, mode, overview: floorOverview, blankSlots, rows };
 }
 
 export function parseEmergencyPrintMode(raw: string | undefined): EmergencyPrintMode {

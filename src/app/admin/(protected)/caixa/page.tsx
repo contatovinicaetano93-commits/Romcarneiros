@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { SERVICES } from "@/lib/catalog";
 import { formatBRL, formatDate } from "@/lib/format";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { isRedeSalesConfigured } from "@/lib/payments/rede/client";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import {
@@ -34,6 +35,7 @@ export default async function CaixaPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const params = await searchParams;
   const entries = listLedgerEntries();
   const pendingRestante = [...listPendingRestante()].sort((a, b) => {

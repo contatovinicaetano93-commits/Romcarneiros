@@ -6,6 +6,7 @@ import { KpiCard } from "@/components/admin/KpiCard";
 import { OPERATION } from "@/lib/constants";
 import { buildDayOverview } from "@/lib/day-overview";
 import { formatBRL } from "@/lib/format";
+import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import {
   countReservationsByStatus,
@@ -35,8 +36,9 @@ export default async function AdminHomePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  // Next.js pode renderizar page em paralelo com o layout — hidratar aqui também.
+  // Next.js pode renderizar page em paralelo com o layout — hidratar e expirar aqui.
   await ensureStoreReady();
+  await expireUnpaidDeposits();
   const params = await searchParams;
   const overviewDate = resolveOverviewDate(firstParam(params.dia));
   const dayOverview = buildDayOverview(overviewDate);
