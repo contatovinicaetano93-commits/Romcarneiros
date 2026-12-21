@@ -24,6 +24,7 @@ type LedgerEntryEditorProps = {
   reservationTime?: string;
   serviceSummary?: string;
   reservationStatus?: ReservationStatus | null;
+  reservationTotalCents?: number | null;
 };
 
 const STATUS_OPTIONS: PaymentStatus[] = [
@@ -39,6 +40,7 @@ const CHANNEL_OPTIONS: PaymentChannel[] = [
   "pix_rede",
   "card_machine",
   "manual",
+  "paypal",
 ];
 
 export function LedgerEntryEditor({
@@ -49,11 +51,18 @@ export function LedgerEntryEditor({
   reservationTime,
   serviceSummary,
   reservationStatus = null,
+  reservationTotalCents = null,
 }: LedgerEntryEditorProps) {
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const canDelete = canDeleteLedgerEntryView(entry, reservationStatus);
   const deleteBlocked = ledgerDeleteBlockedReason(entry, reservationStatus);
+  const kindLabel =
+    entry.kind === "sinal" &&
+    reservationTotalCents != null &&
+    entry.amountCents >= reservationTotalCents
+      ? "Pagamento integral"
+      : PAYMENT_KIND_LABEL[entry.kind];
 
   return (
     <li className="rounded-2xl border border-ink/10 bg-foam p-4 text-sm">
@@ -67,7 +76,7 @@ export function LedgerEntryEditor({
       >
         <div className="min-w-0">
           <p className="font-medium text-ink">
-            {PAYMENT_KIND_LABEL[entry.kind]} · {customerName}
+            {kindLabel} · {customerName}
           </p>
           <p className="text-xs text-ink/50">
             {PAYMENT_CHANNEL_LABEL[entry.channel]} · {PAYMENT_STATUS_LABEL[entry.status]}

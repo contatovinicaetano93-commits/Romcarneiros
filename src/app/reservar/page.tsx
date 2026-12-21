@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Footer } from "@/components/site/Footer";
+import { PayPalComingSoonNotice } from "@/components/site/PayPalComingSoonNotice";
 import { ReserveForm } from "@/components/site/ReserveForm";
 import { getBrand } from "@/lib/brand";
 import { LOGO_SRC } from "@/lib/images";
+import { isPayPalConfigured } from "@/lib/paypal/client";
 import { listPricedServices } from "@/lib/pricing";
 import { ensureStoreReady } from "@/lib/store";
 
@@ -18,6 +20,8 @@ export default async function ReservarPage() {
   await ensureStoreReady();
   const brand = getBrand();
   const services = listPricedServices({ activeOnly: true });
+  const paypalReady =
+    isPayPalConfigured() && Boolean(process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim());
 
   return (
     <main className="min-h-screen bg-sand-light">
@@ -43,8 +47,12 @@ export default async function ReservarPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-3xl px-5 py-8 md:py-12">
-        <ReserveForm services={services} />
+      <div className="mx-auto max-w-3xl space-y-4 px-5 py-8 md:py-12">
+        {paypalReady ? null : <PayPalComingSoonNotice />}
+        <ReserveForm
+          services={services}
+          paypalClientId={paypalReady ? (process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID?.trim() ?? "") : ""}
+        />
       </div>
       <Footer />
     </main>

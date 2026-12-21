@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { PayPalUsdCheckout } from "@/components/checkout/PayPalUsdCheckout";
 import { PixQrCode } from "@/components/site/PixQrCode";
 import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
-import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
+import { isOperationOpenDate, OPERATION, paypalComingSoonNotice, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { PricedService } from "@/lib/pricing";
 import { getProfessional, professionalsForService } from "@/lib/professionals";
@@ -29,6 +30,7 @@ type DepositResult = {
 type ReserveFormProps = {
   /** Catálogo com overrides do admin (preço/duração). */
   services: PricedService[];
+  paypalClientId?: string;
 };
 
 function buildReservationWhatsappText({
@@ -81,7 +83,7 @@ function buildReservationWhatsappText({
   ].join("\n");
 }
 
-export function ReserveForm({ services }: ReserveFormProps) {
+export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps) {
   const brand = getBrand();
   const [selected, setSelected] = useState<string[]>([]);
   const [name, setName] = useState("");
@@ -103,6 +105,11 @@ export function ReserveForm({ services }: ReserveFormProps) {
   const [dateHint, setDateHint] = useState<string | null>(null);
   /** Preferência por serviço — string vazia = equipe escolhe. */
   const [proByService, setProByService] = useState<Record<string, string>>({});
+  const [payMethod, setPayMethod] = useState<"pix" | "paypal">("pix");
+  const [paypalReceipt, setPaypalReceipt] = useState<{
+    reservationId: string;
+    amountUsd: string;
+  } | null>(null);
 
   const selectedServices = useMemo(
     () => services.filter((s) => selected.includes(s.id)),
@@ -328,6 +335,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (payMethod === "paypal") return;
     if (!name || !phone || !email || !date || !time || selected.length === 0 || sending) return;
 
     if (!isOperationOpenDate(date)) {
@@ -440,6 +448,24 @@ export function ReserveForm({ services }: ReserveFormProps) {
     } catch {
       return iso;
     }
+  }
+
+  if (paymentConfirmed && paypalReceipt) {
+    return (
+      <div className="space-y-5 rounded-2xl bg-foam p-6 shadow-sm md:p-8">
+        <div className="flex flex-col items-center text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-olive text-2xl font-bold text-foam">
+            ✓
+          </span>
+          <h2 className="mt-4 font-sans text-2xl font-bold text-ink">Booking confirmed</h2>
+          <p className="mt-2 max-w-sm text-sm text-ink/70">
+            PayPal payment received: USD {paypalReceipt.amountUsd}. Reservation{" "}
+            {paypalReceipt.reservationId}.
+            {email.trim() ? ` Confirmation sent to ${email.trim()}.` : ""}
+          </p>
+        </div>
+      </div>
+    );
   }
 
   if (paymentConfirmed && deposit) {
@@ -719,6 +745,58 @@ export function ReserveForm({ services }: ReserveFormProps) {
 
       <p className="text-xs leading-relaxed text-ink/45">{OPERATION.lateToleranceNote}</p>
 
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium text-ink">Como pagar</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setPayMethod("pix")}
+            className={`rounded-xl border px-3 py-3 text-left text-sm ${
+              payMethod === "pix" ? "border-olive bg-olive/10" : "border-ink/10 bg-foam"
+            }`}
+          >
+            PIX · reais
+          </button>
+          <button
+            type="button"
+            onClick={() => setPayMethod("paypal")}
+            className={`rounded-xl border px-3 py-3 text-left text-sm ${
+              payMethod === "paypal" ? "border-olive bg-olive/10" : "border-ink/10 bg-foam"
+            }`}
+          >
+            International · PayPal USD
+          </button>
+        </div>
+      </fieldset>
+
+      {payMethod === "paypal" ? (
+        paypalClientId && name && phone && email && date && time && selected.length > 0 ? (
+          <PayPalUsdCheckout
+            clientId={paypalClientId}
+            booking={{
+              customerName: name,
+              customerPhone: phone,
+              customerEmail: email,
+              serviceIds: selected,
+              date,
+              startTime: time,
+              professionalByService: preferredByService,
+            }}
+            onPaid={(result) => {
+              setPaypalReceipt(result);
+              setPaymentConfirmed(true);
+            }}
+          />
+        ) : (
+          <p className="text-sm text-ink/55">
+            {paypalClientId
+              ? "Preencha nome, WhatsApp, e-mail, data e horário para pagar em dólar."
+              : paypalComingSoonNotice()}
+          </p>
+        )
+      ) : null}
+
+      {payMethod === "pix" ? (
       <div className="sticky bottom-3 z-20 -mx-2 rounded-2xl border border-ink/10 bg-foam/95 p-3 shadow-sm backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none sm:backdrop-blur-none">
         <button
           type="submit"
@@ -736,6 +814,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
           {sending ? "Registrando…" : `Continuar com sinal de ${OPERATION.depositPercent}%`}
         </button>
       </div>
+      ) : null}
 
       {error ? <p className="text-center text-sm text-coral">{error}</p> : null}
 

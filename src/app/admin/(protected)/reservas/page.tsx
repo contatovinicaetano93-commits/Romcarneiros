@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
+import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
@@ -91,6 +92,8 @@ function ReservationCard({ reservation }: { reservation: Reservation }) {
               nextPath="/admin/reservas"
               actionsOnly
             />
+          ) : reservation.status === "confirmed" && settleCents === 0 ? (
+            <CompletePrepaidButton reservationId={reservation.id} nextPath="/admin/reservas" />
           ) : reservation.status === "completed" ? (
             <p className="text-sm text-ink/45">Quitado</p>
           ) : reservation.status === "cancelled" ? (

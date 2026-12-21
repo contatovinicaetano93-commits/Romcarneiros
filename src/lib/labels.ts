@@ -18,6 +18,7 @@ export const PAYMENT_CHANNEL_LABEL: Record<PaymentChannel, string> = {
   pix_rede: "PIX Maquininha Rede",
   card_machine: "Crédito/Débito máquina",
   manual: "Manual",
+  paypal: "PayPal (USD)",
 };
 
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {

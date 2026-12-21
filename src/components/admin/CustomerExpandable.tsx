@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
+import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
@@ -110,6 +111,8 @@ export function CustomerExpandable({
                           nextPath="/admin/clientes"
                           actionsOnly
                         />
+                      ) : detail.status === "confirmed" && settleCents === 0 ? (
+                        <CompletePrepaidButton reservationId={detail.id} nextPath="/admin/clientes" />
                       ) : detail.status === "completed" ? (
                         <p className="text-sm text-ink/45">Quitado</p>
                       ) : detail.status === "cancelled" ? (

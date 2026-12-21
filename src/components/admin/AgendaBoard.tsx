@@ -1,4 +1,5 @@
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
+import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
@@ -77,6 +78,13 @@ export function AgendaBoard({
                             amountLabel={formatBRL(pending.amountCents)}
                             nextPath="/admin/agenda"
                             actionsOnly
+                          />
+                        ) : null}
+                        {reservation.status === "confirmed" &&
+                        detail.money.remainingCents === 0 ? (
+                          <CompletePrepaidButton
+                            reservationId={reservation.id}
+                            nextPath="/admin/agenda"
                           />
                         ) : null}
                         <CancelReservationButton
