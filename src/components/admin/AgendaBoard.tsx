@@ -54,8 +54,15 @@ export function AgendaBoard({
                 pending != null &&
                 (reservation.status === "confirmed" || reservation.status === "pending_deposit");
 
+              const awaitingPix = reservation.status === "pending_deposit";
+
               return (
                 <li key={reservation.id}>
+                  {awaitingPix ? (
+                    <p className="mb-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                      Aguardando PIX — horário ainda não confirmado. Não atender como reserva paga.
+                    </p>
+                  ) : null}
                   <ReservationExpandable
                     detail={detail}
                     actions={

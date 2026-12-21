@@ -740,8 +740,12 @@ export function ReserveForm({ services }: ReserveFormProps) {
       {error ? <p className="text-center text-sm text-coral">{error}</p> : null}
 
       {deposit ? (
-        <div className="space-y-3 rounded-2xl border border-olive/25 bg-olive/5 p-4 text-sm text-ink">
-          <p className="font-medium">Reserva registrada.</p>
+        <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-ink">
+          <p className="font-medium">Horário separado por enquanto.</p>
+          <p className="text-ink/70">
+            A reserva só fica confirmada depois que o PIX do sinal for pago. Se o QR falhar ou o
+            pagamento não concluir, o horário é liberado.
+          </p>
           {assignments.length > 0 ? (
             <ul className="space-y-1.5 rounded-xl border border-ink/10 bg-foam/80 px-3 py-2 text-xs">
               {assignments.map((assignment) => {

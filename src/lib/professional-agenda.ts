@@ -22,7 +22,7 @@ export function listAgendaForProfessional(professionalId: string): ProfessionalA
   if (!pro) return [];
 
   const reservations = listReservations().filter(
-    (r) => r.status !== "cancelled" && r.status !== "no_show",
+    (r) => r.status === "confirmed" || r.status === "completed",
   );
   const byDate = new Map<string, Reservation[]>();
   for (const reservation of reservations) {

@@ -89,7 +89,12 @@ export function buildDonoSnapshot(date: string, now = new Date()): DonoSnapshot 
   const today = todayIsoSaoPaulo(now);
   const day = buildDayOverview(date);
   const reservations = listReservations();
-  const active = reservations.filter((reservation) => reservation.status !== "cancelled");
+  const active = reservations.filter(
+    (reservation) =>
+      reservation.status === "confirmed" ||
+      reservation.status === "completed" ||
+      reservation.status === "no_show",
+  );
   const activeIds = new Set(active.map((reservation) => reservation.id));
 
   let seasonPaidCents = 0;
