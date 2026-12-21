@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { createWalkInReservationAction } from "@/app/admin/actions";
+import { EncaixeChargePanel } from "@/components/admin/EncaixeChargePanel";
+import type { EncaixeChargeView, EncaixePaymentMode } from "@/lib/encaixe-types";
 import { formatBRL } from "@/lib/format";
 import { depositFromTotalCents } from "@/lib/pricing";
+
 export type EncaixeServiceOption = {
   id: string;
   name: string;
@@ -22,6 +24,7 @@ type EncaixeFormProps = {
   services: EncaixeServiceOption[];
   nextPath: string;
   onClose: () => void;
+  onSaved: () => void;
 };
 
 export function EncaixeForm({
@@ -31,25 +34,83 @@ export function EncaixeForm({
   professionalId,
   professionalName,
   services,
-  nextPath,
   onClose,
+  onSaved,
 }: EncaixeFormProps) {
   const available = useMemo(
     () => services.filter((service) => service.professionalIds.includes(professionalId)),
     [professionalId, services],
   );
   const [serviceId, setServiceId] = useState(available[0]?.id ?? "");
-  const [payLater, setPayLater] = useState(true);
-  const [channel, setChannel] = useState<"card_machine" | "pix_rede">("card_machine");
+  const [paymentMode, setPaymentMode] = useState<EncaixePaymentMode>("pix_whatsapp");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [charge, setCharge] = useState<EncaixeChargeView | null>(null);
   const selected = available.find((service) => service.id === serviceId);
   const depositCents = depositFromTotalCents(selected?.priceCents ?? null);
 
+  async function submit() {
+    if (!serviceId || !customerName.trim() || !customerPhone.trim()) {
+      setError("Preencha nome, WhatsApp e o serviço.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/encaixe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName,
+          customerPhone,
+          serviceIds: [serviceId],
+          date,
+          startTime: time,
+          professionalId,
+          paymentMode,
+        }),
+      });
+      const json = (await response.json().catch(() => null)) as
+        | (EncaixeChargeView & { error?: string })
+        | null;
+      if (!response.ok || !json || json.error) {
+        setError(json?.error || "Não foi possível encaixar. Escolha outro horário livre.");
+        return;
+      }
+      onSaved();
+      if (paymentMode === "pay_later" || json.confirmed) {
+        onClose();
+        return;
+      }
+      setCharge(json);
+    } catch {
+      setError("Falha de conexão. Tente de novo.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (charge) {
+    return (
+      <EncaixeChargePanel
+        view={charge}
+        onClose={() => {
+          onSaved();
+          onClose();
+        }}
+        onPaid={(paid) => {
+          setCharge(paid);
+          onSaved();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 p-3 sm:items-center">
-      <form
-        action={createWalkInReservationAction}
-        className="max-h-[92vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-foam p-5 shadow-lg"
-      >
+      <div className="max-h-[92vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-foam p-5 shadow-lg">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">Encaixe</p>
@@ -74,31 +135,19 @@ export function EncaixeForm({
           </button>
         </div>
 
-        <input type="hidden" name="date" value={date} />
-        <input type="hidden" name="startTime" value={time} />
-        <input type="hidden" name="next" value={nextPath} />
-        <input type="hidden" name="paymentMode" value={payLater ? "integral" : "sinal"} />
-        <input type="hidden" name="channel" value={channel} />
-        {serviceId ? (
-          <>
-            <input type="hidden" name="serviceIds" value={serviceId} />
-            <input type="hidden" name="preferredPro" value={`${serviceId}:${professionalId}`} />
-          </>
-        ) : null}
-
         <label className="block text-sm">
           <span className="font-medium text-ink">Nome da cliente</span>
           <input
-            required
-            name="customerName"
+            value={customerName}
+            onChange={(event) => setCustomerName(event.target.value)}
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-3 text-base outline-none ring-olive focus:ring-2"
           />
         </label>
         <label className="block text-sm">
           <span className="font-medium text-ink">WhatsApp</span>
           <input
-            required
-            name="customerPhone"
+            value={customerPhone}
+            onChange={(event) => setCustomerPhone(event.target.value)}
             inputMode="tel"
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-3 text-base outline-none ring-olive focus:ring-2"
           />
@@ -132,54 +181,33 @@ export function EncaixeForm({
         </fieldset>
 
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-ink">Pagamento</legend>
-          <button
-            type="button"
-            onClick={() => setPayLater(true)}
-            className={`w-full rounded-xl border px-3 py-3 text-left text-sm ${
-              payLater ? "border-olive bg-olive/10" : "border-ink/10 bg-mist"
-            }`}
-          >
-            <span className="font-medium text-ink">Paga no final</span>
-            <span className="mt-0.5 block text-xs text-ink/55">
-              Encaixa agora e cobra o total depois do atendimento.
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPayLater(false)}
-            className={`w-full rounded-xl border px-3 py-3 text-left text-sm ${
-              !payLater ? "border-olive bg-olive/10" : "border-ink/10 bg-mist"
-            }`}
-          >
-            <span className="font-medium text-ink">Já recebi o sinal de 30%</span>
-            <span className="mt-0.5 block text-xs text-ink/55">
-              Use só se o sinal de 30% já entrou.
-              {depositCents > 0 ? ` Sinal: ${formatBRL(depositCents)}.` : ""}
-            </span>
-          </button>
-          {!payLater ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setChannel("card_machine")}
-                className={`rounded-xl border px-3 py-3 text-sm ${
-                  channel === "card_machine" ? "border-olive bg-olive/10" : "border-ink/10 bg-mist"
-                }`}
-              >
-                Cartão
-              </button>
-              <button
-                type="button"
-                onClick={() => setChannel("pix_rede")}
-                className={`rounded-xl border px-3 py-3 text-sm ${
-                  channel === "pix_rede" ? "border-olive bg-olive/10" : "border-ink/10 bg-mist"
-                }`}
-              >
-                PIX da maquininha
-              </button>
-            </div>
-          ) : null}
+          <legend className="text-sm font-medium text-ink">Como cobrar o sinal</legend>
+          <PaymentChoice
+            selected={paymentMode === "pix_whatsapp"}
+            title="Gerar PIX e mandar no WhatsApp"
+            detail={
+              depositCents > 0
+                ? `O sistema gera o sinal de ${formatBRL(depositCents)} para a cliente pagar.`
+                : "O sistema gera o PIX do sinal para a cliente pagar."
+            }
+            onClick={() => setPaymentMode("pix_whatsapp")}
+          />
+          <PaymentChoice
+            selected={paymentMode === "rede_machine"}
+            title="Pagar na maquininha Rede"
+            detail={
+              depositCents > 0
+                ? `Mostre a máquina e cobre ${formatBRL(depositCents)}.`
+                : "Mostre a máquina e cobre o sinal."
+            }
+            onClick={() => setPaymentMode("rede_machine")}
+          />
+          <PaymentChoice
+            selected={paymentMode === "pay_later"}
+            title="Paga no final"
+            detail="Encaixa agora e cobra o total depois do atendimento."
+            onClick={() => setPaymentMode("pay_later")}
+          />
         </fieldset>
 
         {selected ? (
@@ -189,14 +217,42 @@ export function EncaixeForm({
           </p>
         ) : null}
 
+        {error ? <p className="text-sm text-coral">{error}</p> : null}
+
         <button
-          type="submit"
-          disabled={!serviceId}
+          type="button"
+          onClick={() => void submit()}
+          disabled={!serviceId || saving}
           className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold disabled:opacity-40"
         >
-          Confirmar encaixe
+          {saving ? "Salvando…" : "Confirmar encaixe"}
         </button>
-      </form>
+      </div>
     </div>
+  );
+}
+
+function PaymentChoice({
+  selected,
+  title,
+  detail,
+  onClick,
+}: {
+  selected: boolean;
+  title: string;
+  detail: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full rounded-xl border px-3 py-3 text-left text-sm ${
+        selected ? "border-olive bg-olive/10" : "border-ink/10 bg-mist"
+      }`}
+    >
+      <span className="font-medium text-ink">{title}</span>
+      <span className="mt-0.5 block text-xs text-ink/55">{detail}</span>
+    </button>
   );
 }

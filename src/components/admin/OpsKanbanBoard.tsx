@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { EncaixeChargePanel } from "@/components/admin/EncaixeChargePanel";
 import { EncaixeForm, type EncaixeServiceOption } from "@/components/admin/EncaixeForm";
+import type { EncaixeChargeView } from "@/lib/encaixe-types";
 import type { OpsBoardCard, OpsDayBoard } from "@/lib/ops-board";
 
 type OpsKanbanBoardProps = {
@@ -26,8 +29,31 @@ function cardClass(card: OpsBoardCard): string {
 }
 
 export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBoardProps) {
+  const router = useRouter();
   const [professionalId, setProfessionalId] = useState(board.columns[0]?.professionalId ?? "");
   const [encaixe, setEncaixe] = useState<{ time: string; professionalId: string } | null>(null);
+  const [charge, setCharge] = useState<EncaixeChargeView | null>(null);
+  const [chargeError, setChargeError] = useState<string | null>(null);
+
+  async function openCharge(reservationId: string) {
+    setChargeError(null);
+    try {
+      const response = await fetch(
+        `/api/admin/encaixe?reservationId=${encodeURIComponent(reservationId)}`,
+        { cache: "no-store" },
+      );
+      const json = (await response.json().catch(() => null)) as
+        | (EncaixeChargeView & { error?: string })
+        | null;
+      if (!response.ok || !json || json.error) {
+        setChargeError(json?.error || "Não foi possível abrir a cobrança.");
+        return;
+      }
+      setCharge(json);
+    } catch {
+      setChargeError("Falha de conexão. Tente de novo.");
+    }
+  }
 
   const selectedColumn = useMemo(
     () => board.columns.find((column) => column.professionalId === professionalId) ?? board.columns[0],
@@ -69,9 +95,14 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
       </div>
 
       <p className="text-sm text-ink/60">
-        Toque em um horário livre para encaixar. Amarelo = ainda não pagou, não atender como reserva
-        confirmada.
+        Toque em um horário livre para encaixar. Amarelo = ainda não pagou, não atender. Toque na
+        ficha amarela para mandar o PIX ou mostrar a maquininha.
       </p>
+      {chargeError ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {chargeError}
+        </p>
+      ) : null}
 
       <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
         {board.columns.map((column) => (
@@ -110,6 +141,7 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
                     onEncaixe={() =>
                       setEncaixe({ time: cell.time, professionalId: column.professionalId })
                     }
+                    onCharge={(reservationId) => void openCharge(reservationId)}
                   />
                 </li>
               ))}
@@ -127,15 +159,16 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
           <ol className="space-y-1 p-2">
             {selectedColumn.cells.map((cell) => (
               <li key={`mobile-${selectedColumn.professionalId}-${cell.time}`}>
-                <SlotCell
-                  cell={cell}
-                  onEncaixe={() =>
-                    setEncaixe({
-                      time: cell.time,
-                      professionalId: selectedColumn.professionalId,
-                    })
-                  }
-                />
+                  <SlotCell
+                    cell={cell}
+                    onEncaixe={() =>
+                      setEncaixe({
+                        time: cell.time,
+                        professionalId: selectedColumn.professionalId,
+                      })
+                    }
+                    onCharge={(reservationId) => void openCharge(reservationId)}
+                  />
               </li>
             ))}
           </ol>
@@ -152,6 +185,21 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
           services={services}
           nextPath={nextPath}
           onClose={() => setEncaixe(null)}
+          onSaved={() => router.refresh()}
+        />
+      ) : null}
+
+      {charge ? (
+        <EncaixeChargePanel
+          view={charge}
+          onClose={() => {
+            setCharge(null);
+            router.refresh();
+          }}
+          onPaid={(paid) => {
+            setCharge(paid);
+            router.refresh();
+          }}
         />
       ) : null}
     </div>
@@ -161,9 +209,11 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
 function SlotCell({
   cell,
   onEncaixe,
+  onCharge,
 }: {
   cell: OpsDayBoard["columns"][number]["cells"][number];
   onEncaixe: () => void;
+  onCharge: (reservationId: string) => void;
 }) {
   if (cell.kind === "free") {
     return (
@@ -183,6 +233,24 @@ function SlotCell({
       <div className="rounded-xl bg-mist px-3 py-2 text-xs text-ink/45">
         {cell.time} · continua {cell.card.customerName}
       </div>
+    );
+  }
+
+  if (cell.card.awaitingPayment) {
+    return (
+      <button
+        type="button"
+        onClick={() => onCharge(cell.card.reservationId)}
+        className={`w-full rounded-xl border px-3 py-2 text-left ${cardClass(cell.card)}`}
+      >
+        <p className="text-xs font-semibold text-ink/55">
+          {cell.card.startTime}–{cell.card.endTime}
+        </p>
+        <p className="font-medium text-ink">{cell.card.customerName}</p>
+        <p className="text-xs text-ink/60">{cell.card.services}</p>
+        <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(cell.card)}</p>
+        <p className="mt-1 text-xs font-semibold text-olive">Cobrar sinal</p>
+      </button>
     );
   }
 

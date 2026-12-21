@@ -1,0 +1,41 @@
+/** Link do WhatsApp da cliente, com DDI 55 se o número vier sem ele. */
+export function clientWhatsappUrl(phone: string, text: string): string | null {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  const e164 = digits.startsWith("55") ? digits : `55${digits}`;
+  return `https://wa.me/${e164}?text=${encodeURIComponent(text)}`;
+}
+
+export function encaixePixWhatsappText(input: {
+  customerName: string;
+  dateLabel: string;
+  time: string;
+  serviceLabel: string;
+  amountLabel: string;
+  pixCopy: string;
+}): string {
+  return [
+    `Oi, ${input.customerName}! Aqui é o Rom Carneiros.`,
+    `Seu horário ficou separado: ${input.dateLabel} às ${input.time} — ${input.serviceLabel}.`,
+    `Para confirmar, pague o sinal de ${input.amountLabel}.`,
+    "",
+    "PIX copia e cola:",
+    input.pixCopy,
+    "",
+    "O horário só confirma depois do pagamento.",
+  ].join("\n");
+}
+
+export function encaixeMachineWhatsappText(input: {
+  customerName: string;
+  dateLabel: string;
+  time: string;
+  serviceLabel: string;
+  amountLabel: string;
+}): string {
+  return [
+    `Oi, ${input.customerName}! Aqui é o Rom Carneiros.`,
+    `Seu horário ficou separado: ${input.dateLabel} às ${input.time} — ${input.serviceLabel}.`,
+    `O sinal de ${input.amountLabel} é pago na recepção, na maquininha Rede.`,
+  ].join("\n");
+}

@@ -219,6 +219,7 @@ export async function updateReservation(
       | "depositCents"
       | "totalCents"
       | "depositExternalReference"
+      | "depositPaymentUrl"
       | "notes"
       | "assignments"
     >

@@ -1,5 +1,6 @@
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
 import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
+import { EncaixeChargeButton } from "@/components/admin/EncaixeChargeButton";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
@@ -121,6 +122,9 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
         Chamar no WhatsApp
       </a>
       <div className="mt-3 space-y-2">
+        {reservation.status === "pending_deposit" ? (
+          <EncaixeChargeButton reservationId={reservation.id} />
+        ) : null}
         {canSettle && settleCents != null ? (
           <RestanteSettleCard
             reservationId={reservation.id}
