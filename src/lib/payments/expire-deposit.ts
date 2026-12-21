@@ -2,10 +2,12 @@ import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed"
 import { PENDING_DEPOSIT_HOLD_MS } from "@/lib/scheduling";
 import {
   cancelPendingReservation,
+  ensureStoreReady,
   findLedgerByExternalReference,
   getReservation,
   listReservations,
   updateLedgerStatus,
+  updateReservation,
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -69,8 +71,17 @@ export async function expireUnpaidDeposits(options?: {
     const updated = await cancelPendingReservation(current.id);
     if (!updated) continue;
 
-    if (ledger && ledger.kind === "sinal" && ledger.status === "pending") {
-      await updateLedgerStatus(ledger.id, "cancelled");
+    // Relê o banco: o pagamento pode ter caído enquanto a ficha era cancelada.
+    await ensureStoreReady();
+    const liveLedger = current.depositExternalReference
+      ? findLedgerByExternalReference(current.depositExternalReference)
+      : undefined;
+    if (liveLedger?.kind === "sinal" && liveLedger.status === "paid") {
+      await updateReservation(current.id, { status: "confirmed" });
+      continue;
+    }
+    if (liveLedger && liveLedger.kind === "sinal" && liveLedger.status === "pending") {
+      await updateLedgerStatus(liveLedger.id, "cancelled");
     }
 
     expired.push(current.id);

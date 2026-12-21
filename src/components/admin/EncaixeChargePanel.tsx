@@ -40,7 +40,10 @@ export function EncaixeChargePanel({ view, onClose, onPaid }: EncaixeChargePanel
         const response = await fetch(`/api/reservations/${current.reservationId}/deposit-status`, {
           cache: "no-store",
         });
-        if (response.status === 404) return;
+        if (response.status === 404) {
+          setCurrent((prev) => ({ ...prev, mode: "cancelled", confirmed: false }));
+          return;
+        }
         const json = (await response.json().catch(() => null)) as {
           confirmed?: boolean;
           expired?: boolean;
