@@ -3,7 +3,11 @@ import { isOperationOpenDate } from "@/lib/constants";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { depositExternalReference } from "@/lib/payments";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
-import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
+import {
+  depositFromTotalCents,
+  snapshotServicePricesCents,
+  sumServicesTotalCents,
+} from "@/lib/pricing";
 import {
   assertProfessionalPreferences,
   assertSlotAvailable,
@@ -153,6 +157,16 @@ export async function createWalkInReservation(
     return { ok: false, error: slotCheck.error };
   }
 
+  const hasIntegralOverride =
+    paymentMode === "integral" &&
+    input.amountCentsOverride != null &&
+    input.amountCentsOverride > 0;
+  const servicePricesCents = hasIntegralOverride
+    ? serviceIds.length === 1
+      ? { [serviceIds[0]]: totalCents }
+      : undefined
+    : snapshotServicePricesCents(serviceIds, date);
+
   const reservation: Reservation = {
     id: reservationId,
     customerName,
@@ -164,6 +178,7 @@ export async function createWalkInReservation(
     status: "confirmed",
     depositCents,
     totalCents,
+    servicePricesCents,
     assignments: slotCheck.assignments,
     notes: notesParts.join(" — "),
     createdAt: now,

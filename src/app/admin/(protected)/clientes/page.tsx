@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/admin/PageHeader";
 import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm";
 import { formatBRL, formatDate } from "@/lib/format";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
+import { listPricedServices } from "@/lib/pricing";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   ensureStoreReady,
@@ -37,6 +38,7 @@ export default async function ClientesPage({
   const cancelar = firstParam(params.cancelar);
   const msg = firstParam(params.msg);
   const today = todayIsoSaoPaulo();
+  const services = listPricedServices({ activeOnly: true });
 
   const customers = listCustomersFromReservations().map((customer) => ({
     name: customer.name,
@@ -108,7 +110,11 @@ export default async function ClientesPage({
         </p>
       ) : null}
 
-      <WalkInReservationForm defaultDate={today} nextPath="/admin/clientes" />
+      <WalkInReservationForm
+        services={services}
+        defaultDate={today}
+        nextPath="/admin/clientes"
+      />
       <ClientsRestanteSearch items={pendingRestante} />
       <CustomersDirectory customers={customers} />
     </div>

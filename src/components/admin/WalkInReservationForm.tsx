@@ -2,15 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createWalkInReservationAction } from "@/app/admin/actions";
-import { listActiveServices, SERVICE_CATEGORIES } from "@/lib/catalog";
+import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
-import { depositFromTotalCents } from "@/lib/pricing";
+import { depositFromTotalCents, type PricedService } from "@/lib/pricing";
 import { professionalsForService } from "@/lib/professionals";
 
-const SERVICES = listActiveServices();
-
 type WalkInReservationFormProps = {
+  services: PricedService[];
   /** Data sugerida (ex.: hoje em SP). */
   defaultDate: string;
   nextPath?: string;
@@ -25,6 +24,7 @@ function amountBrlFromCents(cents: number): string {
  * Modo sinal (30% agora) ou pagamento integral (cobra o total depois).
  */
 export function WalkInReservationForm({
+  services,
   defaultDate,
   nextPath = "/admin/caixa",
 }: WalkInReservationFormProps) {
@@ -42,8 +42,8 @@ export function WalkInReservationForm({
   const isIntegral = paymentMode === "integral";
 
   const selectedServices = useMemo(
-    () => SERVICES.filter((service) => selected.includes(service.id)),
-    [selected],
+    () => services.filter((service) => selected.includes(service.id)),
+    [services, selected],
   );
 
   const preferredByService = useMemo(() => {
@@ -256,7 +256,7 @@ export function WalkInReservationForm({
           <legend className="text-sm font-medium text-ink">Serviços</legend>
           <div className="mt-2 space-y-3">
             {SERVICE_CATEGORIES.map((category) => {
-              const items = SERVICES.filter((service) => service.category === category.id);
+              const items = services.filter((service) => service.category === category.id);
               if (items.length === 0) return null;
               return (
                 <div key={category.id}>

@@ -207,13 +207,16 @@ export async function saveServicePricesAction(formData: FormData) {
       );
     }
 
+    const normalizedDuration =
+      durationMinutes != null && Number.isFinite(durationMinutes)
+        ? Math.round(durationMinutes)
+        : null;
+
     updates.push({
       id: service.id,
-      priceCents,
+      priceCents: priceCents === service.priceCents ? null : priceCents,
       durationMinutes:
-        durationMinutes != null && Number.isFinite(durationMinutes)
-          ? Math.round(durationMinutes)
-          : null,
+        normalizedDuration === service.durationMinutes ? null : normalizedDuration,
     });
   }
 

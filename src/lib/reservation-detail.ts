@@ -1,3 +1,4 @@
+import { priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL } from "@/lib/format";
 import { FALLBACK_CHAIR_ID, getProfessional } from "@/lib/professionals";
 import {
@@ -96,6 +97,37 @@ export function buildReservationMoneyDetail(reservation: Reservation): Reservati
   };
 }
 
+function resolveWindowPriceCents(
+  reservation: Reservation,
+  windowsBase: ServiceWindow[],
+): Array<number | null> {
+  if (reservation.servicePricesCents) {
+    return windowsBase.map((window) => reservation.servicePricesCents?.[window.serviceId] ?? null);
+  }
+
+  if (windowsBase.length === 1 && reservation.totalCents != null) {
+    return [reservation.totalCents];
+  }
+
+  if (reservation.totalCents != null) {
+    const multiplier = priceMultiplierForDate(reservation.date);
+    let rawSum = 0;
+    let allKnown = true;
+    for (const window of windowsBase) {
+      if (window.priceCents == null) {
+        allKnown = false;
+        break;
+      }
+      rawSum += window.priceCents;
+    }
+    if (allKnown && Math.round(rawSum * multiplier) === reservation.totalCents) {
+      return windowsBase.map((window) => Math.round((window.priceCents ?? 0) * multiplier));
+    }
+  }
+
+  return windowsBase.map(() => null);
+}
+
 export function buildReservationDetail(
   reservation: Reservation,
   dayReservations?: Reservation[],
@@ -111,11 +143,13 @@ export function buildReservationDetail(
     reservation.startTime,
     reservation.serviceIds,
   );
+  const resolvedPrices = resolveWindowPriceCents(reservation, windowsBase);
 
-  const windows: ReservationServiceLine[] = windowsBase.map((window) => {
+  const windows: ReservationServiceLine[] = windowsBase.map((window, index) => {
     const assignment = byService.get(window.serviceId);
     return {
       ...window,
+      priceCents: resolvedPrices[index] ?? null,
       startTime: assignment?.startTime ?? window.startTime,
       endTime: assignment?.endTime ?? window.endTime,
       professionalId: assignment?.professionalId ?? null,

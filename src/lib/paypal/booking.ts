@@ -8,6 +8,7 @@ import {
   quoteInternationalCharge,
   type InternationalPaymentType,
 } from "@/lib/paypal/money";
+import { snapshotServicePricesCents } from "@/lib/pricing";
 import { assertProfessionalPreferences, assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
@@ -123,6 +124,7 @@ export async function createInternationalPayPalOrder(
     status: "pending_deposit",
     depositCents: quoted.quote.chargeBrlCents,
     totalCents: quoted.quote.totalBrlCents,
+    servicePricesCents: snapshotServicePricesCents(serviceIds, input.date),
     depositExternalReference: externalReference,
     assignments: recheck.assignments,
     notes: `${PAYPAL_HOLD_NOTE} USD ${quoted.quote.amountUsd}`,

@@ -5,7 +5,11 @@ import { isOperationOpenDate } from "@/lib/constants";
 import { isValidEmail } from "@/lib/email/resend";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
-import { depositFromTotalCents, sumServicesTotalCents } from "@/lib/pricing";
+import {
+  depositFromTotalCents,
+  snapshotServicePricesCents,
+  sumServicesTotalCents,
+} from "@/lib/pricing";
 import { assertProfessionalPreferences, assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
@@ -151,6 +155,7 @@ export async function POST(request: Request) {
     status: "pending_deposit",
     depositCents,
     totalCents,
+    servicePricesCents: snapshotServicePricesCents(body.serviceIds, body.date),
     depositExternalReference: externalReference,
     assignments: slotRecheck.assignments,
     notes: body.notes,

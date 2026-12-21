@@ -37,6 +37,8 @@ export type Reservation = {
   status: ReservationStatus;
   depositCents: number;
   totalCents: number | null;
+  /** Snapshot do preço cobrado por serviço na criação da ficha (evita divergir após reajuste). */
+  servicePricesCents?: Record<string, number | null>;
   /** Referência externa Itaú do sinal (ex.: res_xxx_sinal). */
   depositExternalReference?: string;
   /** Quem faz cada serviço e em qual faixa (orquestração na criação). */
