@@ -43,7 +43,7 @@ export const SERVICES: Service[] = [
     54000,
     60,
   ),
-  svc("penteado", "Penteado", "cabelo", "Penteado para evento, praia e fim de ano.", 63000, 75),
+  svc("penteado", "Penteado", "cabelo", "Penteado para evento, praia e fim de ano.", 75000, 75),
   svc("hidratacao", "Hidratação", "cabelo", "Reposição profunda pós-sol e sal.", 43000, 45),
   svc("corte", "Corte", "cabelo", "Corte sob medida para o clima da praia.", 65000, 45),
 
