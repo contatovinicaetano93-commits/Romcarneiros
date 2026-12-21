@@ -31,12 +31,16 @@ export function EncaixeChargePanel({ view, onClose, onPaid }: EncaixeChargePanel
   useEffect(() => {
     if (current.mode !== "pix" || current.confirmed) return;
     let cancelled = false;
+    let attempts = 0;
+    let timer: number | undefined;
 
     async function poll() {
+      attempts += 1;
       try {
         const response = await fetch(`/api/reservations/${current.reservationId}/deposit-status`, {
           cache: "no-store",
         });
+        if (response.status === 404) return;
         const json = (await response.json().catch(() => null)) as {
           confirmed?: boolean;
           expired?: boolean;
@@ -54,14 +58,15 @@ export function EncaixeChargePanel({ view, onClose, onPaid }: EncaixeChargePanel
         // Continua tentando — falha de rede temporária.
       }
       if (!cancelled) {
-        window.setTimeout(poll, 2500);
+        const delayMs = attempts < 60 ? 2500 : 5000;
+        timer = window.setTimeout(poll, delayMs);
       }
     }
 
-    const timer = window.setTimeout(poll, 1500);
+    timer = window.setTimeout(poll, 1500);
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
   }, [current, onPaid]);
 

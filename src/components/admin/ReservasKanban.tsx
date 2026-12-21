@@ -10,6 +10,7 @@ export type ReservasKanbanItem = {
   reservation: Reservation;
   detail: ReservationDetailModel;
   settleCents: number | null;
+  canChargeDeposit: boolean;
 };
 
 const COLUMNS: Array<{
@@ -122,7 +123,7 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
         Chamar no WhatsApp
       </a>
       <div className="mt-3 space-y-2">
-        {reservation.status === "pending_deposit" ? (
+        {item.canChargeDeposit ? (
           <EncaixeChargeButton reservationId={reservation.id} />
         ) : null}
         {canSettle && settleCents != null ? (

@@ -1,11 +1,11 @@
 import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed";
 import { PENDING_DEPOSIT_HOLD_MS } from "@/lib/scheduling";
 import {
+  cancelPendingReservation,
   findLedgerByExternalReference,
   getReservation,
   listReservations,
   updateLedgerStatus,
-  updateReservation,
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -66,21 +66,14 @@ export async function expireUnpaidDeposits(options?: {
     // Sinal já pago: não cancela a ficha nem libera o horário.
     if (ledger?.kind === "sinal" && ledger.status === "paid") continue;
 
-    const latest = getReservation(current.id);
-    const latestLedger = latest?.depositExternalReference
-      ? findLedgerByExternalReference(latest.depositExternalReference)
-      : undefined;
-    if (!latest || latest.status !== "pending_deposit") continue;
-    if (latestLedger?.kind === "sinal" && latestLedger.status === "paid") continue;
-
-    const updated = await updateReservation(latest.id, { status: "cancelled" });
+    const updated = await cancelPendingReservation(current.id);
     if (!updated) continue;
 
-    if (latestLedger && latestLedger.kind === "sinal" && latestLedger.status === "pending") {
-      await updateLedgerStatus(latestLedger.id, "cancelled");
+    if (ledger && ledger.kind === "sinal" && ledger.status === "pending") {
+      await updateLedgerStatus(ledger.id, "cancelled");
     }
 
-    expired.push(latest.id);
+    expired.push(current.id);
     void sendPaymentNotCompletedEmail({ reservation: updated });
   }
 

@@ -2,7 +2,12 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ReservasKanban, type ReservasKanbanItem } from "@/components/admin/ReservasKanban";
 import { buildReservationDetail } from "@/lib/reservation-detail";
-import { ensureStoreReady, findPendingRestante, listReservations } from "@/lib/store";
+import {
+  ensureStoreReady,
+  findLedgerByExternalReference,
+  findPendingRestante,
+  listReservations,
+} from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +36,21 @@ export default async function ReservasPage({
     const detail = buildReservationDetail(reservation);
     const pending = findPendingRestante(reservation.id);
     const suggested = suggestedRestanteCents(reservation.totalCents, reservation.depositCents);
+    const depositLedger = reservation.depositExternalReference
+      ? findLedgerByExternalReference(reservation.depositExternalReference)
+      : undefined;
+    const depositChannel =
+      depositLedger?.channel ?? (reservation.depositPaymentUrl ? "pix_conta" : null);
+    const canChargeDeposit =
+      reservation.status === "pending_deposit" &&
+      (depositChannel === "pix_conta" ||
+        depositChannel === "card_machine" ||
+        depositChannel === "pix_rede");
     return {
       reservation,
       detail,
       settleCents: pending?.amountCents ?? suggested,
+      canChargeDeposit,
     };
   });
 
