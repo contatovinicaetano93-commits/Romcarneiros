@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { EmergencyDaySheet } from "@/components/admin/EmergencyDaySheet";
 import { PrintButton } from "@/components/admin/PrintButton";
+import { SpreadsheetExport } from "@/components/admin/SpreadsheetExport";
 import { OPERATION } from "@/lib/constants";
+import { buildDaySheetSpreadsheet } from "@/lib/day-sheet-spreadsheet";
 import {
   buildEmergencyDaySheet,
   parseEmergencyPrintMode,
@@ -35,9 +37,11 @@ export default async function AdminImprimirPage({
   const mode = parseEmergencyPrintMode(firstParam(params.modo));
   const autoPrint = firstParam(params.auto) === "1";
   const sheet = buildEmergencyDaySheet(date, mode);
+  const spreadsheet = buildDaySheetSpreadsheet(date);
 
   const filledHref = `/admin/imprimir?dia=${date}&modo=preenchida`;
   const blankHref = `/admin/imprimir?dia=${date}&modo=branco`;
+  const planilhaHref = `/admin/imprimir?dia=${date}&modo=preenchida#planilha`;
 
   return (
     <div className="space-y-4">
@@ -52,10 +56,17 @@ export default async function AdminImprimirPage({
             </h1>
             <p className="mt-1 max-w-xl text-sm text-ink/60">
               Imprima a agenda com cobranças e espaço para anotar à mão — útil se o sistema cair.
+              Para o fechamento, copie a planilha abaixo e cole no Excel.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <PrintButton autoPrint={autoPrint} label="Imprimir agora" />
+            <Link
+              href={planilhaHref}
+              className="rounded-full border border-olive/30 bg-olive/10 px-4 py-2.5 text-sm font-medium text-olive-deep"
+            >
+              Ver planilha
+            </Link>
             <Link
               href={`/admin?dia=${date}`}
               className="rounded-full border border-ink/15 px-4 py-2.5 text-sm font-medium text-ink"
@@ -110,7 +121,17 @@ export default async function AdminImprimirPage({
         </div>
       </div>
 
-      <EmergencyDaySheet sheet={sheet} />
+      <div id="planilha">
+        <SpreadsheetExport
+          table={spreadsheet}
+          filename={`rom-folha-${date}.csv`}
+          emptyLabel="Nenhuma ficha neste dia. Quando houver reservas, elas aparecem aqui para copiar."
+        />
+      </div>
+
+      <div className="print:block">
+        <EmergencyDaySheet sheet={sheet} />
+      </div>
     </div>
   );
 }
