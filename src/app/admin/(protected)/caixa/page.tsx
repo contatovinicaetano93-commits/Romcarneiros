@@ -7,6 +7,8 @@ import { AdminStickySubmit, AdminSubmitButton } from "@/components/admin/AdminSt
 import { LedgerEntryEditor } from "@/components/admin/LedgerEntryEditor";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
+import { SpreadsheetExport } from "@/components/admin/SpreadsheetExport";
+import { buildCaixaSpreadsheet } from "@/lib/caixa-spreadsheet";
 import { SERVICES } from "@/lib/catalog";
 import { formatBRL, formatDate } from "@/lib/format";
 import { isRedeSalesConfigured } from "@/lib/payments/rede/client";
@@ -56,6 +58,7 @@ export default async function CaixaPage({
   const settled = firstParam(params.settled);
   const fetched = firstParam(params.fetched);
   const serviceNameById = new Map(SERVICES.map((s) => [s.id, s.name]));
+  const caixaSpreadsheet = buildCaixaSpreadsheet();
 
   return (
     <div className="space-y-8">
@@ -226,6 +229,12 @@ export default async function CaixaPage({
           </AdminStickySubmit>
         </form>
       </section>
+
+      <SpreadsheetExport
+        table={caixaSpreadsheet}
+        filename="rom-caixa.csv"
+        emptyLabel="Sem lançamentos ainda. Quando entrar sinal ou restante, a tabela fica pronta para copiar."
+      />
 
       <section className="space-y-3">
         <div>

@@ -35,7 +35,7 @@ export type EmergencyDaySheet = {
   rows: EmergencyFilledRow[];
 };
 
-function isFloorStatus(status: ReservationStatus): boolean {
+export function isFloorStatus(status: ReservationStatus): boolean {
   switch (status) {
     case "confirmed":
     case "completed":
