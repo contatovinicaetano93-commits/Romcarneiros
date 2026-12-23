@@ -1,3 +1,4 @@
+import { isFloorStatus } from "@/lib/emergency-print";
 import { formatPhoneDisplay } from "@/lib/format";
 import {
   PAYMENT_CHANNEL_LABEL,
@@ -87,6 +88,7 @@ function rowFromReservation(
 export function buildDaySheetSpreadsheet(date: string): SpreadsheetTable {
   const dayReservations = listReservations().filter((reservation) => reservation.date === date);
   const rows = dayReservations
+    .filter((reservation) => isFloorStatus(reservation.status))
     .slice()
     .sort((a, b) => a.startTime.localeCompare(b.startTime))
     .map((reservation) => rowFromReservation(reservation, dayReservations));

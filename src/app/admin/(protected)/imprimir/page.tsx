@@ -125,7 +125,7 @@ export default async function AdminImprimirPage({
         <SpreadsheetExport
           table={spreadsheet}
           filename={`rom-folha-${date}.csv`}
-          emptyLabel="Nenhuma ficha neste dia. Quando houver reservas, elas aparecem aqui para copiar."
+          emptyLabel="Nenhuma ficha confirmada neste dia. Quando houver atendimento, ela aparece aqui para copiar."
         />
       </div>
 

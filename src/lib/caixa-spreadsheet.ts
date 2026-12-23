@@ -53,7 +53,11 @@ export function buildCaixaSpreadsheet(): SpreadsheetTable {
         reservation?.startTime ?? "",
         reservation?.customerName ?? entry.reservationId,
         reservation ? formatPhoneDisplay(reservation.customerPhone) : "",
-        PAYMENT_KIND_LABEL[entry.kind],
+        entry.kind === "sinal" &&
+        reservation?.totalCents != null &&
+        entry.amountCents >= reservation.totalCents
+          ? "Pagamento integral"
+          : PAYMENT_KIND_LABEL[entry.kind],
         PAYMENT_CHANNEL_LABEL[entry.channel],
         PAYMENT_STATUS_LABEL[entry.status],
         centsToSpreadsheet(entry.amountCents),

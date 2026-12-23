@@ -22,22 +22,33 @@ function flattenCell(value: string): string {
   return value.replace(/\r\n|\n|\r|\t/g, " ").trim();
 }
 
-function csvCell(value: string): string {
+/** Evita o Excel tratar nome, telefone +55 ou observação como fórmula. */
+function excelSafeCell(value: string): string {
   const flat = flattenCell(value);
-  if (/[;"\n]/.test(flat)) {
-    return `"${flat.replace(/"/g, '""')}"`;
-  }
+  if (/^[=+\-@]/.test(flat)) return `'${flat}`;
   return flat;
 }
 
+function csvCell(value: string): string {
+  const safe = excelSafeCell(value);
+  if (/[;"\n]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
 export function buildSpreadsheetTable(headers: string[], rows: string[][]): SpreadsheetTable {
-  const safeHeaders = headers.map(flattenCell);
-  const safeRows = rows.map((row) => row.map(flattenCell));
-  const tsv = [safeHeaders, ...safeRows].map((row) => row.join("\t")).join("\n");
-  const csvBody = [safeHeaders, ...safeRows].map((row) => row.map(csvCell).join(";")).join("\r\n");
+  const displayHeaders = headers.map(flattenCell);
+  const displayRows = rows.map((row) => row.map(flattenCell));
+  const tsv = [displayHeaders, ...displayRows]
+    .map((row) => row.map(excelSafeCell).join("\t"))
+    .join("\n");
+  const csvBody = [displayHeaders, ...displayRows]
+    .map((row) => row.map(csvCell).join(";"))
+    .join("\r\n");
   return {
-    headers: safeHeaders,
-    rows: safeRows,
+    headers: displayHeaders,
+    rows: displayRows,
     tsv,
     csv: `\uFEFF${csvBody}`,
   };
