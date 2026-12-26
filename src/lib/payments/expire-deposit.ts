@@ -1,7 +1,10 @@
 import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed";
+import { getItauCobStatus } from "@/lib/payments/itau/client";
+import { applyItauPaymentEvent } from "@/lib/payments/reconcile";
 import { PENDING_DEPOSIT_HOLD_MS } from "@/lib/scheduling";
 import {
   findLedgerByExternalReference,
+  getReservation,
   listReservations,
   updateLedgerStatus,
   updateReservation,
@@ -30,12 +33,62 @@ export function isUnpaidDepositExpired(
   return nowMs - created >= windowMs;
 }
 
+async function settleIfItauAlreadyPaid(reservation: Reservation): Promise<boolean> {
+  const txid = reservation.depositExternalReference;
+  if (!txid) return false;
+
+  const cob = await getItauCobStatus(txid);
+  if (!cob?.paid) return false;
+
+  const ledger = findLedgerByExternalReference(txid);
+  const result = await applyItauPaymentEvent({
+    status: "paid",
+    externalReference: txid,
+    providerPaymentId: cob.endToEndId || cob.txid,
+    nsu: cob.endToEndId || undefined,
+    amountCents: cob.amountCents ?? ledger?.amountCents ?? reservation.depositCents,
+    paidAt: cob.paidAt || new Date().toISOString(),
+    channel: "pix_conta",
+  });
+  if (!result.ok) return false;
+  const updated = getReservation(reservation.id);
+  return updated?.status === "confirmed" || updated?.status === "completed";
+}
+
+/**
+ * Webhook do Itaú pode falhar. Antes de expirar, e também nas fichas
+ * canceladas pelo prazo, consulta a cob e confirma se o PIX já caiu.
+ */
+export async function reconcileItauDeposits(options?: {
+  reservationId?: string;
+}): Promise<{ confirmed: string[] }> {
+  const confirmed: string[] = [];
+  const candidates = listReservations().filter((reservation) => {
+    if (options?.reservationId && reservation.id !== options.reservationId) {
+      return false;
+    }
+    if (!reservation.depositExternalReference) return false;
+    if (reservation.status === "pending_deposit") return true;
+    if (reservation.status !== "cancelled") return false;
+    const ledger = findLedgerByExternalReference(reservation.depositExternalReference);
+    return Boolean(ledger && ledger.kind === "sinal" && ledger.status === "cancelled");
+  });
+
+  for (const reservation of candidates) {
+    const paid = await settleIfItauAlreadyPaid(reservation);
+    if (paid) confirmed.push(reservation.id);
+  }
+
+  return { confirmed };
+}
+
 export async function expireUnpaidDeposits(options?: {
   nowMs?: number;
   reservationId?: string;
-}): Promise<{ expired: string[] }> {
+}): Promise<{ expired: string[]; confirmed: string[] }> {
   const nowMs = options?.nowMs ?? Date.now();
   const expired: string[] = [];
+  const confirmed: string[] = [];
 
   const candidates = listReservations().filter((reservation) => {
     if (options?.reservationId && reservation.id !== options.reservationId) {
@@ -45,6 +98,12 @@ export async function expireUnpaidDeposits(options?: {
   });
 
   for (const reservation of candidates) {
+    const paid = await settleIfItauAlreadyPaid(reservation);
+    if (paid) {
+      confirmed.push(reservation.id);
+      continue;
+    }
+
     const updated = await updateReservation(reservation.id, { status: "cancelled" });
     if (!updated) continue;
 
@@ -59,5 +118,5 @@ export async function expireUnpaidDeposits(options?: {
     void sendPaymentNotCompletedEmail({ reservation: updated });
   }
 
-  return { expired };
+  return { expired, confirmed };
 }
