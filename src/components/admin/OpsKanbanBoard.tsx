@@ -231,37 +231,40 @@ function SlotCell({
   if (cell.continues) {
     return (
       <div className="rounded-xl bg-mist px-3 py-2 text-xs text-ink/45">
-        {cell.time} · continua {cell.card.customerName}
+        {cell.time} · continua {cell.cards.map((card) => card.customerName).join(", ")}
       </div>
     );
   }
 
-  if (cell.card.awaitingPayment) {
-    return (
-      <button
-        type="button"
-        onClick={() => onCharge(cell.card.reservationId)}
-        className={`w-full rounded-xl border px-3 py-2 text-left ${cardClass(cell.card)}`}
-      >
-        <p className="text-xs font-semibold text-ink/55">
-          {cell.card.startTime}–{cell.card.endTime}
-        </p>
-        <p className="font-medium text-ink">{cell.card.unpaidMessage}</p>
-        <p className="text-xs text-ink/60">{cell.card.services}</p>
-        <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(cell.card)}</p>
-        <p className="mt-1 text-xs font-semibold text-olive">Cobrar sinal</p>
-      </button>
-    );
-  }
-
   return (
-    <article className={`rounded-xl border px-3 py-2 ${cardClass(cell.card)}`}>
-      <p className="text-xs font-semibold text-ink/55">
-        {cell.card.startTime}–{cell.card.endTime}
-      </p>
-      <p className="font-medium text-ink">{cell.card.customerName}</p>
-      <p className="text-xs text-ink/60">{cell.card.services}</p>
-      <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(cell.card)}</p>
-    </article>
+    <div className="space-y-2">
+      {cell.cards.map((card) =>
+        card.awaitingPayment ? (
+          <button
+            key={card.reservationId}
+            type="button"
+            onClick={() => onCharge(card.reservationId)}
+            className={`w-full rounded-xl border px-3 py-2 text-left ${cardClass(card)}`}
+          >
+            <p className="text-xs font-semibold text-ink/55">
+              {card.startTime}–{card.endTime}
+            </p>
+            <p className="font-medium text-ink">{card.unpaidMessage}</p>
+            <p className="text-xs text-ink/60">{card.services}</p>
+            <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(card)}</p>
+            <p className="mt-1 text-xs font-semibold text-olive">Cobrar sinal</p>
+          </button>
+        ) : (
+          <article key={card.reservationId} className={`rounded-xl border px-3 py-2 ${cardClass(card)}`}>
+            <p className="text-xs font-semibold text-ink/55">
+              {card.startTime}–{card.endTime}
+            </p>
+            <p className="font-medium text-ink">{card.customerName}</p>
+            <p className="text-xs text-ink/60">{card.services}</p>
+            <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(card)}</p>
+          </article>
+        ),
+      )}
+    </div>
   );
 }
