@@ -57,7 +57,7 @@ export default async function AdminAgendaPage({
       <PageHeader
         eyebrow="Chão de loja"
         title="Agenda do dia"
-        description="Veja quem está em cada cadeira. Horário livre tem o botão Encaixar. Amarelo ainda não pagou: não atender."
+        description="Veja quem está em cada cadeira. Horário livre aparece como Livre. Toque nele para encaixar. No encaixe, gere o PIX ou cobre na maquininha. Amarelo ainda não pagou: não atender."
       />
 
       <div className="flex flex-wrap gap-2">

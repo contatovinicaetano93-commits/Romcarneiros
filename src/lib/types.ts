@@ -41,6 +41,8 @@ export type Reservation = {
   servicePricesCents?: Record<string, number | null>;
   /** Referência externa Itaú do sinal (ex.: res_xxx_sinal). */
   depositExternalReference?: string;
+  /** PIX copia e cola do sinal, para reenviar no WhatsApp. */
+  depositPaymentUrl?: string;
   /** Quem faz cada serviço e em qual faixa (orquestração na criação). */
   assignments?: ServiceAssignment[];
   notes?: string;

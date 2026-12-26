@@ -12,6 +12,7 @@ import {
   parseTimeToMinutes,
   type ServiceWindow,
 } from "@/lib/service-windows";
+import { findLedgerByExternalReference } from "@/lib/store";
 import type { Reservation, ServiceAssignment, ServiceCategory } from "@/lib/types";
 
 export {
@@ -88,6 +89,14 @@ export function reservationHoldsSlot(
     return false;
   }
   if (reservation.status === "pending_deposit") {
+    const ledger = reservation.depositExternalReference
+      ? findLedgerByExternalReference(reservation.depositExternalReference)
+      : undefined;
+    // Maquininha fica presa até a Amanda confirmar ou cancelar. O pagamento
+    // pode ter sido aprovado na máquina mesmo se ela esquecer de marcar.
+    if (ledger?.channel === "card_machine" || ledger?.channel === "pix_rede") {
+      return true;
+    }
     const created = Date.parse(reservation.createdAt);
     if (!Number.isFinite(created)) return true;
     return nowMs - created < PENDING_DEPOSIT_HOLD_MS;

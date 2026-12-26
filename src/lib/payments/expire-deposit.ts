@@ -3,6 +3,8 @@ import { getItauCobStatus } from "@/lib/payments/itau/client";
 import { applyItauPaymentEvent } from "@/lib/payments/reconcile";
 import { PENDING_DEPOSIT_HOLD_MS } from "@/lib/scheduling";
 import {
+  cancelPendingReservation,
+  ensureStoreReady,
   findLedgerByExternalReference,
   getReservation,
   listReservations,
@@ -29,6 +31,16 @@ export function isUnpaidDepositExpired(
   if (reservation.status !== "pending_deposit") return false;
   const created = Date.parse(reservation.createdAt);
   if (!Number.isFinite(created)) return false;
+
+  const ledger = reservation.depositExternalReference
+    ? findLedgerByExternalReference(reservation.depositExternalReference)
+    : undefined;
+  // Maquininha não expira sozinha: a Amanda confirma depois que a máquina
+  // aprova, ou cancela se a cliente desistir. Senão um sinal já cobrado
+  // poderia perder o horário.
+  if (ledger?.channel === "card_machine" || ledger?.channel === "pix_rede") {
+    return false;
+  }
   const windowMs = Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
   return nowMs - created >= windowMs;
 }
@@ -98,23 +110,39 @@ export async function expireUnpaidDeposits(options?: {
   });
 
   for (const reservation of candidates) {
-    const paid = await settleIfItauAlreadyPaid(reservation);
+    const current = getReservation(reservation.id);
+    if (!current || current.status !== "pending_deposit") continue;
+    if (!isUnpaidDepositExpired(current, nowMs)) continue;
+
+    const ledger = current.depositExternalReference
+      ? findLedgerByExternalReference(current.depositExternalReference)
+      : undefined;
+    // Sinal já pago: não cancela a ficha nem libera o horário.
+    if (ledger?.kind === "sinal" && ledger.status === "paid") continue;
+
+    const paid = await settleIfItauAlreadyPaid(current);
     if (paid) {
-      confirmed.push(reservation.id);
+      confirmed.push(current.id);
       continue;
     }
 
-    const updated = await updateReservation(reservation.id, { status: "cancelled" });
+    const updated = await cancelPendingReservation(current.id);
     if (!updated) continue;
 
-    if (reservation.depositExternalReference) {
-      const ledger = findLedgerByExternalReference(reservation.depositExternalReference);
-      if (ledger && ledger.kind === "sinal" && ledger.status === "pending") {
-        await updateLedgerStatus(ledger.id, "cancelled");
-      }
+    // Relê o banco: o pagamento pode ter caído enquanto a ficha era cancelada.
+    await ensureStoreReady();
+    const liveLedger = current.depositExternalReference
+      ? findLedgerByExternalReference(current.depositExternalReference)
+      : undefined;
+    if (liveLedger?.kind === "sinal" && liveLedger.status === "paid") {
+      await updateReservation(current.id, { status: "confirmed" });
+      continue;
+    }
+    if (liveLedger && liveLedger.kind === "sinal" && liveLedger.status === "pending") {
+      await updateLedgerStatus(liveLedger.id, "cancelled");
     }
 
-    expired.push(reservation.id);
+    expired.push(current.id);
     void sendPaymentNotCompletedEmail({ reservation: updated });
   }
 

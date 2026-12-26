@@ -219,6 +219,7 @@ export async function updateReservation(
       | "depositCents"
       | "totalCents"
       | "depositExternalReference"
+      | "depositPaymentUrl"
       | "notes"
       | "assignments"
     >
@@ -228,6 +229,28 @@ export async function updateReservation(
   if (!current) return undefined;
   Object.assign(current, patch);
   await upsertReservationRow(current);
+  return current;
+}
+
+export async function cancelPendingReservation(id: string): Promise<Reservation | undefined> {
+  const current = memory().reservations.find((r) => r.id === id);
+  if (!current || current.status !== "pending_deposit") return undefined;
+
+  const next: Reservation = { ...current, status: "cancelled" };
+  const sql = getSql();
+  if (sql) {
+    await ensureSchema();
+    const rows = await sql`
+      UPDATE reservations
+      SET payload = ${JSON.stringify(next)}
+      WHERE id = ${id}
+        AND (payload::jsonb ->> 'status') = 'pending_deposit'
+      RETURNING id
+    `;
+    if (rows.length === 0) return undefined;
+  }
+
+  current.status = "cancelled";
   return current;
 }
 
