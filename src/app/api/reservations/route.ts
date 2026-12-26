@@ -3,6 +3,7 @@ import { hasAdminSession } from "@/lib/admin-auth";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { isValidEmail } from "@/lib/email/resend";
+import { newLedgerId, newReservationId } from "@/lib/ids";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import {
@@ -14,8 +15,11 @@ import { assertProfessionalPreferences, assertSlotAvailable } from "@/lib/schedu
 import {
   addLedgerEntry,
   addReservation,
+  cancelPendingReservation,
   ensureStoreReady,
   listReservations,
+  updateLedgerStatus,
+  updateReservation,
 } from "@/lib/store";
 import type { LedgerEntry, Reservation } from "@/lib/types";
 
@@ -80,7 +84,7 @@ export async function POST(request: Request) {
   }
 
   const startTime = body.startTime?.trim() || "10:00";
-  const reservationId = `res_${Date.now()}`;
+  const reservationId = newReservationId();
   const slotCheck = assertSlotAvailable({
     date: body.date,
     startTime,
@@ -109,26 +113,6 @@ export async function POST(request: Request) {
     );
   }
   const externalReference = depositExternalReference(reservationId);
-
-  const charge = await createCharge({
-    reservationId,
-    kind: "sinal",
-    channel: "pix_conta",
-    amountCents: depositCents,
-    customerName: body.customerName,
-    customerPhone: body.customerPhone,
-    externalReference,
-  });
-
-  if (!charge.live || !charge.paymentUrl) {
-    return NextResponse.json(
-      {
-        error:
-          "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
-      },
-      { status: 502 },
-    );
-  }
 
   // Relê o banco e revalida (corrida entre dois clientes / isolates).
   await ensureStoreReady();
@@ -162,17 +146,18 @@ export async function POST(request: Request) {
     createdAt: new Date().toISOString(),
   };
 
+  // Grava a ficha e o lançamento antes da cob: um PIX pago precisa achar o ledger.
   await addReservation(reservation);
 
   const ledgerEntry: LedgerEntry = {
-    id: `led_${Date.now()}`,
+    id: newLedgerId(),
     reservationId,
     kind: "sinal",
     channel: "pix_conta",
     status: "pending",
     amountCents: depositCents,
     externalReference,
-    providerPaymentId: charge.providerPaymentId,
+    providerPaymentId: null,
     nsu: null,
     paidAt: null,
     reconciledAt: null,
@@ -180,9 +165,54 @@ export async function POST(request: Request) {
   };
   await addLedgerEntry(ledgerEntry);
 
+  await ensureStoreReady();
+  const slotAfterWrite = assertSlotAvailable({
+    date: body.date,
+    startTime,
+    serviceIds: body.serviceIds,
+    reservations: listReservations(),
+    excludeReservationId: reservationId,
+    drawKey: reservationId,
+    preferredByService: prefs.preferredByService,
+  });
+  if (!slotAfterWrite.ok) {
+    await cancelPendingReservation(reservationId);
+    await updateLedgerStatus(ledgerEntry.id, "cancelled");
+    return NextResponse.json({ error: slotAfterWrite.error }, { status: 409 });
+  }
+
+  const charge = await createCharge({
+    reservationId,
+    kind: "sinal",
+    channel: "pix_conta",
+    amountCents: depositCents,
+    customerName: body.customerName,
+    customerPhone: body.customerPhone,
+    externalReference,
+  });
+
+  if (!charge.live || !charge.paymentUrl) {
+    await cancelPendingReservation(reservationId);
+    await updateLedgerStatus(ledgerEntry.id, "cancelled");
+    return NextResponse.json(
+      {
+        error:
+          "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
+      },
+      { status: 502 },
+    );
+  }
+
+  await updateLedgerStatus(ledgerEntry.id, "pending", {
+    providerPaymentId: charge.providerPaymentId,
+  });
+  const saved = await updateReservation(reservationId, {
+    depositPaymentUrl: charge.paymentUrl,
+  });
+
   return NextResponse.json(
     {
-      reservation,
+      reservation: saved ?? reservation,
       deposit: {
         reservationId,
         externalReference,

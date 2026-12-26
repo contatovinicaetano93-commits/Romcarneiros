@@ -1,6 +1,7 @@
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
+import { newLedgerId } from "@/lib/ids";
 import { balanceExternalReference } from "@/lib/payments/types";
-import { assertSlotAvailable } from "@/lib/scheduling";
+import { assertSlotAvailable, reservationHoldsSlot } from "@/lib/scheduling";
 import {
   addLedgerEntry,
   findLedgerByExternalReference,
@@ -10,7 +11,31 @@ import {
   updateLedgerStatus,
   updateReservation,
 } from "@/lib/store";
-import type { LedgerEntry, PaymentChannel, PaymentKind } from "@/lib/types";
+import type { LedgerEntry, PaymentChannel, PaymentKind, Reservation } from "@/lib/types";
+
+function preferredFromReservation(reservation: Reservation): Record<string, string> | undefined {
+  if (!reservation.assignments || reservation.assignments.length === 0) return undefined;
+  return Object.fromEntries(
+    reservation.assignments.map((assignment) => [assignment.serviceId, assignment.professionalId]),
+  );
+}
+
+function staffCancelled(reservation: Reservation): boolean {
+  return Boolean(reservation.notes?.includes("Cancelada no painel"));
+}
+
+function slotStillFree(reservation: Reservation): boolean {
+  const slot = assertSlotAvailable({
+    date: reservation.date,
+    startTime: reservation.startTime,
+    serviceIds: reservation.serviceIds,
+    reservations: listReservations(),
+    excludeReservationId: reservation.id,
+    drawKey: reservation.id,
+    preferredByService: preferredFromReservation(reservation),
+  });
+  return slot.ok;
+}
 
 export type ItauPaymentEvent = {
   /** paid | failed | refunded | cancelled */
@@ -35,7 +60,7 @@ async function ensureRestanteEntry(
   if (amountCents <= 0) return;
 
   await addLedgerEntry({
-    id: `led_${Date.now()}_rest`,
+    id: newLedgerId("rest"),
     reservationId,
     kind: "restante",
     channel: "card_machine",
@@ -71,6 +96,8 @@ export async function confirmReservationAfterPaidDeposit(
   }
 
   if (reservation.status === "cancelled") {
+    // Cancelamento da equipe não volta sozinho quando o PIX cai depois.
+    if (staffCancelled(reservation)) return false;
     const slot = assertSlotAvailable({
       date: reservation.date,
       startTime: reservation.startTime,
@@ -78,6 +105,7 @@ export async function confirmReservationAfterPaidDeposit(
       reservations: listReservations(),
       excludeReservationId: reservation.id,
       drawKey: reservation.id,
+      preferredByService: preferredFromReservation(reservation),
     });
     if (!slot.ok) {
       console.error(
@@ -96,6 +124,11 @@ export async function confirmReservationAfterPaidDeposit(
   }
 
   if (reservation.status === "pending_deposit") {
+    // A trava de 2h pode ter caído antes da confirmação. Só confirma se a cadeira ainda estiver livre.
+    if (!reservationHoldsSlot(reservation) && !slotStillFree(reservation)) {
+      console.error("[pix] sinal pago, mas o horário pendente já foi ocupado", reservationId);
+      return false;
+    }
     await updateReservation(reservationId, {
       status: "confirmed",
       depositCents,
@@ -162,7 +195,7 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
 
   if (event.status === "paid" && updated.kind === "restante") {
     const reservation = getReservation(updated.reservationId);
-    if (reservation && (reservation.status === "confirmed" || reservation.status === "pending_deposit")) {
+    if (reservation?.status === "confirmed") {
       await updateReservation(updated.reservationId, { status: "completed" });
     }
   }

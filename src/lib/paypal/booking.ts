@@ -1,4 +1,5 @@
 import { assertBookableServiceIds } from "@/lib/catalog";
+import { newLedgerId, newReservationId } from "@/lib/ids";
 import { isOperationOpenDate } from "@/lib/constants";
 import { isValidEmail } from "@/lib/email/resend";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
@@ -74,7 +75,7 @@ export async function createInternationalPayPalOrder(
   if (!quoted.ok) return { ok: false, status: 400, error: quoted.error };
 
   const startTime = input.startTime.trim();
-  const reservationId = `res_${Date.now()}_usd`;
+  const reservationId = newReservationId("usd");
   const slot = assertSlotAvailable({
     date: input.date,
     startTime,
@@ -132,7 +133,7 @@ export async function createInternationalPayPalOrder(
   };
   await addReservation(reservation);
   await addLedgerEntry({
-    id: `led_${Date.now()}_paypal`,
+    id: newLedgerId(),
     reservationId,
     kind: "sinal",
     channel: "paypal",

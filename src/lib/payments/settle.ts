@@ -1,3 +1,4 @@
+import { newLedgerId } from "@/lib/ids";
 import { balanceExternalReference } from "@/lib/payments/types";
 import {
   addLedgerEntry,
@@ -35,6 +36,9 @@ export async function settleRestanteManually(input: SettleRestanteInput): Promis
   if (reservation.status === "cancelled" || reservation.status === "no_show") {
     return { ok: false, error: "Reserva cancelada ou no-show" };
   }
+  if (reservation.status === "pending_deposit") {
+    return { ok: false, error: "O sinal ainda não foi pago. Não dá para baixar o restante." };
+  }
 
   let entry = findPendingRestante(input.reservationId);
   const channel = input.channel ?? "card_machine";
@@ -58,7 +62,7 @@ export async function settleRestanteManually(input: SettleRestanteInput): Promis
     }
 
     entry = await addLedgerEntry({
-      id: `led_${Date.now()}_rest`,
+      id: newLedgerId("rest"),
       reservationId: input.reservationId,
       kind: "restante",
       channel,

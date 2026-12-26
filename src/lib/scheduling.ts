@@ -97,6 +97,8 @@ export function reservationHoldsSlot(
     if (ledger?.channel === "card_machine" || ledger?.channel === "pix_rede") {
       return true;
     }
+    // Sinal já pago segura a cadeira até a ficha confirmar.
+    if (ledger?.kind === "sinal" && ledger.status === "paid") return true;
     const created = Date.parse(reservation.createdAt);
     if (!Number.isFinite(created)) return true;
     return nowMs - created < PENDING_DEPOSIT_HOLD_MS;

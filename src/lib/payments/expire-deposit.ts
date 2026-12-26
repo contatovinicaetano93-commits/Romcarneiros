@@ -1,6 +1,9 @@
 import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed";
-import { getItauCobStatus } from "@/lib/payments/itau/client";
-import { applyItauPaymentEvent } from "@/lib/payments/reconcile";
+import { getItauCobStatus, isItauConfigured } from "@/lib/payments/itau/client";
+import {
+  applyItauPaymentEvent,
+  confirmReservationAfterPaidDeposit,
+} from "@/lib/payments/reconcile";
 import { PENDING_DEPOSIT_HOLD_MS } from "@/lib/scheduling";
 import {
   cancelPendingReservation,
@@ -9,7 +12,6 @@ import {
   getReservation,
   listReservations,
   updateLedgerStatus,
-  updateReservation,
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -20,9 +22,16 @@ export function depositPaymentWindowMs(): number {
   return Math.round(seconds * 1000);
 }
 
+function depositLedger(reservation: Reservation) {
+  return reservation.depositExternalReference
+    ? findLedgerByExternalReference(reservation.depositExternalReference)
+    : undefined;
+}
+
 /**
  * Cancela pending_deposit quando o PIX/hold expirou sem pagamento.
  * Usa o menor entre expiração da cob e a trava de horário (2h).
+ * PayPal usa a trava de 2h: a janela do PIX não vale para esse checkout.
  */
 export function isUnpaidDepositExpired(
   reservation: Reservation,
@@ -32,27 +41,45 @@ export function isUnpaidDepositExpired(
   const created = Date.parse(reservation.createdAt);
   if (!Number.isFinite(created)) return false;
 
-  const ledger = reservation.depositExternalReference
-    ? findLedgerByExternalReference(reservation.depositExternalReference)
-    : undefined;
+  const ledger = depositLedger(reservation);
   // Maquininha não expira sozinha: a Amanda confirma depois que a máquina
   // aprova, ou cancela se a cliente desistir. Senão um sinal já cobrado
   // poderia perder o horário.
   if (ledger?.channel === "card_machine" || ledger?.channel === "pix_rede") {
     return false;
   }
-  const windowMs = Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
+  if (ledger?.status === "paid") return false;
+
+  const windowMs =
+    ledger?.channel === "paypal"
+      ? PENDING_DEPOSIT_HOLD_MS
+      : Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
   return nowMs - created >= windowMs;
 }
 
-async function settleIfItauAlreadyPaid(reservation: Reservation): Promise<boolean> {
+type CobSettle = "paid" | "unpaid" | "unknown";
+
+async function settleIfItauAlreadyPaid(reservation: Reservation): Promise<CobSettle> {
   const txid = reservation.depositExternalReference;
-  if (!txid) return false;
+  if (!txid) return "unpaid";
+
+  const ledger = depositLedger(reservation);
+  if (ledger && ledger.channel !== "pix_conta") return "unpaid";
+  if (ledger?.kind === "sinal" && ledger.status === "paid") {
+    const confirmed = await confirmReservationAfterPaidDeposit(
+      reservation.id,
+      ledger.amountCents,
+    );
+    return confirmed ? "paid" : "unknown";
+  }
+
+  // Sem resposta do Itaú não dá para tratar como não pago.
+  if (!isItauConfigured()) return "unknown";
 
   const cob = await getItauCobStatus(txid);
-  if (!cob?.paid) return false;
+  if (!cob) return "unknown";
+  if (!cob.paid) return "unpaid";
 
-  const ledger = findLedgerByExternalReference(txid);
   const result = await applyItauPaymentEvent({
     status: "paid",
     externalReference: txid,
@@ -62,9 +89,10 @@ async function settleIfItauAlreadyPaid(reservation: Reservation): Promise<boolea
     paidAt: cob.paidAt || new Date().toISOString(),
     channel: "pix_conta",
   });
-  if (!result.ok) return false;
+  if (!result.ok) return "unknown";
   const updated = getReservation(reservation.id);
-  return updated?.status === "confirmed" || updated?.status === "completed";
+  if (updated?.status === "confirmed" || updated?.status === "completed") return "paid";
+  return "unknown";
 }
 
 /**
@@ -81,16 +109,17 @@ export async function reconcileItauDeposits(options?: {
       return false;
     }
     if (!reservation.depositExternalReference) return false;
-    const ledger = findLedgerByExternalReference(reservation.depositExternalReference);
+    const ledger = depositLedger(reservation);
     if (ledger && ledger.channel !== "pix_conta") return false;
     if (reservation.status === "pending_deposit") return true;
     if (!options?.includeCancelled || reservation.status !== "cancelled") return false;
-    return Boolean(ledger && ledger.kind === "sinal" && ledger.status === "cancelled");
+    if (!ledger || ledger.kind !== "sinal") return false;
+    return ledger.status === "cancelled" || ledger.status === "paid";
   });
 
   for (const reservation of candidates) {
-    const paid = await settleIfItauAlreadyPaid(reservation);
-    if (paid) confirmed.push(reservation.id);
+    const settled = await settleIfItauAlreadyPaid(reservation);
+    if (settled === "paid") confirmed.push(reservation.id);
   }
 
   return { confirmed };
@@ -116,16 +145,25 @@ export async function expireUnpaidDeposits(options?: {
     if (!current || current.status !== "pending_deposit") continue;
     if (!isUnpaidDepositExpired(current, nowMs)) continue;
 
-    const ledger = current.depositExternalReference
-      ? findLedgerByExternalReference(current.depositExternalReference)
-      : undefined;
+    const ledger = depositLedger(current);
     // Sinal já pago: não cancela a ficha nem libera o horário.
-    if (ledger?.kind === "sinal" && ledger.status === "paid") continue;
-
-    const paid = await settleIfItauAlreadyPaid(current);
-    if (paid) {
-      confirmed.push(current.id);
+    if (ledger?.kind === "sinal" && ledger.status === "paid") {
+      const settled = await confirmReservationAfterPaidDeposit(
+        current.id,
+        ledger.amountCents,
+      );
+      if (settled) confirmed.push(current.id);
       continue;
+    }
+
+    if (!ledger || ledger.channel === "pix_conta") {
+      const settled = await settleIfItauAlreadyPaid(current);
+      if (settled === "paid") {
+        confirmed.push(current.id);
+        continue;
+      }
+      // Consulta falhou: mantém a ficha para não cancelar um PIX já pago.
+      if (settled === "unknown") continue;
     }
 
     const updated = await cancelPendingReservation(current.id);
@@ -133,11 +171,13 @@ export async function expireUnpaidDeposits(options?: {
 
     // Relê o banco: o pagamento pode ter caído enquanto a ficha era cancelada.
     await ensureStoreReady();
-    const liveLedger = current.depositExternalReference
-      ? findLedgerByExternalReference(current.depositExternalReference)
-      : undefined;
+    const liveLedger = depositLedger(current);
     if (liveLedger?.kind === "sinal" && liveLedger.status === "paid") {
-      await updateReservation(current.id, { status: "confirmed" });
+      const reopened = await confirmReservationAfterPaidDeposit(
+        current.id,
+        liveLedger.amountCents,
+      );
+      if (reopened) confirmed.push(current.id);
       continue;
     }
     if (liveLedger && liveLedger.kind === "sinal" && liveLedger.status === "pending") {
