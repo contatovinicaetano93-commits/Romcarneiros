@@ -5,7 +5,6 @@ import { formatDate } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
 import { getProfessional } from "@/lib/professionals";
 import { listAgendaForProfessional } from "@/lib/professional-agenda";
-import { expireUnpaidDeposits, reconcileItauDeposits } from "@/lib/payments/expire-deposit";
 import { getProSession } from "@/lib/pro-auth";
 import { ensureStoreReady } from "@/lib/store";
 
@@ -16,14 +15,14 @@ export default async function ProAgendaPage({
 }: {
   params: Promise<{ proId: string }>;
 }) {
-  await ensureStoreReady();
-  await reconcileItauDeposits({ includeCancelled: true });
-  await expireUnpaidDeposits();
   const { proId } = await params;
   const session = await getProSession();
   if (!session || session.proId !== proId) {
     redirect(`/pro/login?pro=${encodeURIComponent(proId)}`);
   }
+
+  // A agenda só lê o banco. Consultar o Itaú aqui atrasava a entrada do profissional.
+  await ensureStoreReady();
 
   const pro = getProfessional(proId);
   if (!pro) redirect("/pro/login");

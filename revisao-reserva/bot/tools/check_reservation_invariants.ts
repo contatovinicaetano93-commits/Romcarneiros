@@ -95,8 +95,18 @@ export default defineTool({
       ),
       check(
         "webhook-exige-cob-paga",
-        webhook.includes("getItauCobStatus") && webhook.includes("cob.paid"),
-        "Webhook nativo só confirma depois de consultar a cobrança no Itaú.",
+        webhook.includes("proveItauDepositPaid") && webhook.includes('proof.state !== "paid"'),
+        "Webhook só confirma depois de provar a cobrança paga no Itaú.",
+      ),
+      check(
+        "expiracao-fecha-sinal-pix",
+        expire.includes("closeUnpaidPixIfProven") && expire.includes("closeCancelledPendingPix"),
+        "PIX não pago fecha o lançamento e avisa a cliente depois da consulta no banco.",
+      ),
+      check(
+        "concilia-cancelada-com-sinal-pendente",
+        expire.includes('ledger.status === "pending"'),
+        "Ficha cancelada com sinal ainda pendente volta a ser consultada no Itaú.",
       ),
       check(
         "cron-exige-segredo-na-vercel",

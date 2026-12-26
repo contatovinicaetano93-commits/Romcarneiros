@@ -84,8 +84,11 @@ export async function GET(_request: Request, context: RouteContext) {
     reservation = getReservation(id) ?? reservation;
   }
 
-  if (status !== "paid" && isUnpaidDepositExpired(reservation)) {
-    await expireUnpaidDeposits({ reservationId: id });
+  if (
+    (status !== "paid" && isUnpaidDepositExpired(reservation)) ||
+    (reservation.status === "cancelled" && status !== "paid")
+  ) {
+    await expireUnpaidDeposits({ reservationId: id, repairCancelled: true });
     reservation = getReservation(id) ?? reservation;
     const refreshedLedger = reservation.depositExternalReference
       ? findLedgerByExternalReference(reservation.depositExternalReference)

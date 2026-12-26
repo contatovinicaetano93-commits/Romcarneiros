@@ -129,7 +129,10 @@ export async function reconcileItauDeposits(options?: {
     if (reservation.status === "pending_deposit") return true;
     if (!options?.includeCancelled || reservation.status !== "cancelled") return false;
     if (!ledger || ledger.kind !== "sinal") return false;
-    return ledger.status === "cancelled" || ledger.status === "paid";
+    // Pendente também: a expiração pode ter cancelado a ficha antes de fechar o lançamento.
+    return (
+      ledger.status === "cancelled" || ledger.status === "paid" || ledger.status === "pending"
+    );
   });
 
   for (const reservation of candidates) {
@@ -143,6 +146,8 @@ export async function reconcileItauDeposits(options?: {
 export async function expireUnpaidDeposits(options?: {
   nowMs?: number;
   reservationId?: string;
+  /** Só o cron e o painel fecham sinais antigos, para a agenda pública não esperar o Itaú. */
+  repairCancelled?: boolean;
 }): Promise<{ expired: string[]; confirmed: string[] }> {
   const nowMs = options?.nowMs ?? Date.now();
   const expired: string[] = [];
@@ -176,18 +181,94 @@ export async function expireUnpaidDeposits(options?: {
 
     // Relê o banco: o pagamento pode ter caído enquanto a ficha era cancelada.
     await ensureStoreReady();
-    const liveLedger = depositLedger(current);
-    if (liveLedger?.kind === "sinal" && liveLedger.channel === "pix_conta") {
-      const settled = await settleIfItauAlreadyPaid(current);
-      if (settled === "paid") confirmed.push(current.id);
+    const live = getReservation(current.id) ?? updated;
+    const closed = await closeUnpaidPixIfProven(live);
+    if (closed === "paid") {
+      confirmed.push(live.id);
       continue;
     }
-    if (liveLedger && liveLedger.kind === "sinal" && liveLedger.status === "pending") {
-      await updateLedgerStatus(liveLedger.id, "cancelled");
+    // Consulta falhou depois do cancelamento: a próxima rodada fecha o sinal.
+    if (closed === "unknown") continue;
+
+    expired.push(live.id);
+    void sendPaymentNotCompletedEmail({ reservation: live });
+  }
+
+  if (options?.repairCancelled || options?.reservationId) {
+    const repaired = await closeCancelledPendingPix(options?.reservationId);
+    for (const id of repaired.confirmed) {
+      if (!confirmed.includes(id)) confirmed.push(id);
     }
+    for (const id of repaired.expired) {
+      if (!expired.includes(id)) expired.push(id);
+    }
+  }
+
+  return { expired, confirmed };
+}
+
+/**
+ * Depois que a ficha já saiu de pending, ainda falta provar o PIX.
+ * Sem prova, o lançamento continua pendente para não perder um pagamento atrasado.
+ */
+async function closeUnpaidPixIfProven(
+  reservation: Reservation,
+): Promise<"paid" | "unpaid" | "unknown" | "skipped"> {
+  const ledger = depositLedger(reservation);
+  if (ledger && ledger.channel !== "pix_conta") {
+    if (ledger.kind === "sinal" && ledger.status === "pending") {
+      await updateLedgerStatus(ledger.id, "cancelled");
+    }
+    return "skipped";
+  }
+
+  const settled = await settleIfItauAlreadyPaid(reservation);
+  if (settled !== "unpaid") return settled;
+
+  const liveLedger = depositLedger(reservation);
+  if (liveLedger && liveLedger.kind === "sinal" && liveLedger.status === "pending") {
+    await updateLedgerStatus(liveLedger.id, "cancelled");
+  }
+  return "unpaid";
+}
+
+/** Fecha sinais PIX que ficaram pendentes depois que a ficha já tinha sido cancelada. */
+async function closeCancelledPendingPix(reservationId?: string): Promise<{
+  expired: string[];
+  confirmed: string[];
+}> {
+  const expired: string[] = [];
+  const confirmed: string[] = [];
+
+  const candidates = listReservations().filter((reservation) => {
+    if (reservationId && reservation.id !== reservationId) return false;
+    if (reservation.status !== "cancelled") return false;
+    const ledger = depositLedger(reservation);
+    return Boolean(
+      reservation.depositExternalReference &&
+        ledger?.kind === "sinal" &&
+        ledger.channel === "pix_conta" &&
+        ledger.status === "pending",
+    );
+  });
+
+  for (const reservation of candidates) {
+    const current = getReservation(reservation.id);
+    if (!current || current.status !== "cancelled") continue;
+    const ledger = depositLedger(current);
+    if (!ledger || ledger.status !== "pending") continue;
+
+    const closed = await closeUnpaidPixIfProven(current);
+    if (closed === "paid") {
+      confirmed.push(current.id);
+      continue;
+    }
+    if (closed !== "unpaid") continue;
 
     expired.push(current.id);
-    void sendPaymentNotCompletedEmail({ reservation: updated });
+    if (!current.notes?.includes("Cancelada no painel")) {
+      void sendPaymentNotCompletedEmail({ reservation: current });
+    }
   }
 
   return { expired, confirmed };
