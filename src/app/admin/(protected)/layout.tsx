@@ -17,7 +17,7 @@ export default async function ProtectedAdminLayout({ children }: { children: Rea
   // Hidratação também roda em cada page — o App Router pode paralelizar layout+page.
   await ensureStoreReady();
   await reconcileItauDeposits({ includeCancelled: true });
-  await expireUnpaidDeposits();
+  await expireUnpaidDeposits({ repairCancelled: true });
 
   return children;
 }
