@@ -66,7 +66,55 @@ async function confirmPaidReservation(
     : undefined;
 
   switch (reservation.status) {
-    case "cancelled":
+    case "cancelled": {
+      if (reservation.notes?.includes("Cancelada no painel")) {
+        return {
+          ok: false,
+          error: "Reserva cancelada no painel; horário não está mais disponível.",
+        };
+      }
+      const slot = assertSlotAvailable({
+        date: reservation.date,
+        startTime: reservation.startTime,
+        serviceIds: reservation.serviceIds,
+        reservations: listReservations(),
+        excludeReservationId: reservation.id,
+        drawKey: reservation.id,
+        preferredByService: preferredFromReservation(reservation),
+      });
+      if (!slot.ok) {
+        return {
+          ok: false,
+          error: "Reserva expirada ou cancelada; horário não está mais disponível.",
+        };
+      }
+      if (ledger && ledger.status !== "paid") {
+        await updateLedgerStatus(ledger.id, "paid", {
+          paidAt,
+          providerPaymentId: payment.paypalCaptureId,
+          channel: "paypal",
+          amountCents: payment.chargeBrlCents,
+        });
+      }
+      await updateReservation(reservation.id, {
+        status: "confirmed",
+        depositCents: payment.chargeBrlCents,
+        assignments: slot.assignments,
+      });
+      if (reservation.totalCents != null) {
+        await ensureRestanteEntry(reservation.id, reservation.totalCents, payment.chargeBrlCents);
+      }
+      const reopened = getReservation(reservation.id);
+      if (reopened) {
+        await sendReservationConfirmationEmail({
+          reservation: reopened,
+          depositCents: payment.chargeBrlCents,
+          variant: payment.paymentType === "FULL_SERVICE" ? "paid_in_full" : "deposit",
+          paidUsd: payment.amountUsd,
+        });
+      }
+      return { ok: true };
+    }
     case "no_show": {
       return {
         ok: false,

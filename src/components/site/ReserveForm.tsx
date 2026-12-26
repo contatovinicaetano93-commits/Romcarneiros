@@ -227,10 +227,16 @@ export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps)
         const json = (await response.json().catch(() => null)) as {
           confirmed?: boolean;
           expired?: boolean;
+          paidUnconfirmed?: boolean;
           deposit?: { paidAt?: string | null; amountCents?: number };
         } | null;
 
         if (cancelled) return;
+        if (json?.paidUnconfirmed) {
+          setError(
+            "O PIX caiu, mas o horário não pôde ser confirmado. Fale no WhatsApp para a equipe conferir.",
+          );
+        }
         if (json?.expired) {
           setWaitingPayment(false);
           setDeposit(null);
@@ -240,6 +246,7 @@ export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps)
           return;
         }
         if (json?.confirmed) {
+          setError(null);
           const paidCents =
             typeof json.deposit?.amountCents === "number"
               ? json.deposit.amountCents

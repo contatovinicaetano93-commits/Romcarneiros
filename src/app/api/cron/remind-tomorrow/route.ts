@@ -10,6 +10,9 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: Request) {
   const expected = process.env.CRON_SECRET?.trim();
+  if (!expected && process.env.VERCEL) {
+    return NextResponse.json({ error: "Cron sem segredo configurado" }, { status: 503 });
+  }
   if (expected) {
     const header =
       request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ||

@@ -1,4 +1,5 @@
 import { assertBookableServiceIds } from "@/lib/catalog";
+import { newLedgerId, newReservationId } from "@/lib/ids";
 import { isOperationOpenDate } from "@/lib/constants";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { depositExternalReference } from "@/lib/payments";
@@ -136,7 +137,7 @@ export async function createWalkInReservation(
     return { ok: false, error: prefs.error };
   }
 
-  const reservationId = `res_${Date.now()}_balcao`;
+  const reservationId = newReservationId("balcao");
   const now = new Date().toISOString();
   const modeNote =
     paymentMode === "integral"
@@ -207,7 +208,7 @@ export async function createWalkInReservation(
 
   if (paymentMode === "sinal") {
     const sinal = await addLedgerEntry({
-      id: `led_${Date.now()}_sinal`,
+      id: newLedgerId(),
       reservationId,
       kind: "sinal",
       channel,

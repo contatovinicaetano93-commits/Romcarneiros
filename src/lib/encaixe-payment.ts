@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { newLedgerId, newReservationId } from "@/lib/ids";
 import { assertBookableServiceIds, getServiceById } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
@@ -139,7 +140,7 @@ async function prepareHold(input: CreateEncaixeInput): Promise<
     preferredByService: prefs.preferredByService,
     totalCents,
     depositCents,
-    reservationId: `res_${Date.now()}_encaixe`,
+    reservationId: newReservationId("encaixe"),
   };
 }
 
@@ -237,7 +238,7 @@ async function createPixEncaixe(input: CreateEncaixeInput): Promise<CreateEncaix
   // pago não cair sem reserva.
   await addReservation(reservation);
   const ledger = await addLedgerEntry({
-    id: `led_${Date.now()}_sinal`,
+    id: newLedgerId(),
     reservationId: reservation.id,
     kind: "sinal",
     channel: "pix_conta",
@@ -313,7 +314,7 @@ async function createMachineEncaixe(input: CreateEncaixeInput): Promise<CreateEn
 
   await addReservation(reservation);
   await addLedgerEntry({
-    id: `led_${Date.now()}_sinal`,
+    id: newLedgerId(),
     reservationId: reservation.id,
     kind: "sinal",
     channel: "card_machine",

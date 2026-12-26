@@ -9,6 +9,7 @@ import { reconcileDailyExtract } from "@/lib/payments/extract";
 import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
+import { confirmReservationAfterPaidDeposit } from "@/lib/payments/reconcile";
 import { settleRestanteManually } from "@/lib/payments/settle";
 import { normalizePin, pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
 import {
@@ -304,13 +305,14 @@ export async function updateLedgerEntryAction(formData: FormData) {
     }
   }
 
+  if (updated.kind === "sinal" && status === "paid" && updated.reservationId) {
+    await confirmReservationAfterPaidDeposit(updated.reservationId, updated.amountCents);
+  }
+
   if (updated.kind === "restante" && status === "paid" && updated.reservationId) {
     const reservation = getReservation(updated.reservationId);
     // Não reativa ficha cancelada/no-show ao regravar um restante já pago no Caixa.
-    if (
-      reservation &&
-      (reservation.status === "confirmed" || reservation.status === "pending_deposit")
-    ) {
+    if (reservation?.status === "confirmed") {
       await updateReservation(updated.reservationId, { status: "completed" });
     }
   }
