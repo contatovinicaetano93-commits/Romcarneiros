@@ -73,6 +73,7 @@ async function settleIfItauAlreadyPaid(reservation: Reservation): Promise<boolea
  */
 export async function reconcileItauDeposits(options?: {
   reservationId?: string;
+  includeCancelled?: boolean;
 }): Promise<{ confirmed: string[] }> {
   const confirmed: string[] = [];
   const candidates = listReservations().filter((reservation) => {
@@ -80,9 +81,10 @@ export async function reconcileItauDeposits(options?: {
       return false;
     }
     if (!reservation.depositExternalReference) return false;
-    if (reservation.status === "pending_deposit") return true;
-    if (reservation.status !== "cancelled") return false;
     const ledger = findLedgerByExternalReference(reservation.depositExternalReference);
+    if (ledger && ledger.channel !== "pix_conta") return false;
+    if (reservation.status === "pending_deposit") return true;
+    if (!options?.includeCancelled || reservation.status !== "cancelled") return false;
     return Boolean(ledger && ledger.kind === "sinal" && ledger.status === "cancelled");
   });
 

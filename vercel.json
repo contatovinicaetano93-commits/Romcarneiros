@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/expire-deposits",
-      "schedule": "*/15 * * * *"
+      "schedule": "*/2 * * * *"
     },
     {
       "path": "/api/cron/remind-tomorrow",

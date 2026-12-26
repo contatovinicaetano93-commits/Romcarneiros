@@ -271,17 +271,22 @@ export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps)
         // Mantém polling — falha de rede temporária.
       }
 
-      if (!cancelled && attempts < 120) {
-        window.setTimeout(poll, 2500);
-      } else if (!cancelled) {
-        setWaitingPayment(false);
+      // Cobre a janela do PIX (1h). O webhook do Itaú não chega na Vercel.
+      if (!cancelled && attempts < 900) {
+        const delay = attempts < 100 ? 2500 : 5000;
+        window.setTimeout(poll, delay);
       }
     }
 
     const timer = window.setTimeout(poll, 1500);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && !cancelled) void poll();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [brand.whatsappE164, date, deposit, name, paymentConfirmed, phone, selectedServices, time]);
 
@@ -883,7 +888,7 @@ export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps)
               <p className="text-xs text-ink/55">
                 {waitingPayment
                   ? "Aguardando confirmação do pagamento…"
-                  : "Pague o PIX e deixe esta tela aberta — avisamos assim que confirmar."}
+                  : "Pague o PIX. A confirmação aparece aqui assim que o banco liquidar."}
               </p>
             </div>
           ) : (

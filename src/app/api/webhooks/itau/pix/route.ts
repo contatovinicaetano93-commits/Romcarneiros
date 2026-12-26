@@ -19,6 +19,7 @@ export async function POST(request: Request) {
 
   // Formato nativo Itaú
   if ("pix" in payload) {
+    console.info("[itau webhook] pix recebido", Array.isArray(payload.pix) ? payload.pix.length : 0);
     const events = parseItauPixWebhook(payload);
     if (events.length === 0) {
       return NextResponse.json({ received: true, applied: 0, warning: "pix[] vazio ou sem txid" });

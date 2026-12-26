@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   }
 
   await ensureStoreReady();
-  const recovered = await reconcileItauDeposits();
+  const recovered = await reconcileItauDeposits({ includeCancelled: true });
   const result = await expireUnpaidDeposits();
   const confirmed = [...new Set([...recovered.confirmed, ...result.confirmed])];
 
