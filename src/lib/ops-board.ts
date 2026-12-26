@@ -31,7 +31,7 @@ export type OpsBoardCard = {
 
 export type OpsBoardCell =
   | { kind: "free"; time: string }
-  | { kind: "busy"; time: string; card: OpsBoardCard; continues: boolean };
+  | { kind: "busy"; time: string; cards: OpsBoardCard[]; continues: boolean };
 
 export type OpsBoardColumn = {
   professionalId: string;
@@ -139,15 +139,17 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
     const cells: OpsBoardCell[] = slots.map((time) => {
       const slotStart = parseTimeToMinutes(time) ?? 0;
       const slotEnd = slotStart + SLOT_STEP_MINUTES;
-      const hit = blocks.find((block) =>
-        intervalsOverlap(slotStart, slotEnd, block.start, block.end),
-      );
-      if (!hit) return { kind: "free", time };
+      const hits = blocks
+        .filter((block) => intervalsOverlap(slotStart, slotEnd, block.start, block.end))
+        .sort((a, b) => a.start - b.start || a.card.customerName.localeCompare(b.card.customerName));
+      if (hits.length === 0) return { kind: "free", time };
+      const starting = hits.filter((block) => block.start >= slotStart);
+      const visible = starting.length > 0 ? starting : hits;
       return {
         kind: "busy",
         time,
-        card: hit.card,
-        continues: hit.start < slotStart,
+        cards: visible.map((block) => block.card),
+        continues: starting.length === 0,
       };
     });
 
