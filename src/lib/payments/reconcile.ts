@@ -185,7 +185,7 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
       );
     }
 
-    if (!wasAlreadyPaid && confirmed && reservation) {
+    if (confirmed && reservation) {
       void sendReservationConfirmationEmail({
         reservation,
         depositCents: event.amountCents ?? updated.amountCents,

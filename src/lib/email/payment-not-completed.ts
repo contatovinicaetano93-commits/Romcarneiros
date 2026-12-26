@@ -27,7 +27,8 @@ function siteReservarUrl(): string {
 }
 
 /**
- * Avisa que o sinal não foi pago a tempo e o horário foi liberado.
+ * Avisa que o banco não confirmou o sinal e o horário foi liberado.
+ * Só deve ser chamado depois do prazo e da espera pela consulta.
  */
 export async function sendPaymentNotCompletedEmail(input: {
   reservation: Reservation;
@@ -68,7 +69,7 @@ export async function sendPaymentNotCompletedEmail(input: {
             <tr>
               <td style="padding:28px;">
                 <p style="margin:0 0 16px;font-size:16px;line-height:1.5;">
-                  Olá, ${escapeHtml(input.reservation.customerName)} — não identificamos o pagamento do sinal para a reserva em <strong>${escapeHtml(when)}</strong>.
+                  Olá, ${escapeHtml(input.reservation.customerName)} — consultamos o pagamento no banco e o sinal da reserva em <strong>${escapeHtml(when)}</strong> não foi confirmado.
                 </p>
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#6b675f;">
                   O horário foi liberado. Se ainda quiser vir, é só fazer uma nova reserva.
@@ -101,7 +102,7 @@ export async function sendPaymentNotCompletedEmail(input: {
 </html>`;
 
   const text = [
-    `Olá, ${input.reservation.customerName} — não identificamos o pagamento do sinal.`,
+    `Olá, ${input.reservation.customerName} — consultamos o pagamento no banco e o sinal não foi confirmado.`,
     "",
     `Horário: ${when}`,
     `Serviços: ${services}`,
