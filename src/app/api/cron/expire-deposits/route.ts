@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ensureItauWebhookRegistered } from "@/lib/payments/itau/client";
 import {
   expireUnpaidDeposits,
   reconcileItauDeposits,
@@ -24,7 +25,9 @@ export async function GET(request: Request) {
   }
 
   await ensureStoreReady();
-  const recovered = await reconcileItauDeposits();
+  const webhook = await ensureItauWebhookRegistered();
+  console.info("[itau webhook ensure]", webhook.ok, webhook.error || webhook.currentUrl || webhook.webhookUrl);
+  const recovered = await reconcileItauDeposits({ includeCancelled: true });
   const result = await expireUnpaidDeposits();
   const confirmed = [...new Set([...recovered.confirmed, ...result.confirmed])];
 
@@ -35,6 +38,7 @@ export async function GET(request: Request) {
       expired: result.expired,
       confirmedCount: confirmed.length,
       confirmed,
+      webhook,
     },
     { headers: { "Cache-Control": "no-store" } },
   );
