@@ -1,5 +1,5 @@
 import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed";
-import { getItauCobStatus, isItauConfigured } from "@/lib/payments/itau/client";
+import { isItauConfigured, proveItauDepositPaid } from "@/lib/payments/itau/client";
 import {
   applyItauPaymentEvent,
   confirmReservationAfterPaidDeposit,
@@ -65,27 +65,21 @@ async function settleIfItauAlreadyPaid(reservation: Reservation): Promise<CobSet
 
   const ledger = depositLedger(reservation);
   if (ledger && ledger.channel !== "pix_conta") return "unpaid";
-  if (ledger?.kind === "sinal" && ledger.status === "paid") {
-    const confirmed = await confirmReservationAfterPaidDeposit(
-      reservation.id,
-      ledger.amountCents,
-    );
-    return confirmed ? "paid" : "unknown";
-  }
 
-  // Sem resposta do Itaú não dá para tratar como não pago.
+  // Sem resposta do Itaú não dá para tratar como não pago, nem como pago.
   if (!isItauConfigured()) return "unknown";
 
-  const cob = await getItauCobStatus(txid);
-  if (!cob) return "unknown";
-  if (!cob.paid) return "unpaid";
+  const proof = await proveItauDepositPaid(txid, reservation.depositCents);
+  if (proof.state === "unknown" || proof.state === "short") return "unknown";
+  if (proof.state === "unpaid") return "unpaid";
+  const cob = proof.cob;
 
   const result = await applyItauPaymentEvent({
     status: "paid",
     externalReference: txid,
     providerPaymentId: cob.endToEndId || cob.txid,
     nsu: cob.endToEndId || undefined,
-    amountCents: cob.amountCents ?? ledger?.amountCents ?? reservation.depositCents,
+    amountCents: cob.amountCents ?? reservation.depositCents,
     paidAt: cob.paidAt || new Date().toISOString(),
     channel: "pix_conta",
   });
@@ -146,16 +140,6 @@ export async function expireUnpaidDeposits(options?: {
     if (!isUnpaidDepositExpired(current, nowMs)) continue;
 
     const ledger = depositLedger(current);
-    // Sinal já pago: não cancela a ficha nem libera o horário.
-    if (ledger?.kind === "sinal" && ledger.status === "paid") {
-      const settled = await confirmReservationAfterPaidDeposit(
-        current.id,
-        ledger.amountCents,
-      );
-      if (settled) confirmed.push(current.id);
-      continue;
-    }
-
     if (!ledger || ledger.channel === "pix_conta") {
       const settled = await settleIfItauAlreadyPaid(current);
       if (settled === "paid") {
@@ -172,12 +156,9 @@ export async function expireUnpaidDeposits(options?: {
     // Relê o banco: o pagamento pode ter caído enquanto a ficha era cancelada.
     await ensureStoreReady();
     const liveLedger = depositLedger(current);
-    if (liveLedger?.kind === "sinal" && liveLedger.status === "paid") {
-      const reopened = await confirmReservationAfterPaidDeposit(
-        current.id,
-        liveLedger.amountCents,
-      );
-      if (reopened) confirmed.push(current.id);
+    if (liveLedger?.kind === "sinal" && liveLedger.channel === "pix_conta") {
+      const settled = await settleIfItauAlreadyPaid(current);
+      if (settled === "paid") confirmed.push(current.id);
       continue;
     }
     if (liveLedger && liveLedger.kind === "sinal" && liveLedger.status === "pending") {

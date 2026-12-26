@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { getItauCobStatus, isItauConfigured } from "@/lib/payments/itau/client";
+import { isItauConfigured, proveItauDepositPaid } from "@/lib/payments/itau/client";
 import { applyItauPaymentEvent, parseItauPixWebhook } from "@/lib/payments/reconcile";
-import { ensureStoreReady } from "@/lib/store";
+import { ensureStoreReady, findLedgerByTxid, getReservation } from "@/lib/store";
 import { assertWebhookToken } from "@/lib/webhook-auth";
 
 /**
@@ -17,13 +17,20 @@ async function applyPaidPixFromCob(txid: string): Promise<{
     return { ok: false, retry: true, error: "Itaú não configurado" };
   }
 
-  const cob = await getItauCobStatus(txid);
-  if (!cob) {
+  const entry = findLedgerByTxid(txid);
+  const reservation = entry ? getReservation(entry.reservationId) : undefined;
+  const expectedCents = reservation?.depositCents ?? entry?.amountCents ?? 0;
+  const proof = await proveItauDepositPaid(txid, expectedCents);
+  if (proof.state === "unknown") {
     return { ok: false, retry: true, error: "Não foi possível consultar a cobrança" };
   }
-  if (!cob.paid) {
+  if (proof.state === "unpaid") {
     return { ok: false, retry: true, error: "Cobrança ainda não está paga" };
   }
+  if (proof.state === "short") {
+    return { ok: false, retry: false, error: "Valor pago não cobre o sinal" };
+  }
+  const cob = proof.cob;
 
   const result = await applyItauPaymentEvent({
     status: "paid",
@@ -105,6 +112,21 @@ export async function handleItauPixWebhookPost(request: Request): Promise<NextRe
     status !== "cancelled"
   ) {
     return NextResponse.json({ error: "Status inválido" }, { status: 400 });
+  }
+
+  if (status === "paid") {
+    const entry = findLedgerByTxid(normalized.externalReference);
+    const reservation = entry ? getReservation(entry.reservationId) : undefined;
+    const proof = await proveItauDepositPaid(
+      normalized.externalReference,
+      reservation?.depositCents ?? entry?.amountCents ?? 0,
+    );
+    if (proof.state !== "paid") {
+      return NextResponse.json(
+        { error: "O Itaú ainda não confirmou este PIX com o valor do sinal." },
+        { status: 409 },
+      );
+    }
   }
 
   const result = await applyItauPaymentEvent({

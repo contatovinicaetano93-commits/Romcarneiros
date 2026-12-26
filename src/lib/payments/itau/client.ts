@@ -60,6 +60,30 @@ export type ItauCobStatus = {
   endToEndId: string | null;
 };
 
+export type ItauDepositProof =
+  | { state: "paid"; cob: ItauCobStatus }
+  | { state: "unpaid"; cob: ItauCobStatus }
+  | { state: "short"; cob: ItauCobStatus }
+  | { state: "unknown" };
+
+/**
+ * Prova de pagamento no Itaú. Só `paid` autoriza confirmar a reserva.
+ * Consulta falhou, valor ausente ou valor menor que o sinal não confirmam.
+ */
+export async function proveItauDepositPaid(
+  txid: string,
+  expectedCents: number,
+): Promise<ItauDepositProof> {
+  const cob = await getItauCobStatus(txid);
+  if (!cob) return { state: "unknown" };
+  if (!cob.paid) return { state: "unpaid", cob };
+  if (cob.amountCents == null || cob.amountCents < expectedCents) {
+    console.error("[itau cob] paga, mas o valor não cobre o sinal", txid, cob.amountCents, expectedCents);
+    return { state: "short", cob };
+  }
+  return { state: "paid", cob };
+}
+
 /**
  * Consulta cobrança imediata (GET cob/{txid}) — usado para confirmar pagamento
  * quando o webhook atrasa ou falha (ex.: mTLS de entrada no Vercel).

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { expireUnpaidDeposits, isUnpaidDepositExpired } from "@/lib/payments/expire-deposit";
-import { getItauCobStatus } from "@/lib/payments/itau/client";
+import { proveItauDepositPaid } from "@/lib/payments/itau/client";
 import {
   applyItauPaymentEvent,
   confirmReservationAfterPaidDeposit,
@@ -37,9 +37,13 @@ export async function GET(_request: Request, context: RouteContext) {
   let amountCents = ledger?.amountCents ?? reservation.depositCents;
   let paidAt = ledger?.paidAt ?? null;
 
-  if (status !== "paid" && reservation.depositExternalReference) {
-    const cob = await getItauCobStatus(reservation.depositExternalReference);
-    if (cob?.paid) {
+  if (reservation.depositExternalReference && ledger?.channel !== "paypal" && ledger?.channel !== "card_machine" && ledger?.channel !== "pix_rede") {
+    const proof = await proveItauDepositPaid(
+      reservation.depositExternalReference,
+      reservation.depositCents,
+    );
+    if (proof.state === "paid") {
+      const cob = proof.cob;
       const result = await applyItauPaymentEvent({
         status: "paid",
         externalReference: reservation.depositExternalReference,
@@ -65,6 +69,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
   if (
     status === "paid" &&
+    ledger?.channel !== "pix_conta" &&
     (reservation.status === "pending_deposit" || reservation.status === "cancelled")
   ) {
     await confirmReservationAfterPaidDeposit(reservation.id, amountCents);
