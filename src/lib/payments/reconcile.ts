@@ -1,10 +1,12 @@
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { balanceExternalReference } from "@/lib/payments/types";
+import { assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
   findLedgerByExternalReference,
   findLedgerByTxid,
   getReservation,
+  listReservations,
   updateLedgerStatus,
   updateReservation,
 } from "@/lib/store";
@@ -51,6 +53,60 @@ async function ensureRestanteEntry(
 export { ensureRestanteEntry };
 
 /**
+ * Confirma a reserva depois do sinal pago.
+ * Se a expiração já tinha cancelado, só reabre quando o horário ainda está livre.
+ */
+export async function confirmReservationAfterPaidDeposit(
+  reservationId: string,
+  depositCents: number,
+): Promise<boolean> {
+  const reservation = getReservation(reservationId);
+  if (!reservation) return false;
+
+  if (reservation.status === "confirmed" || reservation.status === "completed") {
+    if (reservation.depositCents !== depositCents) {
+      await updateReservation(reservationId, { depositCents });
+    }
+    return true;
+  }
+
+  if (reservation.status === "cancelled") {
+    const slot = assertSlotAvailable({
+      date: reservation.date,
+      startTime: reservation.startTime,
+      serviceIds: reservation.serviceIds,
+      reservations: listReservations(),
+      excludeReservationId: reservation.id,
+      drawKey: reservation.id,
+    });
+    if (!slot.ok) {
+      console.error(
+        "[pix] sinal pago, mas o horário já foi ocupado",
+        reservationId,
+        slot.error,
+      );
+      return false;
+    }
+    await updateReservation(reservationId, {
+      status: "confirmed",
+      depositCents,
+      assignments: slot.assignments,
+    });
+    return true;
+  }
+
+  if (reservation.status === "pending_deposit") {
+    await updateReservation(reservationId, {
+      status: "confirmed",
+      depositCents,
+    });
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Aplica evento de pagamento (webhook Itaú/Rede ou conciliação) ao ledger e à reserva.
  * `externalReference` / txid no formato gerado por toPixTxid.
  */
@@ -83,12 +139,12 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
   }
 
   if (event.status === "paid" && updated.kind === "sinal") {
-    await updateReservation(updated.reservationId, {
-      status: "confirmed",
-      depositCents: event.amountCents ?? updated.amountCents,
-    });
+    const confirmed = await confirmReservationAfterPaidDeposit(
+      updated.reservationId,
+      event.amountCents ?? updated.amountCents,
+    );
     const reservation = getReservation(updated.reservationId);
-    if (reservation?.totalCents != null) {
+    if (confirmed && reservation?.totalCents != null) {
       await ensureRestanteEntry(
         updated.reservationId,
         reservation.totalCents,
@@ -96,7 +152,7 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
       );
     }
 
-    if (!wasAlreadyPaid && reservation) {
+    if (!wasAlreadyPaid && confirmed && reservation) {
       void sendReservationConfirmationEmail({
         reservation,
         depositCents: event.amountCents ?? updated.amountCents,

@@ -52,6 +52,12 @@ export function DayOverviewPanel({ overview, busyDates = [] }: DayOverviewPanelP
           >
             Imprimir dia
           </Link>
+          <Link
+            href={`/admin/imprimir?dia=${overview.date}&modo=preenchida#planilha`}
+            className="rounded-full border border-olive/30 bg-olive/10 px-4 py-2 text-sm font-medium text-olive-deep transition hover:bg-olive/15"
+          >
+            Planilha do dia
+          </Link>
         </form>
       </div>
 

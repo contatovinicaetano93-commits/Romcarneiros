@@ -68,6 +68,12 @@ export default async function AdminAgendaPage({
           Imprimir este dia
         </Link>
         <Link
+          href={`/admin/imprimir?dia=${date}&modo=preenchida#planilha`}
+          className="rounded-full border border-olive/30 bg-olive/10 px-4 py-2 text-sm font-medium text-olive-deep"
+        >
+          Planilha do dia
+        </Link>
+        <Link
           href="/admin/reservas"
           className="rounded-full border border-ink/15 bg-mist px-4 py-2 text-sm font-medium text-ink"
         >
