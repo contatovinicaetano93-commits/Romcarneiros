@@ -9,6 +9,7 @@ import { reconcileDailyExtract } from "@/lib/payments/extract";
 import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
+import { changeReservationProfessional } from "@/lib/change-professional";
 import { proveItauDepositPaid } from "@/lib/payments/itau/client";
 import { confirmReservationAfterPaidDeposit } from "@/lib/payments/reconcile";
 import { settleRestanteManually } from "@/lib/payments/settle";
@@ -512,4 +513,38 @@ export async function signOutProfessional() {
   const jar = await cookies();
   jar.delete(PRO_COOKIE);
   redirect("/pro/login");
+}
+
+export async function changeReservationProfessionalAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const serviceId = String(formData.get("serviceId") ?? "").trim();
+  const professionalId = String(formData.get("professionalId") ?? "").trim();
+  const allowOverlap = String(formData.get("allowOverlap") ?? "") === "1";
+  const nextRaw = String(formData.get("next") ?? "/admin/reservas").trim();
+  const next =
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw : "/admin/reservas";
+
+  const result = await changeReservationProfessional({
+    reservationId,
+    serviceId,
+    professionalId,
+    allowOverlap,
+  });
+
+  const join = next.includes("?") ? "&" : "?";
+  if (!result.ok) {
+    redirect(`${next}${join}troca=erro&msg=${encodeURIComponent(result.error)}`);
+  }
+
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/agenda");
+  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/profissionais");
+  redirect(
+    `${next}${join}troca=ok&cliente=${encodeURIComponent(result.customerName)}&profissional=${encodeURIComponent(result.professionalName)}`,
+  );
 }

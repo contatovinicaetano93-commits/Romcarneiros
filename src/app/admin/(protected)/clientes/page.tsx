@@ -36,6 +36,8 @@ export default async function ClientesPage({
   const walkinModo = firstParam(params.modo);
   const flashCliente = firstParam(params.cliente);
   const cancelar = firstParam(params.cancelar);
+  const troca = firstParam(params.troca);
+  const flashProfissional = firstParam(params.profissional);
   const msg = firstParam(params.msg);
   const today = todayIsoSaoPaulo();
   const services = listPricedServices({ activeOnly: true });
@@ -107,6 +109,18 @@ export default async function ClientesPage({
       {baixa === "erro" ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível baixar o restante."}
+        </p>
+      ) : null}
+      {troca === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Profissional atualizado
+          {flashCliente ? ` para ${flashCliente}` : ""}
+          {flashProfissional ? `: ${flashProfissional}` : ""}.
+        </p>
+      ) : null}
+      {troca === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível trocar o profissional."}
         </p>
       ) : null}
 

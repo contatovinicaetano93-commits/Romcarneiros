@@ -1,4 +1,6 @@
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
+import { ChangeProfessionalForm } from "@/components/admin/ChangeProfessionalForm";
+import { professionalChoicesForDetail } from "@/lib/professional-choices";
 import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
 import { EncaixeChargeButton } from "@/components/admin/EncaixeChargeButton";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
@@ -152,6 +154,13 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
         ) : null}
         {reservation.status === "confirmed" && settleCents === 0 ? (
           <CompletePrepaidButton reservationId={reservation.id} nextPath="/admin/reservas" />
+        ) : null}
+        {reservation.status !== "cancelled" && reservation.status !== "no_show" ? (
+          <ChangeProfessionalForm
+            reservationId={reservation.id}
+            services={professionalChoicesForDetail(detail)}
+            nextPath="/admin/reservas"
+          />
         ) : null}
         {reservation.status !== "cancelled" ? (
           <CancelReservationButton

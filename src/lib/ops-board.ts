@@ -13,7 +13,7 @@ import {
   intervalsOverlap,
   parseTimeToMinutes,
 } from "@/lib/service-windows";
-import { FALLBACK_CHAIR_ID, listProfessionals } from "@/lib/professionals";
+import { FALLBACK_CHAIR_ID, listProfessionals, professionalsForService } from "@/lib/professionals";
 import type { Reservation, ReservationStatus } from "@/lib/types";
 
 export type OpsBoardCard = {
@@ -27,6 +27,9 @@ export type OpsBoardCard = {
   remainingLabel: string;
   awaitingPayment: boolean;
   unpaidMessage: string;
+  serviceId: string;
+  professionalId: string;
+  professionalOptions: Array<{ id: string; name: string }>;
 };
 
 export type OpsBoardCell =
@@ -131,6 +134,12 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
               customerName: reservation.customerName,
               professionalNames: detail.windows.map((window) => window.professionalName),
             }),
+            serviceId: assignment.serviceId,
+            professionalId: assignment.professionalId,
+            professionalOptions: professionalsForService(assignment.serviceId).map((pro) => ({
+              id: pro.id,
+              name: pro.name,
+            })),
           },
         });
       }
