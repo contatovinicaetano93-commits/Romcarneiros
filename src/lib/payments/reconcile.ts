@@ -1,3 +1,4 @@
+import { alertPaidSlotLost } from "@/lib/email/payment-alerts";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { newLedgerId } from "@/lib/ids";
 import { balanceExternalReference } from "@/lib/payments/types";
@@ -113,6 +114,7 @@ export async function confirmReservationAfterPaidDeposit(
         reservationId,
         slot.error,
       );
+      void alertPaidSlotLost(reservation);
       return false;
     }
     await updateReservation(reservationId, {
@@ -127,6 +129,7 @@ export async function confirmReservationAfterPaidDeposit(
     // A trava de 2h pode ter caído antes da confirmação. Só confirma se a cadeira ainda estiver livre.
     if (!reservationHoldsSlot(reservation) && !slotStillFree(reservation)) {
       console.error("[pix] sinal pago, mas o horário pendente já foi ocupado", reservationId);
+      void alertPaidSlotLost(reservation);
       return false;
     }
     await updateReservation(reservationId, {

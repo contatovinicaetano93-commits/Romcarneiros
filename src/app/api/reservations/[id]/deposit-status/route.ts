@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { alertDepositAmountShort } from "@/lib/email/payment-alerts";
 import { expireUnpaidDeposits, isUnpaidDepositExpired } from "@/lib/payments/expire-deposit";
 import { proveItauDepositPaid } from "@/lib/payments/itau/client";
 import {
@@ -36,12 +37,19 @@ export async function GET(_request: Request, context: RouteContext) {
   let status = ledger?.status ?? "pending";
   let amountCents = ledger?.amountCents ?? reservation.depositCents;
   let paidAt = ledger?.paidAt ?? null;
+  let bankCheck: "paid" | "unpaid" | "unknown" | "short" | "skipped" = "skipped";
+  let paidCents: number | null = null;
 
   if (reservation.depositExternalReference && ledger?.channel !== "paypal" && ledger?.channel !== "card_machine" && ledger?.channel !== "pix_rede") {
     const proof = await proveItauDepositPaid(
       reservation.depositExternalReference,
       reservation.depositCents,
     );
+    bankCheck = proof.state;
+    if (proof.state === "short") {
+      paidCents = proof.cob.amountCents;
+      void alertDepositAmountShort(reservation, paidCents);
+    }
     if (proof.state === "paid") {
       const cob = proof.cob;
       const result = await applyItauPaymentEvent({
@@ -105,6 +113,9 @@ export async function GET(_request: Request, context: RouteContext) {
       },
       confirmed,
       paidUnconfirmed,
+      amountMismatch: bankCheck === "short",
+      paidCents,
+      bankCheck,
       expired:
         Boolean(refreshed.status === "cancelled") &&
         status !== "paid" &&
