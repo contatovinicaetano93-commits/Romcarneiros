@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
+import {
+  expireUnpaidDeposits,
+  reconcileItauDeposits,
+} from "@/lib/payments/expire-deposit";
 import { ensureStoreReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -21,13 +24,17 @@ export async function GET(request: Request) {
   }
 
   await ensureStoreReady();
+  const recovered = await reconcileItauDeposits();
   const result = await expireUnpaidDeposits();
+  const confirmed = [...new Set([...recovered.confirmed, ...result.confirmed])];
 
   return NextResponse.json(
     {
       ok: true,
       expiredCount: result.expired.length,
       expired: result.expired,
+      confirmedCount: confirmed.length,
+      confirmed,
     },
     { headers: { "Cache-Control": "no-store" } },
   );
