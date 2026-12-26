@@ -31,6 +31,8 @@ export default async function AdminAgendaPage({
   const params = await searchParams;
   const baixa = firstParam(params.baixa);
   const cancelar = firstParam(params.cancelar);
+  const troca = firstParam(params.troca);
+  const flashProfissional = firstParam(params.profissional);
   const walkin = firstParam(params.walkin);
   const flashCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
@@ -115,6 +117,18 @@ export default async function AdminAgendaPage({
       {cancelar === "erro" ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível cancelar a reserva."}
+        </p>
+      ) : null}
+      {troca === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Profissional atualizado
+          {flashCliente ? ` para ${flashCliente}` : ""}
+          {flashProfissional ? `: ${flashProfissional}` : ""}.
+        </p>
+      ) : null}
+      {troca === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível trocar o profissional."}
         </p>
       ) : null}
 

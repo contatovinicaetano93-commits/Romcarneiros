@@ -2,6 +2,8 @@
 
 import { useId, useState } from "react";
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
+import { ChangeProfessionalForm } from "@/components/admin/ChangeProfessionalForm";
+import { professionalChoicesForDetail } from "@/lib/professional-choices";
 import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
@@ -117,6 +119,13 @@ export function CustomerExpandable({
                         <p className="text-sm text-ink/45">Quitado</p>
                       ) : detail.status === "cancelled" ? (
                         <p className="text-sm text-ink/45">Reserva cancelada</p>
+                      ) : null}
+                      {detail.status !== "cancelled" && detail.status !== "no_show" ? (
+                        <ChangeProfessionalForm
+                          reservationId={detail.id}
+                          services={professionalChoicesForDetail(detail)}
+                          nextPath="/admin/clientes"
+                        />
                       ) : null}
                       {canCancel ? (
                         <CancelReservationButton

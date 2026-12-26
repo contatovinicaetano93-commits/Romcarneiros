@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { ChangeProfessionalForm } from "@/components/admin/ChangeProfessionalForm";
 import { EncaixeChargePanel } from "@/components/admin/EncaixeChargePanel";
 import { EncaixeForm, type EncaixeServiceOption } from "@/components/admin/EncaixeForm";
 import type { EncaixeChargeView } from "@/lib/encaixe-types";
@@ -138,6 +139,7 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
                 <li key={`${column.professionalId}-${cell.time}`}>
                   <SlotCell
                     cell={cell}
+                    nextPath={nextPath}
                     onEncaixe={() =>
                       setEncaixe({ time: cell.time, professionalId: column.professionalId })
                     }
@@ -161,6 +163,7 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
               <li key={`mobile-${selectedColumn.professionalId}-${cell.time}`}>
                   <SlotCell
                     cell={cell}
+                    nextPath={nextPath}
                     onEncaixe={() =>
                       setEncaixe({
                         time: cell.time,
@@ -208,10 +211,12 @@ export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBo
 
 function SlotCell({
   cell,
+  nextPath,
   onEncaixe,
   onCharge,
 }: {
   cell: OpsDayBoard["columns"][number]["cells"][number];
+  nextPath: string;
   onEncaixe: () => void;
   onCharge: (reservationId: string) => void;
 }) {
@@ -240,20 +245,33 @@ function SlotCell({
     <div className="space-y-2">
       {cell.cards.map((card) =>
         card.awaitingPayment ? (
-          <button
-            key={card.reservationId}
-            type="button"
-            onClick={() => onCharge(card.reservationId)}
-            className={`w-full rounded-xl border px-3 py-2 text-left ${cardClass(card)}`}
-          >
-            <p className="text-xs font-semibold text-ink/55">
-              {card.startTime}–{card.endTime}
-            </p>
-            <p className="font-medium text-ink">{card.unpaidMessage}</p>
-            <p className="text-xs text-ink/60">{card.services}</p>
-            <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(card)}</p>
-            <p className="mt-1 text-xs font-semibold text-olive">Cobrar sinal</p>
-          </button>
+          <div key={card.reservationId} className="space-y-2">
+            <button
+              type="button"
+              onClick={() => onCharge(card.reservationId)}
+              className={`w-full rounded-xl border px-3 py-2 text-left ${cardClass(card)}`}
+            >
+              <p className="text-xs font-semibold text-ink/55">
+                {card.startTime}–{card.endTime}
+              </p>
+              <p className="font-medium text-ink">{card.unpaidMessage}</p>
+              <p className="text-xs text-ink/60">{card.services}</p>
+              <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(card)}</p>
+              <p className="mt-1 text-xs font-semibold text-olive">Cobrar sinal</p>
+            </button>
+            <ChangeProfessionalForm
+              reservationId={card.reservationId}
+              nextPath={nextPath}
+              services={[
+                {
+                  serviceId: card.serviceId,
+                  serviceName: card.services,
+                  professionalId: card.professionalId,
+                  options: card.professionalOptions,
+                },
+              ]}
+            />
+          </div>
         ) : (
           <article key={card.reservationId} className={`rounded-xl border px-3 py-2 ${cardClass(card)}`}>
             <p className="text-xs font-semibold text-ink/55">
@@ -262,6 +280,22 @@ function SlotCell({
             <p className="font-medium text-ink">{card.customerName}</p>
             <p className="text-xs text-ink/60">{card.services}</p>
             <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(card)}</p>
+            {card.status !== "cancelled" && card.status !== "no_show" ? (
+              <div className="mt-2">
+                <ChangeProfessionalForm
+                  reservationId={card.reservationId}
+                  nextPath={nextPath}
+                  services={[
+                    {
+                      serviceId: card.serviceId,
+                      serviceName: card.services,
+                      professionalId: card.professionalId,
+                      options: card.professionalOptions,
+                    },
+                  ]}
+                />
+              </div>
+            ) : null}
           </article>
         ),
       )}
