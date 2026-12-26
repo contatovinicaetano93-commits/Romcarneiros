@@ -180,6 +180,10 @@ export async function createItauCharge(input: CreateChargeInput): Promise<Create
       loc?: { location?: string };
     };
 
+    void ensureItauWebhookRegistered().catch((error) => {
+      console.error("[itau webhook]", error);
+    });
+
     return {
       providerPaymentId: json.txid || txid,
       paymentUrl: json.pixCopiaECola || json.location || json.loc?.location || null,
@@ -193,6 +197,94 @@ export async function createItauCharge(input: CreateChargeInput): Promise<Create
       paymentUrl: null,
       externalReference: input.externalReference,
       live: false,
+    };
+  }
+}
+
+function webhookPathFor(pixKey: string): string {
+  const base = (process.env.ITAU_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
+  return `${base}/pix_recebimentos/v2/webhook/${encodeURIComponent(pixKey)}`;
+}
+
+/** URL cadastrada no Itaú, sem `/pix`. O banco acrescenta esse sufixo ao notificar. */
+export function itauWebhookRegisterUrl(): string {
+  const explicit = process.env.ITAU_WEBHOOK_URL?.trim();
+  if (explicit) return explicit.replace(/\/$/, "");
+  return "https://www.romcarneiros.com.br/api/webhooks/itau";
+}
+
+let lastWebhookOkAt = 0;
+const WEBHOOK_RECHECK_MS = 10 * 60 * 1000;
+
+export async function ensureItauWebhookRegistered(): Promise<{
+  ok: boolean;
+  webhookUrl: string;
+  currentUrl?: string | null;
+  error?: string;
+}> {
+  const webhookUrl = itauWebhookRegisterUrl();
+  if (!isItauConfigured()) {
+    return { ok: false, webhookUrl, error: "Itaú não configurado" };
+  }
+  if (Date.now() - lastWebhookOkAt < WEBHOOK_RECHECK_MS) {
+    return { ok: true, webhookUrl, currentUrl: webhookUrl };
+  }
+
+  try {
+    const token = await getAccessToken();
+    const pixKey = process.env.ITAU_PIX_KEY!;
+    const endpoint = webhookPathFor(pixKey);
+    const current = await itauFetch(endpoint, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    });
+
+    let currentUrl: string | null = null;
+    if (current.ok) {
+      const json = (await current.json()) as { webhookUrl?: string };
+      currentUrl = json.webhookUrl?.replace(/\/$/, "") ?? null;
+      if (currentUrl === webhookUrl) {
+        lastWebhookOkAt = Date.now();
+        return { ok: true, webhookUrl, currentUrl };
+      }
+    } else if (current.status !== 404) {
+      const text = await current.text().catch(() => "");
+      console.error("[itau webhook get]", current.status, text.slice(0, 300));
+    }
+
+    const saved = await itauFetch(endpoint, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ webhookUrl }),
+    });
+
+    if (!saved.ok) {
+      const text = await saved.text().catch(() => "");
+      console.error("[itau webhook put]", saved.status, text.slice(0, 400));
+      return {
+        ok: false,
+        webhookUrl,
+        currentUrl,
+        error: `Itaú recusou o cadastro do webhook (${saved.status})`,
+      };
+    }
+
+    console.info("[itau webhook] cadastrado", webhookUrl);
+    lastWebhookOkAt = Date.now();
+    return { ok: true, webhookUrl, currentUrl };
+  } catch (error) {
+    console.error("[itau webhook]", error);
+    return {
+      ok: false,
+      webhookUrl,
+      error: error instanceof Error ? error.message : "falha ao cadastrar webhook",
     };
   }
 }

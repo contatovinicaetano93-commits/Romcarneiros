@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
+import { handleItauPixWebhookPost } from "@/lib/payments/itau/webhook";
 
 /**
  * URL cadastrada na API Itaú SEM o sufixo /pix
- * (ex.: https://rom-carneiros.vercel.app/api/webhooks/itau)
+ * (ex.: https://www.romcarneiros.com.br/api/webhooks/itau)
  *
  * A notificação real chega em /api/webhooks/itau/pix
  * conforme orientação de Implantação Cash Itaú.
+ * Se o banco postar na URL cadastrada, este POST também aplica o pagamento.
  */
 export async function GET() {
   return NextResponse.json({
@@ -15,9 +17,6 @@ export async function GET() {
   });
 }
 
-export async function POST() {
-  return NextResponse.json({
-    ok: true,
-    hint: "Notificações PIX devem chegar em /api/webhooks/itau/pix",
-  });
+export async function POST(request: Request) {
+  return handleItauPixWebhookPost(request);
 }
