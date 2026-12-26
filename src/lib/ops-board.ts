@@ -1,6 +1,7 @@
 import { getServiceById } from "@/lib/catalog";
 import { OPERATION, isOperationOpenDate } from "@/lib/constants";
 import { formatDate } from "@/lib/format";
+import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   resolveReservationAssignments,
@@ -25,6 +26,7 @@ export type OpsBoardCard = {
   status: ReservationStatus;
   remainingLabel: string;
   awaitingPayment: boolean;
+  unpaidMessage: string;
 };
 
 export type OpsBoardCell =
@@ -123,6 +125,12 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
             status: reservation.status,
             remainingLabel: detail.money.remainingLabel,
             awaitingPayment: reservation.status === "pending_deposit",
+            unpaidMessage: unpaidReservationMessage({
+              date: reservation.date,
+              startTime: reservation.startTime,
+              customerName: reservation.customerName,
+              professionalNames: detail.windows.map((window) => window.professionalName),
+            }),
           },
         });
       }

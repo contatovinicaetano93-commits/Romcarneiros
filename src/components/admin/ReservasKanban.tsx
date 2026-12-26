@@ -3,6 +3,7 @@ import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton"
 import { EncaixeChargeButton } from "@/components/admin/EncaixeChargeButton";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
+import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
 import type { Reservation } from "@/lib/types";
 
@@ -106,10 +107,21 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
   return (
     <article className="rounded-xl border border-ink/10 bg-white px-3 py-3">
       <p className="font-medium text-ink">{reservation.customerName}</p>
-      <p className="text-xs text-ink/55">
-        {formatDate(reservation.date)} · {reservation.startTime}
-        {detail.endTime ? `–${detail.endTime}` : ""}
-      </p>
+      {reservation.status === "pending_deposit" ? (
+        <p className="mt-1 text-xs font-medium text-ink">
+          {unpaidReservationMessage({
+            date: reservation.date,
+            startTime: reservation.startTime,
+            customerName: reservation.customerName,
+            professionalNames: detail.windows.map((window) => window.professionalName),
+          })}
+        </p>
+      ) : (
+        <p className="text-xs text-ink/55">
+          {formatDate(reservation.date)} · {reservation.startTime}
+          {detail.endTime ? `–${detail.endTime}` : ""}
+        </p>
+      )}
       <p className="mt-1 text-xs text-ink/60">
         {detail.windows.map((window) => window.name).join(", ") || "Serviço"}
       </p>

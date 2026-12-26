@@ -246,7 +246,7 @@ function SlotCell({
         <p className="text-xs font-semibold text-ink/55">
           {cell.card.startTime}–{cell.card.endTime}
         </p>
-        <p className="font-medium text-ink">{cell.card.customerName}</p>
+        <p className="font-medium text-ink">{cell.card.unpaidMessage}</p>
         <p className="text-xs text-ink/60">{cell.card.services}</p>
         <p className="mt-1 text-xs font-medium text-ink/70">{statusLabel(cell.card)}</p>
         <p className="mt-1 text-xs font-semibold text-olive">Cobrar sinal</p>
