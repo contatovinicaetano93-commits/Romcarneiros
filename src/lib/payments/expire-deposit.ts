@@ -15,6 +15,9 @@ import {
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
+/** Espera depois do prazo do PIX antes de dizer que não confirmou. Cobre atraso do banco. */
+export const PAYMENT_CONFIRMATION_GRACE_MS = 15 * 60 * 1000;
+
 /** Janela do PIX (cob) — alinhada ao Itaú; default 1h. */
 export function depositPaymentWindowMs(): number {
   const seconds = Number(process.env.ITAU_PIX_EXPIRACAO_SEGUNDOS || 3600);
@@ -55,6 +58,24 @@ export function isUnpaidDepositExpired(
       ? PENDING_DEPOSIT_HOLD_MS
       : Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
   return nowMs - created >= windowMs;
+}
+
+/**
+ * Só então dá para avisar que a reserva não confirmou.
+ * O prazo do PIX já passou e ainda houve tempo para o banco concluir a consulta.
+ */
+export function isUnpaidDepositNoticeReady(
+  reservation: Reservation,
+  nowMs = Date.now(),
+): boolean {
+  if (!isUnpaidDepositExpired(reservation, nowMs)) return false;
+  const ledger = depositLedger(reservation);
+  if (ledger?.channel === "paypal") return true;
+  const created = Date.parse(reservation.createdAt);
+  if (!Number.isFinite(created)) return false;
+  const windowMs = Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
+  const noticeAt = Math.min(windowMs + PAYMENT_CONFIRMATION_GRACE_MS, PENDING_DEPOSIT_HOLD_MS);
+  return nowMs - created >= noticeAt;
 }
 
 type CobSettle = "paid" | "unpaid" | "unknown";
@@ -131,13 +152,13 @@ export async function expireUnpaidDeposits(options?: {
     if (options?.reservationId && reservation.id !== options.reservationId) {
       return false;
     }
-    return isUnpaidDepositExpired(reservation, nowMs);
+    return isUnpaidDepositNoticeReady(reservation, nowMs);
   });
 
   for (const reservation of candidates) {
     const current = getReservation(reservation.id);
     if (!current || current.status !== "pending_deposit") continue;
-    if (!isUnpaidDepositExpired(current, nowMs)) continue;
+    if (!isUnpaidDepositNoticeReady(current, nowMs)) continue;
 
     const ledger = depositLedger(current);
     if (!ledger || ledger.channel === "pix_conta") {
