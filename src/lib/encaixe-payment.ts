@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { withBookingDateLock } from "@/lib/booking-lock";
 import { newLedgerId, newReservationId } from "@/lib/ids";
 import { assertBookableServiceIds, getServiceById } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
@@ -208,6 +209,19 @@ async function createPayLaterEncaixe(input: CreateEncaixeInput): Promise<CreateE
 async function createPixEncaixe(input: CreateEncaixeInput): Promise<CreateEncaixeResult> {
   const prepared = await prepareHold(input);
   if (!prepared.ok) return prepared;
+  try {
+    return await withBookingDateLock(prepared.date, () => createPixEncaixeLocked(prepared));
+  } catch (error) {
+    if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
+      return { ok: false, error: "Este horário está sendo reservado agora. Tente de novo em instantes.", status: 409 };
+    }
+    throw error;
+  }
+}
+
+async function createPixEncaixeLocked(
+  prepared: Extract<Awaited<ReturnType<typeof prepareHold>>, { ok: true }>,
+): Promise<CreateEncaixeResult> {
 
   const firstHold = await holdSlot(prepared);
   if (!firstHold.ok) return firstHold;
@@ -290,6 +304,19 @@ async function createPixEncaixe(input: CreateEncaixeInput): Promise<CreateEncaix
 async function createMachineEncaixe(input: CreateEncaixeInput): Promise<CreateEncaixeResult> {
   const prepared = await prepareHold(input);
   if (!prepared.ok) return prepared;
+  try {
+    return await withBookingDateLock(prepared.date, () => createMachineEncaixeLocked(prepared));
+  } catch (error) {
+    if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
+      return { ok: false, error: "Este horário está sendo reservado agora. Tente de novo em instantes.", status: 409 };
+    }
+    throw error;
+  }
+}
+
+async function createMachineEncaixeLocked(
+  prepared: Extract<Awaited<ReturnType<typeof prepareHold>>, { ok: true }>,
+): Promise<CreateEncaixeResult> {
 
   const slotRecheck = await holdSlot(prepared);
   if (!slotRecheck.ok) return slotRecheck;

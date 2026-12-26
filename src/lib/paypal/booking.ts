@@ -1,3 +1,4 @@
+import { withBookingDateLock } from "@/lib/booking-lock";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { newLedgerId, newReservationId } from "@/lib/ids";
 import { isOperationOpenDate } from "@/lib/constants";
@@ -101,6 +102,8 @@ export async function createInternationalPayPalOrder(
     return { ok: false, status: 502, error: "Não foi possível abrir o PayPal agora." };
   }
 
+  try {
+    return await withBookingDateLock(input.date, async () => {
   await ensureStoreReady();
   const recheck = assertSlotAvailable({
     date: input.date,
@@ -176,6 +179,13 @@ export async function createInternationalPayPalOrder(
     amountUsd: quoted.quote.amountUsd,
     reservationId,
   };
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
+      return { ok: false, status: 409, error: "Este horário está sendo reservado agora. Tente de novo em instantes." };
+    }
+    throw error;
+  }
 }
 
 export async function releasePendingPayPalHold(

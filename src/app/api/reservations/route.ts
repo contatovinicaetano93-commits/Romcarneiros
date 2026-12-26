@@ -3,6 +3,7 @@ import { hasAdminSession } from "@/lib/admin-auth";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
 import { isValidEmail } from "@/lib/email/resend";
+import { withBookingDateLock } from "@/lib/booking-lock";
 import { newLedgerId, newReservationId } from "@/lib/ids";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
@@ -113,13 +114,22 @@ export async function POST(request: Request) {
     );
   }
   const externalReference = depositExternalReference(reservationId);
+  const bookingDate = body.date;
+  const bookingServices = body.serviceIds;
+  const customerName = body.customerName;
+  const customerPhone = body.customerPhone;
+  if (!customerName || !customerPhone || !bookingServices?.length || !bookingDate) {
+    return NextResponse.json({ error: "Dados incompletos" }, { status: 400 });
+  }
 
+  try {
+    return await withBookingDateLock(bookingDate, async () => {
   // Relê o banco e revalida (corrida entre dois clientes / isolates).
   await ensureStoreReady();
   const slotRecheck = assertSlotAvailable({
-    date: body.date,
+    date: bookingDate,
     startTime,
-    serviceIds: body.serviceIds,
+    serviceIds: bookingServices,
     reservations: listReservations(),
     drawKey: reservationId,
     preferredByService: prefs.preferredByService,
@@ -130,16 +140,16 @@ export async function POST(request: Request) {
 
   const reservation: Reservation = {
     id: reservationId,
-    customerName: body.customerName,
-    customerPhone: body.customerPhone,
+    customerName,
+    customerPhone,
     customerEmail,
-    serviceIds: body.serviceIds,
-    date: body.date,
+    serviceIds: bookingServices,
+    date: bookingDate,
     startTime,
     status: "pending_deposit",
     depositCents,
     totalCents,
-    servicePricesCents: snapshotServicePricesCents(body.serviceIds, body.date),
+    servicePricesCents: snapshotServicePricesCents(bookingServices, bookingDate),
     depositExternalReference: externalReference,
     assignments: slotRecheck.assignments,
     notes: body.notes,
@@ -167,9 +177,9 @@ export async function POST(request: Request) {
 
   await ensureStoreReady();
   const slotAfterWrite = assertSlotAvailable({
-    date: body.date,
+    date: bookingDate,
     startTime,
-    serviceIds: body.serviceIds,
+    serviceIds: bookingServices,
     reservations: listReservations(),
     excludeReservationId: reservationId,
     drawKey: reservationId,
@@ -186,8 +196,8 @@ export async function POST(request: Request) {
     kind: "sinal",
     channel: "pix_conta",
     amountCents: depositCents,
-    customerName: body.customerName,
-    customerPhone: body.customerPhone,
+    customerName,
+    customerPhone,
     externalReference,
   });
 
@@ -225,4 +235,14 @@ export async function POST(request: Request) {
     },
     { status: 201 },
   );
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
+      return NextResponse.json(
+        { error: "Este horário está sendo reservado agora. Tente de novo em instantes." },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
 }

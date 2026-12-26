@@ -80,6 +80,13 @@ export async function ensureSchema(): Promise<void> {
         ALTER TABLE international_payments
         ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PENDING'
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS booking_locks (
+          date TEXT PRIMARY KEY,
+          token TEXT NOT NULL,
+          locked_at TIMESTAMPTZ NOT NULL
+        )
+      `;
     })().catch((error) => {
       schemaReady = null;
       throw error;

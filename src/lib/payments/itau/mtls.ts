@@ -16,6 +16,8 @@ type MtlsFetchInit = {
   body?: string;
 };
 
+const ITAU_TIMEOUT_MS = 12_000;
+
 /**
  * fetch com mTLS opcional (ITAU_CERT_PEM + ITAU_KEY_PEM).
  * Sem PEMs, usa fetch global (útil em stub / ambientes sem certificado).
@@ -29,6 +31,7 @@ export async function itauFetch(url: string, init: MtlsFetchInit = {}): Promise<
       method: init.method,
       headers: init.headers,
       body: init.body,
+      signal: AbortSignal.timeout(ITAU_TIMEOUT_MS),
     });
   }
 
@@ -63,6 +66,9 @@ export async function itauFetch(url: string, init: MtlsFetchInit = {}): Promise<
       },
     );
 
+    request.setTimeout(ITAU_TIMEOUT_MS, () => {
+      request.destroy(new Error("Itaú não respondeu a tempo"));
+    });
     request.on("error", reject);
     if (payload) request.write(payload);
     request.end();

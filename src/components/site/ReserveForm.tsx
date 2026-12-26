@@ -228,14 +228,24 @@ export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps)
           confirmed?: boolean;
           expired?: boolean;
           paidUnconfirmed?: boolean;
+          amountMismatch?: boolean;
+          bankCheck?: "paid" | "unpaid" | "unknown" | "short" | "skipped";
           deposit?: { paidAt?: string | null; amountCents?: number };
         } | null;
 
         if (cancelled) return;
-        if (json?.paidUnconfirmed) {
+        if (json?.amountMismatch) {
           setError(
-            "O PIX caiu, mas o horário não pôde ser confirmado. Fale no WhatsApp para a equipe conferir.",
+            "O banco informou um valor diferente do sinal. A reserva ainda não foi confirmada. Fale no WhatsApp para a equipe conferir.",
           );
+        } else if (json?.paidUnconfirmed) {
+          setError(
+            "O PIX caiu, mas o horário não pôde ser confirmado. A equipe já foi avisada e vai falar com você.",
+          );
+        } else if (json?.bankCheck === "unknown") {
+          setError("Ainda estamos consultando o banco. Não feche esta página.");
+        } else if (json && !json.confirmed && !json.expired) {
+          setError(null);
         }
         if (json?.expired) {
           setWaitingPayment(false);
@@ -282,6 +292,11 @@ export function ReserveForm({ services, paypalClientId = "" }: ReserveFormProps)
       if (!cancelled && attempts < 900) {
         const delay = attempts < 100 ? 2500 : 5000;
         window.setTimeout(poll, delay);
+      } else if (!cancelled) {
+        setWaitingPayment(false);
+        setError(
+          "Ainda não deu para confirmar o pagamento. Mantenha o comprovante e fale no WhatsApp se o valor já saiu da conta.",
+        );
       }
     }
 

@@ -1,3 +1,4 @@
+import { withBookingDateLock } from "@/lib/booking-lock";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { newLedgerId, newReservationId } from "@/lib/ids";
 import { isOperationOpenDate } from "@/lib/constants";
@@ -78,6 +79,24 @@ export async function createWalkInReservation(
   if (!date || !isOperationOpenDate(date)) {
     return { ok: false, error: "Data fora dos dias de atendimento." };
   }
+
+  try {
+    return await withBookingDateLock(date, () => createWalkInReservationLocked(input, date));
+  } catch (error) {
+    if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
+      return { ok: false, error: "Este horário está sendo reservado agora. Tente de novo em instantes." };
+    }
+    throw error;
+  }
+}
+
+async function createWalkInReservationLocked(
+  input: CreateWalkInInput,
+  date: string,
+): Promise<CreateWalkInResult> {
+  const serviceIds = [...new Set(input.serviceIds.map((id) => id.trim()).filter(Boolean))];
+  const startTime = input.startTime.trim();
+  const paymentMode: WalkInPaymentMode = input.paymentMode === "integral" ? "integral" : "sinal";
   if (!/^\d{2}:\d{2}$/.test(startTime)) {
     return { ok: false, error: "Horário inválido." };
   }
@@ -167,6 +186,10 @@ export async function createWalkInReservation(
       ? { [serviceIds[0]]: totalCents }
       : undefined
     : snapshotServicePricesCents(serviceIds, date);
+
+  const customerName = input.customerName.trim();
+  const customerPhone = input.customerPhone.trim();
+  const customerEmail = input.customerEmail?.trim() || undefined;
 
   const reservation: Reservation = {
     id: reservationId,
