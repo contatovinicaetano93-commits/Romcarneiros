@@ -31,7 +31,7 @@ export async function GET(request: Request) {
   const webhook = await ensureItauWebhookRegistered();
   console.info("[itau webhook ensure]", webhook.ok, webhook.error || webhook.currentUrl || webhook.webhookUrl);
   const recovered = await reconcileItauDeposits({ includeCancelled: true });
-  const result = await expireUnpaidDeposits();
+  const result = await expireUnpaidDeposits({ repairCancelled: true });
   const confirmed = [...new Set([...recovered.confirmed, ...result.confirmed])];
 
   return NextResponse.json(

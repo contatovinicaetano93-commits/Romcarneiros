@@ -1,4 +1,5 @@
 import { signInProfessional } from "@/app/admin/actions";
+import { ProLoginSubmit } from "@/components/pro/ProLoginSubmit";
 import { listProfessionals } from "@/lib/professionals";
 
 export const dynamic = "force-dynamic";
@@ -60,12 +61,7 @@ export default async function ProLoginPage({
             placeholder="4 dígitos"
           />
         </label>
-        <button
-          type="submit"
-          className="cta-green w-full rounded-full px-5 py-3 text-sm font-semibold"
-        >
-          Entrar na agenda
-        </button>
+        <ProLoginSubmit />
       </form>
     </main>
   );
