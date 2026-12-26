@@ -50,6 +50,22 @@ export function depositFromTotalCents(totalCents: number | null): number {
   return Math.round((totalCents * OPERATION.depositPercent) / 100);
 }
 
+/** Snapshot de preço efetivo por serviço (já com multiplicador da data) no momento da reserva. */
+export function snapshotServicePricesCents(
+  serviceIds: string[],
+  date?: string | null,
+): Record<string, number | null> {
+  const priced = listPricedServices();
+  const multiplier = priceMultiplierForDate(date);
+  const snapshot: Record<string, number | null> = {};
+  for (const id of serviceIds) {
+    const service = priced.find((s) => s.id === id);
+    snapshot[id] =
+      service?.priceCents == null ? null : Math.round(service.priceCents * multiplier);
+  }
+  return snapshot;
+}
+
 export function formatPriceInput(cents: number | null): string {
   if (cents == null) return "";
   return (cents / 100).toFixed(2).replace(".", ",");

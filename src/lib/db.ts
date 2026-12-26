@@ -47,6 +47,26 @@ export async function ensureSchema(): Promise<void> {
         ADD COLUMN IF NOT EXISTS price_cents INTEGER
       `;
       await sql`
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+          id TEXT PRIMARY KEY,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      // Limpa cópia salva do preço antigo do Penteado (R$ 630) para valer o novo catálogo (R$ 750).
+      await sql`
+        WITH ins AS (
+          INSERT INTO schema_migrations (id)
+          VALUES ('20261221_penteado_750')
+          ON CONFLICT (id) DO NOTHING
+          RETURNING id
+        )
+        UPDATE service_prices
+        SET price_cents = NULL
+        WHERE service_id = 'svc_penteado'
+          AND price_cents = 63000
+          AND EXISTS (SELECT 1 FROM ins)
+      `;
+      await sql`
         CREATE TABLE IF NOT EXISTS international_payments (
           id TEXT PRIMARY KEY,
           booking_id TEXT,
