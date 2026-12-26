@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { ReservasKanban, type ReservasKanbanItem } from "@/components/admin/ReservasKanban";
+import { UnpaidReservationMessages } from "@/components/admin/UnpaidReservationMessages";
 import { buildReservationDetail } from "@/lib/reservation-detail";
+import { unpaidReservationMessages } from "@/lib/unpaid-reservation-message";
 import {
   ensureStoreReady,
   findLedgerByExternalReference,
@@ -32,7 +34,24 @@ export default async function ReservasPage({
   const flashCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
 
-  const items: ReservasKanbanItem[] = listReservations().map((reservation) => {
+  const reservations = listReservations();
+  const unpaidMessages = unpaidReservationMessages(
+    reservations
+      .filter((reservation) => reservation.status === "pending_deposit")
+      .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime))
+      .map((reservation) => {
+        const detail = buildReservationDetail(reservation);
+        return {
+          date: reservation.date,
+          startTime: reservation.startTime,
+          customerName: reservation.customerName,
+          professionalNames: detail.windows.map((window) => window.professionalName),
+        };
+      }),
+  );
+  const unpaidCount = reservations.filter((reservation) => reservation.status === "pending_deposit").length;
+
+  const items: ReservasKanbanItem[] = reservations.map((reservation) => {
     const detail = buildReservationDetail(reservation);
     const pending = findPendingRestante(reservation.id);
     const suggested = suggestedRestanteCents(reservation.totalCents, reservation.depositCents);
@@ -88,6 +107,8 @@ export default async function ReservasPage({
           {msg ?? "Não foi possível cancelar a reserva."}
         </p>
       ) : null}
+
+      <UnpaidReservationMessages text={unpaidMessages} count={unpaidCount} />
 
       <ReservasKanban items={items} />
     </div>
