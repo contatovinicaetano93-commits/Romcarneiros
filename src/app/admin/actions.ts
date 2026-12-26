@@ -9,6 +9,7 @@ import { reconcileDailyExtract } from "@/lib/payments/extract";
 import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
+import { proveItauDepositPaid } from "@/lib/payments/itau/client";
 import { confirmReservationAfterPaidDeposit } from "@/lib/payments/reconcile";
 import { settleRestanteManually } from "@/lib/payments/settle";
 import { normalizePin, pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
@@ -306,6 +307,19 @@ export async function updateLedgerEntryAction(formData: FormData) {
   }
 
   if (updated.kind === "sinal" && status === "paid" && updated.reservationId) {
+    if (updated.channel === "pix_conta" && updated.externalReference) {
+      const reservation = getReservation(updated.reservationId);
+      const proof = await proveItauDepositPaid(
+        updated.externalReference,
+        reservation?.depositCents ?? updated.amountCents,
+      );
+      if (proof.state !== "paid") {
+        await updateLedgerStatus(updated.id, "pending", { paidAt: null });
+        redirect(
+          `/admin/caixa?edit=erro&msg=${encodeURIComponent("O Itaú ainda não confirmou este PIX com o valor do sinal.")}`,
+        );
+      }
+    }
     await confirmReservationAfterPaidDeposit(updated.reservationId, updated.amountCents);
   }
 
