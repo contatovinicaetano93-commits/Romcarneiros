@@ -47,6 +47,10 @@ export type Reservation = {
   assignments?: ServiceAssignment[];
   notes?: string;
   createdAt: string;
+  /** Quando o e-mail de confirmação foi aceito pelo envio. */
+  confirmationEmailSentAt?: string;
+  /** Quando o e-mail de pagamento não realizado foi aceito pelo envio. */
+  unpaidEmailSentAt?: string;
 };
 
 /** Tipo do lançamento no Caixa — sinal online ou restante no local. */

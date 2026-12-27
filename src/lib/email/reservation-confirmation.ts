@@ -2,6 +2,7 @@ import { getServiceById } from "@/lib/catalog";
 import { OPERATION } from "@/lib/constants";
 import { getResendClient, getResendFrom, isResendConfigured, isValidEmail } from "@/lib/email/resend";
 import { formatBRL, formatDate } from "@/lib/format";
+import { updateReservation } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
 function serviceNamesFor(reservation: Reservation): string {
@@ -218,6 +219,9 @@ export async function sendReservationConfirmationEmail(input: {
       return { sent: false, error: error.message };
     }
 
+    await updateReservation(input.reservation.id, {
+      confirmationEmailSentAt: new Date().toISOString(),
+    });
     return { sent: true, id: data?.id };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

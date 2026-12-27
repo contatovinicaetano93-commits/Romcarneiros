@@ -99,6 +99,15 @@ async function hydrateFromDbOnce(): Promise<void> {
  * Garante snapshot em memória.
  * Hidratações são serializadas (fila) para não se anularem no Vercel.
  */
+async function hydrateFromDbWithRetry(): Promise<void> {
+  try {
+    await hydrateFromDbOnce();
+  } catch (error) {
+    console.error("[store] falha ao hidratar do Postgres, tentando de novo", error);
+    await hydrateFromDbOnce();
+  }
+}
+
 export async function ensureStoreReady(): Promise<void> {
   const store = memory();
   if (!hasDatabaseUrl()) {
@@ -106,7 +115,7 @@ export async function ensureStoreReady(): Promise<void> {
     return;
   }
 
-  const run = store.hydrateChain.then(() => hydrateFromDbOnce());
+  const run = store.hydrateChain.then(() => hydrateFromDbWithRetry());
   // Mantém a fila viva mesmo se uma tentativa falhar.
   store.hydrateChain = run.catch((error) => {
     console.error("[store] falha ao hidratar do Postgres", error);
@@ -222,6 +231,8 @@ export async function updateReservation(
       | "depositPaymentUrl"
       | "notes"
       | "assignments"
+      | "confirmationEmailSentAt"
+      | "unpaidEmailSentAt"
     >
   >,
 ): Promise<Reservation | undefined> {

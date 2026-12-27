@@ -40,8 +40,8 @@ export function isFloorStatus(status: ReservationStatus): boolean {
     case "confirmed":
     case "completed":
     case "no_show":
-      return true;
     case "pending_deposit":
+      return true;
     case "cancelled":
       return false;
     default: {

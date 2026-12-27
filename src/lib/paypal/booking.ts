@@ -11,6 +11,7 @@ import {
   type InternationalPaymentType,
 } from "@/lib/paypal/money";
 import { snapshotServicePricesCents } from "@/lib/pricing";
+import { assertCustomerAvailable } from "@/lib/customer-schedule";
 import { assertProfessionalPreferences, assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
@@ -86,6 +87,14 @@ export async function createInternationalPayPalOrder(
     preferredByService: prefs.preferredByService,
   });
   if (!slot.ok) return { ok: false, status: 409, error: slot.error };
+  const customerSlot = assertCustomerAvailable({
+    phone: customerPhone,
+    date: input.date,
+    startTime,
+    serviceIds,
+    reservations: listReservations(),
+  });
+  if (!customerSlot.ok) return { ok: false, status: 409, error: customerSlot.error };
 
   const internalOrderId = `intl_${Date.now()}`;
   let orderId = "";
@@ -114,6 +123,14 @@ export async function createInternationalPayPalOrder(
     preferredByService: prefs.preferredByService,
   });
   if (!recheck.ok) return { ok: false, status: 409, error: recheck.error };
+  const customerRecheck = assertCustomerAvailable({
+    phone: customerPhone,
+    date: input.date,
+    startTime,
+    serviceIds,
+    reservations: listReservations(),
+  });
+  if (!customerRecheck.ok) return { ok: false, status: 409, error: customerRecheck.error };
 
   const externalReference = `${reservationId}_paypal`;
   const now = new Date().toISOString();
