@@ -54,13 +54,13 @@ function assignmentsFor(reservation: Reservation): ServiceAssignment[] {
 
 /**
  * Troca o profissional de um serviço numa reserva já feita.
- * Sem autorização, o novo profissional precisa estar livre naquele horário.
+ * O novo profissional precisa estar livre naquele horário.
+ * Sobreposição já gravada continua visível; esta troca não cria outra.
  */
 export async function changeReservationProfessional(input: {
   reservationId: string;
   serviceId: string;
   professionalId: string;
-  allowOverlap: boolean;
 }): Promise<ChangeProfessionalResult> {
   await ensureStoreReady();
 
@@ -98,23 +98,21 @@ export async function changeReservationProfessional(input: {
     return { ok: false, error: "Horário do serviço inválido." };
   }
 
-  if (!input.allowOverlap) {
-    const busy = busyBlocksForDate(listReservations(), reservation.date, {
-      excludeReservationId: reservation.id,
-    });
-    const conflict = busy.find(
-      (block) =>
-        block.professionalId === professionalId &&
-        intervalsOverlap(start, end, block.startMinutes, block.endMinutes),
-    );
-    if (conflict) {
-      const other = getReservation(conflict.reservationId);
-      const who = other?.customerName.trim() || "outra cliente";
-      return {
-        ok: false,
-        error: `${professional.name} já tem ${who} nesse horário. Marque a opção para manter as duas juntas.`,
-      };
-    }
+  const busy = busyBlocksForDate(listReservations(), reservation.date, {
+    excludeReservationId: reservation.id,
+  });
+  const conflict = busy.find(
+    (block) =>
+      block.professionalId === professionalId &&
+      intervalsOverlap(start, end, block.startMinutes, block.endMinutes),
+  );
+  if (conflict) {
+    const other = getReservation(conflict.reservationId);
+    const who = other?.customerName.trim() || "outra cliente";
+    return {
+      ok: false,
+      error: `${professional.name} já tem ${who} nesse horário.`,
+    };
   }
 
   const nextAssignments = assignments.map((item) =>
