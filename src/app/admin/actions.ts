@@ -523,7 +523,6 @@ export async function changeReservationProfessionalAction(formData: FormData) {
   const reservationId = String(formData.get("reservationId") ?? "").trim();
   const serviceId = String(formData.get("serviceId") ?? "").trim();
   const professionalId = String(formData.get("professionalId") ?? "").trim();
-  const allowOverlap = String(formData.get("allowOverlap") ?? "") === "1";
   const nextRaw = String(formData.get("next") ?? "/admin/reservas").trim();
   const next =
     nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw : "/admin/reservas";
@@ -532,7 +531,6 @@ export async function changeReservationProfessionalAction(formData: FormData) {
     reservationId,
     serviceId,
     professionalId,
-    allowOverlap,
   });
 
   const join = next.includes("?") ? "&" : "?";

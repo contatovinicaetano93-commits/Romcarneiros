@@ -59,10 +59,6 @@ export function ChangeProfessionalForm({
               ))}
             </select>
           </label>
-          <label className="flex items-start gap-2 text-xs text-ink/65">
-            <input type="checkbox" name="allowOverlap" value="1" className="mt-0.5" />
-            <span>Se esse profissional já tiver cliente nesse horário, manter as duas juntas.</span>
-          </label>
           <SubmitButton />
         </form>
       ))}
