@@ -114,7 +114,7 @@ export async function confirmReservationAfterPaidDeposit(
         reservationId,
         slot.error,
       );
-      void alertPaidSlotLost(reservation);
+      await alertPaidSlotLost(reservation);
       return false;
     }
     await updateReservation(reservationId, {
@@ -129,7 +129,7 @@ export async function confirmReservationAfterPaidDeposit(
     // A trava de 2h pode ter caído antes da confirmação. Só confirma se a cadeira ainda estiver livre.
     if (!reservationHoldsSlot(reservation) && !slotStillFree(reservation)) {
       console.error("[pix] sinal pago, mas o horário pendente já foi ocupado", reservationId);
-      void alertPaidSlotLost(reservation);
+      await alertPaidSlotLost(reservation);
       return false;
     }
     await updateReservation(reservationId, {
@@ -160,6 +160,8 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
   }
 
   const wasAlreadyPaid = entry.status === "paid";
+  const statusBefore = getReservation(entry.reservationId)?.status;
+  const wasAlreadyConfirmed = statusBefore === "confirmed" || statusBefore === "completed";
   const paidAt = event.status === "paid" ? (event.paidAt ?? new Date().toISOString()) : null;
 
   const updated = await updateLedgerStatus(entry.id, event.status, {
@@ -188,8 +190,8 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
       );
     }
 
-    if (confirmed && reservation) {
-      void sendReservationConfirmationEmail({
+    if (confirmed && reservation && !(wasAlreadyPaid && wasAlreadyConfirmed)) {
+      await sendReservationConfirmationEmail({
         reservation,
         depositCents: event.amountCents ?? updated.amountCents,
       });

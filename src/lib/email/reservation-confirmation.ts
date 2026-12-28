@@ -1,6 +1,12 @@
 import { getServiceById } from "@/lib/catalog";
 import { OPERATION } from "@/lib/constants";
-import { getResendClient, getResendFrom, isResendConfigured, isValidEmail } from "@/lib/email/resend";
+import {
+  getResendClient,
+  getResendFrom,
+  isResendConfigured,
+  isValidEmail,
+  sendEmailWithRetry,
+} from "@/lib/email/resend";
 import { formatBRL, formatDate } from "@/lib/format";
 import { updateReservation } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
@@ -174,6 +180,9 @@ export async function sendReservationConfirmationEmail(input: {
   if (!isResendConfigured()) {
     return { sent: false, skipped: "RESEND_API_KEY ausente" };
   }
+  if (input.reservation.confirmationEmailSentAt) {
+    return { sent: false, skipped: "Confirmação já enviada" };
+  }
 
   const email = input.reservation.customerEmail?.trim();
   if (!email || !isValidEmail(email)) {
@@ -202,30 +211,41 @@ export async function sendReservationConfirmationEmail(input: {
     variant,
   };
 
+  const result = await sendEmailWithRetry(
+    client,
+    {
+      from: getResendFrom(),
+      to: [email],
+      subject: `Reserva confirmada — ${dateLabel} às ${input.reservation.startTime}`,
+      html: buildHtml(payload),
+      text: buildText(payload),
+    },
+    `reservation-confirmation/${input.reservation.id}`,
+  );
+
+  const previous = input.reservation.failedEmail;
+  const retrying = previous?.kind === "confirmation" ? previous : null;
   try {
-    const { data, error } = await client.emails.send(
-      {
-        from: getResendFrom(),
-        to: [email],
-        subject: `Reserva confirmada — ${dateLabel} às ${input.reservation.startTime}`,
-        html: buildHtml(payload),
-        text: buildText(payload),
-      },
-      { idempotencyKey: `reservation-confirmation/${input.reservation.id}` },
-    );
-
-    if (error) {
-      console.error("[email] confirmação reserva falhou", error.message);
-      return { sent: false, error: error.message };
+    if (result.error) {
+      console.error("[email] confirmação reserva falhou", result.error);
+      await updateReservation(input.reservation.id, {
+        failedEmail: {
+          kind: "confirmation",
+          failedAt: retrying?.failedAt ?? new Date().toISOString(),
+          attempts: (retrying?.attempts ?? 0) + 1,
+          variant,
+          paidUsd: input.paidUsd,
+        },
+      });
+      return { sent: false, error: result.error };
     }
-
     await updateReservation(input.reservation.id, {
       confirmationEmailSentAt: new Date().toISOString(),
+      failedEmail: null,
     });
-    return { sent: true, id: data?.id };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("[email] confirmação reserva falhou", message);
-    return { sent: false, error: message };
+    console.error("[email] não salvou o status do e-mail de confirmação", error);
+    if (result.error) return { sent: false, error: result.error };
   }
+  return { sent: true, id: result.id };
 }

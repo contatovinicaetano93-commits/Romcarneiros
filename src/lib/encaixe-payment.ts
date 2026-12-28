@@ -152,6 +152,7 @@ async function holdSlot(input: {
   serviceIds: string[];
   reservationId: string;
   preferredByService: Record<string, string>;
+  customerName: string;
   customerPhone: string;
 }): Promise<
   | { ok: true; assignments: NonNullable<Reservation["assignments"]> }
@@ -168,6 +169,7 @@ async function holdSlot(input: {
   });
   if (!slotCheck.ok) return { ok: false, error: slotCheck.error, status: 409 };
   const customerCheck = assertCustomerAvailable({
+    name: input.customerName,
     phone: input.customerPhone,
     date: input.date,
     startTime: input.startTime,

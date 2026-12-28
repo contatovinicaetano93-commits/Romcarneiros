@@ -1,17 +1,12 @@
 import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
-import { isValidEmail } from "@/lib/email/resend";
-import { listReservations } from "@/lib/store";
+import { listReservations, updateReservation } from "@/lib/store";
 
+/** A chave de idempotência do Resend vale 24h; depois disso reenviar poderia duplicar. */
 const RETRY_WINDOW_MS = 20 * 60 * 60 * 1000;
+const MAX_ATTEMPTS = 8;
 
-function withinRetryWindow(createdAt: string, nowMs: number): boolean {
-  const created = Date.parse(createdAt);
-  if (!Number.isFinite(created)) return false;
-  return nowMs - created <= RETRY_WINDOW_MS;
-}
-
-/** Reenvia confirmações e avisos de pagamento que falharam nas últimas horas. */
+/** Reenvia apenas os e-mails que ficaram marcados como falha. */
 export async function retryFailedReservationEmails(nowMs = Date.now()): Promise<{
   confirmations: number;
   unpaid: number;
@@ -20,30 +15,45 @@ export async function retryFailedReservationEmails(nowMs = Date.now()): Promise<
   let unpaid = 0;
 
   for (const reservation of listReservations()) {
-    const email = reservation.customerEmail?.trim() ?? "";
-    if (!email || !isValidEmail(email)) continue;
-    if (!withinRetryWindow(reservation.createdAt, nowMs)) continue;
+    const failed = reservation.failedEmail;
+    if (!failed) continue;
 
-    if (
-      (reservation.status === "confirmed" || reservation.status === "completed") &&
-      !reservation.confirmationEmailSentAt
-    ) {
-      const result = await sendReservationConfirmationEmail({
-        reservation,
-        depositCents: reservation.depositCents,
-        variant: reservation.depositCents > 0 ? "deposit" : "pay_on_day",
-      });
-      if (result.sent) confirmations += 1;
+    const age = nowMs - Date.parse(failed.failedAt);
+    if (!Number.isFinite(age) || age > RETRY_WINDOW_MS || failed.attempts >= MAX_ATTEMPTS) {
+      await updateReservation(reservation.id, { failedEmail: null });
       continue;
     }
 
-    if (
-      reservation.status === "cancelled" &&
-      !reservation.unpaidEmailSentAt &&
-      !reservation.notes?.includes("Cancelada no painel")
-    ) {
-      const result = await sendPaymentNotCompletedEmail({ reservation });
-      if (result.sent) unpaid += 1;
+    switch (failed.kind) {
+      case "confirmation": {
+        if (reservation.status !== "confirmed" && reservation.status !== "completed") {
+          await updateReservation(reservation.id, { failedEmail: null });
+          break;
+        }
+        const result = await sendReservationConfirmationEmail({
+          reservation,
+          depositCents: reservation.depositCents,
+          variant: failed.variant,
+          paidUsd: failed.paidUsd,
+        });
+        if (result.sent) confirmations += 1;
+        else if (result.skipped) await updateReservation(reservation.id, { failedEmail: null });
+        break;
+      }
+      case "unpaid": {
+        if (reservation.status !== "cancelled" || reservation.notes?.includes("Cancelada no painel")) {
+          await updateReservation(reservation.id, { failedEmail: null });
+          break;
+        }
+        const result = await sendPaymentNotCompletedEmail({ reservation });
+        if (result.sent) unpaid += 1;
+        else if (result.skipped) await updateReservation(reservation.id, { failedEmail: null });
+        break;
+      }
+      default: {
+        const _never: never = failed.kind;
+        void _never;
+      }
     }
   }
 

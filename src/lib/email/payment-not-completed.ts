@@ -1,6 +1,12 @@
 import { getServiceById } from "@/lib/catalog";
 import { OPERATION } from "@/lib/constants";
-import { getResendClient, getResendFrom, isResendConfigured, isValidEmail } from "@/lib/email/resend";
+import {
+  getResendClient,
+  getResendFrom,
+  isResendConfigured,
+  isValidEmail,
+  sendEmailWithRetry,
+} from "@/lib/email/resend";
 import { formatBRL, formatDate } from "@/lib/format";
 import { updateReservation } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
@@ -115,7 +121,8 @@ export async function sendPaymentNotCompletedEmail(input: {
     `${OPERATION.unitName} · ${OPERATION.city}`,
   ].join("\n");
 
-  const { data, error } = await client.emails.send(
+  const result = await sendEmailWithRetry(
+    client,
     {
       from: getResendFrom(),
       to: [email],
@@ -123,16 +130,30 @@ export async function sendPaymentNotCompletedEmail(input: {
       html,
       text,
     },
-    { idempotencyKey: `payment-not-completed/${input.reservation.id}` },
+    `payment-not-completed/${input.reservation.id}`,
   );
 
-  if (error) {
-    console.error("[email] pagamento não realizado falhou", error.message);
-    return { sent: false, error: error.message };
+  const previous = input.reservation.failedEmail;
+  const retrying = previous?.kind === "unpaid" ? previous : null;
+  try {
+    if (result.error) {
+      console.error("[email] pagamento não realizado falhou", result.error);
+      await updateReservation(input.reservation.id, {
+        failedEmail: {
+          kind: "unpaid",
+          failedAt: retrying?.failedAt ?? new Date().toISOString(),
+          attempts: (retrying?.attempts ?? 0) + 1,
+        },
+      });
+      return { sent: false, error: result.error };
+    }
+    await updateReservation(input.reservation.id, {
+      unpaidEmailSentAt: new Date().toISOString(),
+      failedEmail: null,
+    });
+  } catch (error) {
+    console.error("[email] não salvou o status do aviso de pagamento", error);
+    if (result.error) return { sent: false, error: result.error };
   }
-
-  await updateReservation(input.reservation.id, {
-    unpaidEmailSentAt: new Date().toISOString(),
-  });
-  return { sent: true, id: data?.id };
+  return { sent: true, id: result.id };
 }

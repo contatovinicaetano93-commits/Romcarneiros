@@ -99,7 +99,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: slotCheck.error }, { status: 409 });
   }
   const customerCheck = assertCustomerAvailable({
-    phone: body.customerPhone ?? "",
+    name: body.customerName,
+    phone: body.customerPhone,
     date: body.date,
     startTime,
     serviceIds: body.serviceIds,
@@ -149,6 +150,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
   }
   const customerRecheck = assertCustomerAvailable({
+    name: customerName,
     phone: customerPhone,
     date: bookingDate,
     startTime,

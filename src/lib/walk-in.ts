@@ -178,6 +178,7 @@ async function createWalkInReservationLocked(
     return { ok: false, error: slotCheck.error };
   }
   const customerCheck = assertCustomerAvailable({
+    name: input.customerName,
     phone: input.customerPhone,
     date,
     startTime,
@@ -237,6 +238,7 @@ async function createWalkInReservationLocked(
     return { ok: false, error: slotRecheck.error };
   }
   const customerRecheck = assertCustomerAvailable({
+    name: input.customerName,
     phone: input.customerPhone,
     date,
     startTime,

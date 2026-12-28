@@ -1,3 +1,4 @@
+import { phoneKey } from "@/lib/customer-identity";
 import { ensureSchema, getSql, hasDatabaseUrl } from "@/lib/db";
 import { ledgerDeleteBlockedReason } from "@/lib/ledger-delete";
 import type { LedgerEntry, PaymentStatus, Reservation, ReservationStatus } from "@/lib/types";
@@ -233,13 +234,29 @@ export async function updateReservation(
       | "assignments"
       | "confirmationEmailSentAt"
       | "unpaidEmailSentAt"
+      | "failedEmail"
     >
   >,
 ): Promise<Reservation | undefined> {
   const current = memory().reservations.find((r) => r.id === id);
   if (!current) return undefined;
   Object.assign(current, patch);
-  await upsertReservationRow(current);
+
+  const sql = getSql();
+  if (!sql) return current;
+  await ensureSchema();
+  // Grava só os campos alterados para uma requisição não desfazer o que outra acabou de salvar.
+  const rows = await sql`
+    UPDATE reservations
+    SET payload = (payload::jsonb || ${JSON.stringify(patch)}::jsonb)::text
+    WHERE id = ${id}
+    RETURNING payload
+  `;
+  if (rows.length === 0) {
+    await upsertReservationRow(current);
+    return current;
+  }
+  Object.assign(current, parseJsonPayload<Reservation>(rows[0].payload));
   return current;
 }
 
@@ -269,9 +286,71 @@ export function listLedgerEntries(): LedgerEntry[] {
   return [...memory().ledger].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+async function addRestanteEntry(entry: LedgerEntry): Promise<LedgerEntry> {
+  const store = memory();
+  const existing = store.ledger.find(
+    (item) => item.kind === "restante" && item.reservationId === entry.reservationId,
+  );
+  if (existing) return existing;
+
+  const sql = getSql();
+  if (sql) {
+    await ensureSchema();
+    const inserted = await sql`
+      INSERT INTO ledger_entries (id, payload)
+      VALUES (${entry.id}, ${JSON.stringify(entry)})
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    `;
+    if (inserted.length === 0) {
+      const rows = await sql`
+        SELECT payload FROM ledger_entries
+        WHERE payload::jsonb ->> 'kind' = 'restante'
+          AND payload::jsonb ->> 'reservationId' = ${entry.reservationId}
+        LIMIT 1
+      `;
+      if (rows.length === 0) throw new Error("Lançamento do restante não encontrado");
+      const saved = parseJsonPayload<LedgerEntry>(rows[0].payload);
+      const local = store.ledger.find((item) => item.id === saved.id);
+      if (local) return local;
+      store.ledger.unshift(saved);
+      return saved;
+    }
+  }
+  store.ledger.unshift(entry);
+  return entry;
+}
+
 export async function addLedgerEntry(entry: LedgerEntry): Promise<LedgerEntry> {
+  if (entry.kind === "restante") return addRestanteEntry(entry);
   memory().ledger.unshift(entry);
   await upsertLedgerRow(entry);
+  return entry;
+}
+
+/** Marca o lançamento como pago só se ele ainda não estiver pago no banco. */
+export async function markLedgerPaidOnce(
+  id: string,
+  extras: { paidAt: string; nsu: string | null; channel: LedgerEntry["channel"]; amountCents: number },
+): Promise<LedgerEntry | undefined> {
+  const entry = memory().ledger.find((e) => e.id === id);
+  if (!entry) return undefined;
+  const patch = { status: "paid" as const, ...extras };
+  const sql = getSql();
+  if (sql) {
+    await ensureSchema();
+    const rows = await sql`
+      UPDATE ledger_entries
+      SET payload = (payload::jsonb || ${JSON.stringify(patch)}::jsonb)::text
+      WHERE id = ${id} AND (payload::jsonb ->> 'status') <> 'paid'
+      RETURNING payload
+    `;
+    if (rows.length === 0) return undefined;
+    Object.assign(entry, parseJsonPayload<LedgerEntry>(rows[0].payload));
+    return entry;
+  }
+  if (entry.status === "paid") return undefined;
+  Object.assign(entry, patch);
   return entry;
 }
 
@@ -388,9 +467,9 @@ export async function setServicePriceOverride(
 }
 
 export function listReservationsByPhone(phone: string): Reservation[] {
-  const key = phone.trim();
+  const key = phoneKey(phone);
   return listReservations()
-    .filter((reservation) => reservation.customerPhone.trim() === key)
+    .filter((reservation) => phoneKey(reservation.customerPhone) === key)
     .sort((a, b) => {
       const byDate = b.date.localeCompare(a.date);
       if (byDate !== 0) return byDate;
@@ -410,7 +489,7 @@ export function listCustomersFromReservations(): Array<{
   >();
 
   for (const reservation of listReservations()) {
-    const key = reservation.customerPhone.trim();
+    const key = phoneKey(reservation.customerPhone);
     const current = byPhone.get(key);
     if (!current) {
       byPhone.set(key, {

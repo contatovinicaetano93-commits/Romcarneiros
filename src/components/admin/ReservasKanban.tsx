@@ -9,6 +9,7 @@ import { formatBRL, formatDate } from "@/lib/format";
 import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
 import type { Reservation } from "@/lib/types";
+import { clientWhatsappUrl } from "@/lib/whatsapp";
 
 export type ReservasKanbanItem = {
   reservation: Reservation;
@@ -101,6 +102,7 @@ export function ReservasKanban({ items }: { items: ReservasKanbanItem[] }) {
 
 function KanbanCard({ item }: { item: ReservasKanbanItem }) {
   const { reservation, detail, settleCents } = item;
+  const whatsappUrl = clientWhatsappUrl(reservation.customerPhone);
   const canSettle =
     settleCents != null &&
     settleCents > 0 &&
@@ -130,14 +132,16 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
       </p>
       <p className="mt-1 text-xs text-ink/50">Restante: {detail.money.remainingLabel}</p>
       <div className="mt-2 flex flex-wrap gap-3">
-        <a
-          href={`https://wa.me/55${reservation.customerPhone.replace(/\D/g, "").replace(/^55/, "")}`}
-          className="inline-flex text-xs font-medium text-olive"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Chamar no WhatsApp
-        </a>
+        {whatsappUrl ? (
+          <a
+            href={whatsappUrl}
+            className="inline-flex text-xs font-medium text-olive"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Chamar no WhatsApp
+          </a>
+        ) : null}
         <Link
           href={`/admin/agenda?dia=${reservation.date}`}
           className="inline-flex text-xs font-medium text-olive"

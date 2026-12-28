@@ -51,6 +51,16 @@ export type Reservation = {
   confirmationEmailSentAt?: string;
   /** Quando o e-mail de pagamento não realizado foi aceito pelo envio. */
   unpaidEmailSentAt?: string;
+  /** E-mail que falhou no envio e aguarda nova tentativa do cron. */
+  failedEmail?: FailedReservationEmail | null;
+};
+
+export type FailedReservationEmail = {
+  kind: "confirmation" | "unpaid";
+  failedAt: string;
+  attempts: number;
+  variant?: "deposit" | "pay_on_day" | "paid_in_full";
+  paidUsd?: string;
 };
 
 /** Tipo do lançamento no Caixa — sinal online ou restante no local. */

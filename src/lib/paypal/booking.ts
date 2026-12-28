@@ -88,6 +88,7 @@ export async function createInternationalPayPalOrder(
   });
   if (!slot.ok) return { ok: false, status: 409, error: slot.error };
   const customerSlot = assertCustomerAvailable({
+    name: customerName,
     phone: customerPhone,
     date: input.date,
     startTime,
@@ -124,6 +125,7 @@ export async function createInternationalPayPalOrder(
   });
   if (!recheck.ok) return { ok: false, status: 409, error: recheck.error };
   const customerRecheck = assertCustomerAvailable({
+    name: customerName,
     phone: customerPhone,
     date: input.date,
     startTime,
