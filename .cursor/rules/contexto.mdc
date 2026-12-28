@@ -1,0 +1,6 @@
+---
+description: Mantém o histórico e o contexto do projeto atualizados
+alwaysApply: true
+---
+
+Toda vez que fizer uma alteração no projeto, atualize o docs/HISTORICO.md com uma nova entrada e ajuste o AGENTS.md se algo de stack, estrutura, backlog ou decisões mudar. Nunca escreva senhas, tokens ou chaves nesses arquivos.
