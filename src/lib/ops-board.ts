@@ -22,6 +22,8 @@ export type OpsBoardCard = {
   customerPhone: string;
   startTime: string;
   endTime: string;
+  reservationStartTime: string;
+  serviceCount: number;
   services: string;
   status: ReservationStatus;
   remainingLabel: string;
@@ -124,6 +126,8 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
             customerPhone: reservation.customerPhone,
             startTime: assignment.startTime,
             endTime: assignment.endTime,
+            reservationStartTime: reservation.startTime,
+            serviceCount: assignments.length,
             services: serviceName,
             status: reservation.status,
             remainingLabel: detail.money.remainingLabel,

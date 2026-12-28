@@ -1,15 +1,18 @@
 import { ClientsRestanteSearch } from "@/components/admin/ClientsRestanteSearch";
 import { CustomersDirectory } from "@/components/admin/CustomersDirectory";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { RescheduleFlash } from "@/components/admin/RescheduleFlash";
 import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm";
 import { formatBRL, formatDate } from "@/lib/format";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { listPricedServices } from "@/lib/pricing";
+import { rescheduleSlotsById } from "@/lib/reschedule-reservation";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   ensureStoreReady,
   getReservation,
   listCustomersFromReservations,
+  listReservations,
   listPendingRestante,
   listReservationsByPhone,
 } from "@/lib/store";
@@ -124,13 +127,18 @@ export default async function ClientesPage({
         </p>
       ) : null}
 
+      <RescheduleFlash params={params} />
+
       <WalkInReservationForm
         services={services}
         defaultDate={today}
         nextPath="/admin/clientes"
       />
       <ClientsRestanteSearch items={pendingRestante} />
-      <CustomersDirectory customers={customers} />
+      <CustomersDirectory
+        customers={customers}
+        rescheduleSlots={rescheduleSlotsById(listReservations())}
+      />
     </div>
   );
 }

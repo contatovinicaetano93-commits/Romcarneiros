@@ -10,6 +10,7 @@ import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
 import { changeReservationProfessional } from "@/lib/change-professional";
+import { rescheduleReservation } from "@/lib/reschedule-reservation";
 import { proveItauDepositPaid } from "@/lib/payments/itau/client";
 import { confirmReservationAfterPaidDeposit, ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { settleRestanteManually } from "@/lib/payments/settle";
@@ -548,5 +549,35 @@ export async function changeReservationProfessionalAction(formData: FormData) {
   revalidatePath("/admin/profissionais");
   redirect(
     `${next}${join}troca=ok&cliente=${encodeURIComponent(result.customerName)}&profissional=${encodeURIComponent(result.professionalName)}`,
+  );
+}
+
+export async function rescheduleReservationAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const startTime = String(formData.get("startTime") ?? "").trim();
+  const nextRaw = String(formData.get("next") ?? "/admin/reservas").trim();
+  const next =
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw : "/admin/reservas";
+
+  const result = await rescheduleReservation({ reservationId, startTime });
+
+  const join = next.includes("?") ? "&" : "?";
+  if (!result.ok) {
+    redirect(`${next}${join}horario=erro&msg=${encodeURIComponent(result.error)}`);
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/agenda");
+  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/caixa");
+  revalidatePath("/admin/imprimir");
+  revalidatePath("/admin/profissionais");
+  redirect(
+    `${next}${join}horario=ok&cliente=${encodeURIComponent(result.customerName)}&novo=${encodeURIComponent(result.startTime)}`,
   );
 }

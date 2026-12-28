@@ -5,6 +5,7 @@ import { CancelReservationButton } from "@/components/admin/CancelReservationBut
 import { ChangeProfessionalForm } from "@/components/admin/ChangeProfessionalForm";
 import { professionalChoicesForDetail } from "@/lib/professional-choices";
 import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
+import { RescheduleReservationForm } from "@/components/admin/RescheduleReservationForm";
 import { ReservationExpandable } from "@/components/admin/ReservationExpandable";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
@@ -17,6 +18,7 @@ type CustomerExpandableProps = {
   reservationsCount: number;
   lastDate: string;
   reservations: ReservationDetailModel[];
+  rescheduleSlots: Record<string, string[]>;
 };
 
 function amountBrlFromCents(cents: number): string {
@@ -52,6 +54,7 @@ export function CustomerExpandable({
   reservationsCount,
   lastDate,
   reservations,
+  rescheduleSlots,
 }: CustomerExpandableProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -94,6 +97,7 @@ export function CustomerExpandable({
               const settleCents = detail.money.remainingCents;
               const settle = canSettleRestante(detail) && settleCents != null;
               const canCancel = canCancelReservation(detail.status);
+              const slots = rescheduleSlots[detail.id];
 
               return (
                 <ReservationExpandable
@@ -119,6 +123,16 @@ export function CustomerExpandable({
                         <p className="text-sm text-ink/45">Quitado</p>
                       ) : detail.status === "cancelled" ? (
                         <p className="text-sm text-ink/45">Reserva cancelada</p>
+                      ) : null}
+                      {slots ? (
+                        <RescheduleReservationForm
+                          key={`${detail.id}-${detail.startTime}`}
+                          reservationId={detail.id}
+                          currentStartTime={detail.startTime}
+                          slots={slots}
+                          nextPath="/admin/clientes"
+                          movesWholeReservation={detail.windows.length > 1}
+                        />
                       ) : null}
                       {detail.status !== "cancelled" && detail.status !== "no_show" ? (
                         <ChangeProfessionalForm
