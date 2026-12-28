@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ADMIN_NAV } from "@/lib/admin-view";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ADMIN_NAV, adminNavHref } from "@/lib/admin-view";
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/admin") {
@@ -13,6 +13,7 @@ function isActivePath(pathname: string, href: string) {
 
 export function AdminNavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const day = useSearchParams().get("dia");
 
   return (
     <nav className="flex flex-col gap-1" aria-label="Navegação do painel">
@@ -21,7 +22,7 @@ export function AdminNavLinks({ onNavigate }: { onNavigate?: () => void }) {
         return (
           <Link
             key={item.href}
-            href={item.href}
+            href={adminNavHref(item.href, day)}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={`rounded-lg px-3 py-2.5 text-sm transition ${

@@ -1,6 +1,12 @@
 import { getServiceById } from "@/lib/catalog";
 import { OPERATION } from "@/lib/constants";
-import { getResendClient, getResendFrom, isResendConfigured, isValidEmail } from "@/lib/email/resend";
+import {
+  getResendClient,
+  getResendFrom,
+  isResendConfigured,
+  isValidEmail,
+  sendEmailWithRetry,
+} from "@/lib/email/resend";
 import { formatDate } from "@/lib/format";
 import type { Reservation } from "@/lib/types";
 
@@ -91,27 +97,20 @@ export async function sendReservationReminderEmail(input: {
     OPERATION.lateToleranceNote,
   ].join("\n");
 
-  try {
-    const { data, error } = await client.emails.send(
-      {
-        from: getResendFrom(),
-        to: [email],
-        subject,
-        html,
-        text,
-      },
-      { idempotencyKey: `reservation-reminder/${input.reservation.id}` },
-    );
-
-    if (error) {
-      console.error("[email] lembrete reserva falhou", error.message);
-      return { sent: false, error: error.message };
-    }
-
-    return { sent: true, id: data?.id };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("[email] lembrete reserva falhou", message);
-    return { sent: false, error: message };
+  const { id, error } = await sendEmailWithRetry(
+    client,
+    {
+      from: getResendFrom(),
+      to: [email],
+      subject,
+      html,
+      text,
+    },
+    `reservation-reminder/${input.reservation.id}`,
+  );
+  if (error) {
+    console.error("[email] lembrete reserva falhou", error);
+    return { sent: false, error };
   }
+  return { sent: true, id };
 }

@@ -48,7 +48,7 @@ export async function GET(_request: Request, context: RouteContext) {
     bankCheck = proof.state;
     if (proof.state === "short") {
       paidCents = proof.cob.amountCents;
-      void alertDepositAmountShort(reservation, paidCents);
+      await alertDepositAmountShort(reservation, paidCents);
     }
     if (proof.state === "paid") {
       const cob = proof.cob;

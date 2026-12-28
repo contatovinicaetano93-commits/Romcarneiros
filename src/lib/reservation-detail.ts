@@ -3,6 +3,7 @@ import { formatBRL } from "@/lib/format";
 import { FALLBACK_CHAIR_ID, getProfessional } from "@/lib/professionals";
 import {
   expandReservationServiceWindows,
+  parseTimeToMinutes,
   reservationEndTime,
   resolveReservationAssignments,
   sumServicesDurationMinutes,
@@ -164,9 +165,19 @@ export function buildReservationDetail(
     customerEmail: reservation.customerEmail,
     date: reservation.date,
     startTime: reservation.startTime,
-    endTime: reservationEndTime(reservation.startTime, reservation.serviceIds),
+    endTime:
+      assignments.length > 0
+        ? assignments.reduce((latest, item) => (item.endTime > latest ? item.endTime : latest), "")
+        : reservationEndTime(reservation.startTime, reservation.serviceIds),
     status: reservation.status,
-    durationMinutes: sumServicesDurationMinutes(reservation.serviceIds),
+    durationMinutes:
+      assignments.length > 0
+        ? assignments.reduce((sum, item) => {
+            const start = parseTimeToMinutes(item.startTime);
+            const end = parseTimeToMinutes(item.endTime);
+            return start == null || end == null ? sum : sum + (end - start);
+          }, 0)
+        : sumServicesDurationMinutes(reservation.serviceIds),
     windows,
     money: buildReservationMoneyDetail(reservation),
     notes: reservation.notes,

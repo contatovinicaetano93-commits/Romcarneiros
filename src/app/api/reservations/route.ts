@@ -12,6 +12,7 @@ import {
   snapshotServicePricesCents,
   sumServicesTotalCents,
 } from "@/lib/pricing";
+import { assertCustomerAvailable } from "@/lib/customer-schedule";
 import { assertProfessionalPreferences, assertSlotAvailable } from "@/lib/scheduling";
 import {
   addLedgerEntry,
@@ -97,6 +98,17 @@ export async function POST(request: Request) {
   if (!slotCheck.ok) {
     return NextResponse.json({ error: slotCheck.error }, { status: 409 });
   }
+  const customerCheck = assertCustomerAvailable({
+    name: body.customerName,
+    phone: body.customerPhone,
+    date: body.date,
+    startTime,
+    serviceIds: body.serviceIds,
+    reservations: listReservations(),
+  });
+  if (!customerCheck.ok) {
+    return NextResponse.json({ error: customerCheck.error }, { status: 409 });
+  }
 
   // Nunca confiar em totalCents do cliente — só catálogo + overrides do admin.
   const totalCents = sumServicesTotalCents(body.serviceIds, body.date);
@@ -136,6 +148,17 @@ export async function POST(request: Request) {
   });
   if (!slotRecheck.ok) {
     return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
+  }
+  const customerRecheck = assertCustomerAvailable({
+    name: customerName,
+    phone: customerPhone,
+    date: bookingDate,
+    startTime,
+    serviceIds: bookingServices,
+    reservations: listReservations(),
+  });
+  if (!customerRecheck.ok) {
+    return NextResponse.json({ error: customerRecheck.error }, { status: 409 });
   }
 
   const reservation: Reservation = {

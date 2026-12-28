@@ -7,6 +7,7 @@ import { buildOpsDayBoard, operationDates } from "@/lib/ops-board";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { listPricedServices } from "@/lib/pricing";
 import { professionalIdsForService } from "@/lib/professionals";
+import { listCustomerScheduleClashes } from "@/lib/customer-schedule";
 import { ensureStoreReady, listReservations } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function AdminAgendaPage({
 
   const reservations = listReservations();
   const board = buildOpsDayBoard(date, reservations);
+  const customerClashes = listCustomerScheduleClashes(reservations, date);
   const dates = operationDates().map((iso) => ({ iso, label: formatDate(iso) }));
   const multiplier = priceMultiplierForDate(date);
   const services = listPricedServices({ activeOnly: true }).map((service) => ({
@@ -87,6 +89,19 @@ export default async function AdminAgendaPage({
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-ink">
           Em 31/12 os serviços têm acréscimo de 20%. O encaixe já mostra o valor com esse acréscimo.
         </p>
+      ) : null}
+
+      {customerClashes.length > 0 ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-ink">
+          <p className="font-medium">Mesma cliente em dois horários sobrepostos:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {customerClashes.map((clash, index) => (
+              <li key={`${clash.customerName}-${clash.detail}-${index}`}>
+                {clash.customerName}: {clash.detail}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
 
       {walkin === "ok" ? (

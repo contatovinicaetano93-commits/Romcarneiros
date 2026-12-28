@@ -191,7 +191,7 @@ export async function expireUnpaidDeposits(options?: {
     if (closed === "unknown") continue;
 
     expired.push(live.id);
-    void sendPaymentNotCompletedEmail({ reservation: live });
+    await sendPaymentNotCompletedEmail({ reservation: live });
   }
 
   if (options?.repairCancelled || options?.reservationId) {
@@ -267,7 +267,7 @@ async function closeCancelledPendingPix(reservationId?: string): Promise<{
 
     expired.push(current.id);
     if (!current.notes?.includes("Cancelada no painel")) {
-      void sendPaymentNotCompletedEmail({ reservation: current });
+      await sendPaymentNotCompletedEmail({ reservation: current });
     }
   }
 

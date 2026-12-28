@@ -1,11 +1,14 @@
 /** Link do WhatsApp da cliente, com DDI 55 se o número vier sem ele. */
-export function clientWhatsappUrl(phone: string, text: string): string | null {
+export function clientWhatsappUrl(phone: string, text?: string): string | null {
   const digits = phone.replace(/\D/g, "");
   if (digits.length < 10) return null;
   // 12–13 dígitos com 55 já trazem o DDI. 10–11 dígitos são DDD + número,
   // inclusive DDD 55, e ainda precisam do código do país.
-  const e164 = digits.length >= 12 && digits.startsWith("55") ? digits : `55${digits}`;
-  return `https://wa.me/${e164}?text=${encodeURIComponent(text)}`;
+  // Números escritos com + já trazem o DDI, inclusive os estrangeiros.
+  const hasCountryCode =
+    phone.trim().startsWith("+") || (digits.length >= 12 && digits.startsWith("55"));
+  const e164 = hasCountryCode ? digits : `55${digits}`;
+  return text ? `https://wa.me/${e164}?text=${encodeURIComponent(text)}` : `https://wa.me/${e164}`;
 }
 
 export function encaixePixWhatsappText(input: {

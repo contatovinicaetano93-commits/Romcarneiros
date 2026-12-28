@@ -4,7 +4,7 @@ import {
   addLedgerEntry,
   findPendingRestante,
   getReservation,
-  updateLedgerStatus,
+  markLedgerPaidOnce,
   updateReservation,
 } from "@/lib/store";
 import type { LedgerEntry, PaymentChannel } from "@/lib/types";
@@ -77,8 +77,16 @@ export async function settleRestanteManually(input: SettleRestanteInput): Promis
     });
   }
 
+  if (entry.status === "paid") {
+    if (reservation.status === "confirmed") {
+      await updateReservation(input.reservationId, { status: "completed" });
+      return { ok: true, entry };
+    }
+    return { ok: false, error: "O restante desta reserva já foi baixado." };
+  }
+
   const amountCents = input.amountCents ?? entry.amountCents;
-  const updated = await updateLedgerStatus(entry.id, "paid", {
+  const updated = await markLedgerPaidOnce(entry.id, {
     paidAt: new Date().toISOString(),
     nsu: input.nsu?.trim() || entry.nsu,
     channel,
@@ -86,7 +94,7 @@ export async function settleRestanteManually(input: SettleRestanteInput): Promis
   });
 
   if (!updated) {
-    return { ok: false, error: "Falha ao baixar o restante" };
+    return { ok: false, error: "O restante desta reserva já foi baixado." };
   }
 
   await updateReservation(input.reservationId, { status: "completed" });

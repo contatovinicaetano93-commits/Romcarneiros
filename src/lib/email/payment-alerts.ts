@@ -1,5 +1,11 @@
 import { OPERATION } from "@/lib/constants";
-import { getResendClient, getResendFrom, isResendConfigured, isValidEmail } from "@/lib/email/resend";
+import {
+  getResendClient,
+  getResendFrom,
+  isResendConfigured,
+  isValidEmail,
+  sendEmailWithRetry,
+} from "@/lib/email/resend";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { Reservation } from "@/lib/types";
 
@@ -20,16 +26,17 @@ async function sendMail(input: {
   if (!isResendConfigured() || !isValidEmail(input.to)) return;
   const client = getResendClient();
   if (!client) return;
-  const { error } = await client.emails.send(
+  const { error } = await sendEmailWithRetry(
+    client,
     {
       from: getResendFrom(),
       to: [input.to],
       subject: input.subject,
       text: input.text,
     },
-    { idempotencyKey: input.idempotencyKey },
+    input.idempotencyKey,
   );
-  if (error) console.error("[email] alerta de pagamento falhou", error.message);
+  if (error) console.error("[email] alerta de pagamento falhou", error);
 }
 
 function whenLabel(reservation: Reservation): string {

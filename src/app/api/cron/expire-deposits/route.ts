@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { retryFailedReservationEmails } from "@/lib/email/retry-notifications";
 import { ensureItauWebhookRegistered } from "@/lib/payments/itau/client";
 import {
   expireUnpaidDeposits,
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
   const recovered = await reconcileItauDeposits({ includeCancelled: true });
   const result = await expireUnpaidDeposits({ repairCancelled: true });
   const confirmed = [...new Set([...recovered.confirmed, ...result.confirmed])];
+  const retriedEmails = await retryFailedReservationEmails();
 
   return NextResponse.json(
     {
@@ -41,6 +43,7 @@ export async function GET(request: Request) {
       expired: result.expired,
       confirmedCount: confirmed.length,
       confirmed,
+      retriedEmails,
       webhook,
     },
     { headers: { "Cache-Control": "no-store" } },

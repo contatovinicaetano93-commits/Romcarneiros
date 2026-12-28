@@ -11,7 +11,7 @@ import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
 import { changeReservationProfessional } from "@/lib/change-professional";
 import { proveItauDepositPaid } from "@/lib/payments/itau/client";
-import { confirmReservationAfterPaidDeposit } from "@/lib/payments/reconcile";
+import { confirmReservationAfterPaidDeposit, ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { settleRestanteManually } from "@/lib/payments/settle";
 import { normalizePin, pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
 import {
@@ -321,7 +321,11 @@ export async function updateLedgerEntryAction(formData: FormData) {
         );
       }
     }
-    await confirmReservationAfterPaidDeposit(updated.reservationId, updated.amountCents);
+    const confirmed = await confirmReservationAfterPaidDeposit(updated.reservationId, updated.amountCents);
+    const reservation = getReservation(updated.reservationId);
+    if (confirmed && reservation?.status === "confirmed" && reservation.totalCents != null) {
+      await ensureRestanteEntry(reservation.id, reservation.totalCents, updated.amountCents);
+    }
   }
 
   if (updated.kind === "restante" && status === "paid" && updated.reservationId) {

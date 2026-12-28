@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ADMIN_NAV } from "@/lib/admin-view";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ADMIN_NAV, adminNavHref } from "@/lib/admin-view";
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/admin") {
@@ -13,6 +13,7 @@ function isActivePath(pathname: string, href: string) {
 
 export function AdminMobileBottomNav() {
   const pathname = usePathname();
+  const day = useSearchParams().get("dia");
 
   if (pathname === "/admin/login") {
     return null;
@@ -29,7 +30,7 @@ export function AdminMobileBottomNav() {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={adminNavHref(item.href, day)}
               aria-current={active ? "page" : undefined}
               className={`shrink-0 rounded-full px-3 py-2 text-xs font-medium transition ${
                 active

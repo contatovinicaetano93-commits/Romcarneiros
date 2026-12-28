@@ -1,3 +1,4 @@
+import { withBookingDateLock } from "@/lib/booking-lock";
 import { getServiceById } from "@/lib/catalog";
 import { FALLBACK_CHAIR_ID, getProfessional, professionalIdsForService } from "@/lib/professionals";
 import {
@@ -57,11 +58,31 @@ function assignmentsFor(reservation: Reservation): ServiceAssignment[] {
  * O novo profissional precisa estar livre naquele horário.
  * Sobreposição já gravada continua visível; esta troca não cria outra.
  */
-export async function changeReservationProfessional(input: {
+type ChangeProfessionalInput = {
   reservationId: string;
   serviceId: string;
   professionalId: string;
-}): Promise<ChangeProfessionalResult> {
+};
+
+export async function changeReservationProfessional(
+  input: ChangeProfessionalInput,
+): Promise<ChangeProfessionalResult> {
+  await ensureStoreReady();
+  const current = getReservation(input.reservationId.trim());
+  if (!current) return { ok: false, error: "Reserva não encontrada." };
+  try {
+    return await withBookingDateLock(current.date, () => changeReservationProfessionalLocked(input));
+  } catch (error) {
+    if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
+      return { ok: false, error: "Este horário está sendo reservado agora. Tente de novo em instantes." };
+    }
+    throw error;
+  }
+}
+
+async function changeReservationProfessionalLocked(
+  input: ChangeProfessionalInput,
+): Promise<ChangeProfessionalResult> {
   await ensureStoreReady();
 
   const reservation = getReservation(input.reservationId.trim());

@@ -10,6 +10,7 @@ import {
   snapshotServicePricesCents,
   sumServicesTotalCents,
 } from "@/lib/pricing";
+import { assertCustomerAvailable } from "@/lib/customer-schedule";
 import {
   assertProfessionalPreferences,
   assertSlotAvailable,
@@ -176,6 +177,17 @@ async function createWalkInReservationLocked(
   if (!slotCheck.ok) {
     return { ok: false, error: slotCheck.error };
   }
+  const customerCheck = assertCustomerAvailable({
+    name: input.customerName,
+    phone: input.customerPhone,
+    date,
+    startTime,
+    serviceIds,
+    reservations: listReservations(),
+  });
+  if (!customerCheck.ok) {
+    return { ok: false, error: customerCheck.error };
+  }
 
   const hasIntegralOverride =
     paymentMode === "integral" &&
@@ -224,6 +236,17 @@ async function createWalkInReservationLocked(
   });
   if (!slotRecheck.ok) {
     return { ok: false, error: slotRecheck.error };
+  }
+  const customerRecheck = assertCustomerAvailable({
+    name: input.customerName,
+    phone: input.customerPhone,
+    date,
+    startTime,
+    serviceIds,
+    reservations: listReservations(),
+  });
+  if (!customerRecheck.ok) {
+    return { ok: false, error: customerRecheck.error };
   }
   reservation.assignments = slotRecheck.assignments;
 

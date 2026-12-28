@@ -80,6 +80,41 @@ export async function ensureSchema(): Promise<void> {
         ALTER TABLE international_payments
         ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PENDING'
       `;
+      // Restante duplicado por confirmações simultâneas: guarda cópia e mantém um só por reserva.
+      await sql`
+        CREATE TABLE IF NOT EXISTS ledger_duplicates_archive (
+          id TEXT PRIMARY KEY,
+          payload TEXT NOT NULL,
+          archived_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
+      await sql`
+        WITH ranked AS (
+          SELECT id,
+            ROW_NUMBER() OVER (
+              PARTITION BY payload::jsonb ->> 'reservationId'
+              ORDER BY
+                CASE payload::jsonb ->> 'status' WHEN 'paid' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+                payload::jsonb ->> 'createdAt',
+                id
+            ) AS position
+          FROM ledger_entries
+          WHERE payload::jsonb ->> 'kind' = 'restante'
+        ),
+        removed AS (
+          DELETE FROM ledger_entries
+          WHERE id IN (SELECT id FROM ranked WHERE position > 1)
+          RETURNING id, payload
+        )
+        INSERT INTO ledger_duplicates_archive (id, payload)
+        SELECT id, payload FROM removed
+        ON CONFLICT (id) DO NOTHING
+      `;
+      await sql`
+        CREATE UNIQUE INDEX IF NOT EXISTS ledger_one_restante_per_reservation
+        ON ledger_entries ((payload::jsonb ->> 'reservationId'))
+        WHERE (payload::jsonb ->> 'kind') = 'restante'
+      `;
       await sql`
         CREATE TABLE IF NOT EXISTS booking_locks (
           date TEXT PRIMARY KEY,
