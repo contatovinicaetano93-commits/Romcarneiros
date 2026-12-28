@@ -4,6 +4,7 @@ import { ChangeProfessionalForm } from "@/components/admin/ChangeProfessionalFor
 import { professionalChoicesForDetail } from "@/lib/professional-choices";
 import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
 import { EncaixeChargeButton } from "@/components/admin/EncaixeChargeButton";
+import { RescheduleReservationForm } from "@/components/admin/RescheduleReservationForm";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
@@ -16,6 +17,7 @@ export type ReservasKanbanItem = {
   detail: ReservationDetailModel;
   settleCents: number | null;
   canChargeDeposit: boolean;
+  rescheduleSlots?: string[];
 };
 
 const COLUMNS: Array<{
@@ -167,6 +169,16 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
         ) : null}
         {reservation.status === "confirmed" && settleCents === 0 ? (
           <CompletePrepaidButton reservationId={reservation.id} nextPath="/admin/reservas" />
+        ) : null}
+        {item.rescheduleSlots ? (
+          <RescheduleReservationForm
+            key={`${reservation.id}-${reservation.startTime}`}
+            reservationId={reservation.id}
+            currentStartTime={reservation.startTime}
+            slots={item.rescheduleSlots}
+            nextPath="/admin/reservas"
+            movesWholeReservation={reservation.serviceIds.length > 1}
+          />
         ) : null}
         {reservation.status !== "cancelled" && reservation.status !== "no_show" ? (
           <ChangeProfessionalForm

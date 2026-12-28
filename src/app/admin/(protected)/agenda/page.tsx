@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { OpsKanbanBoard } from "@/components/admin/OpsKanbanBoard";
 import { PageHeader } from "@/components/admin/PageHeader";
+import { RescheduleFlash } from "@/components/admin/RescheduleFlash";
+import { rescheduleSlotsById } from "@/lib/reschedule-reservation";
 import { OPERATION, isOperationOpenDate, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
 import { buildOpsDayBoard, operationDates } from "@/lib/ops-board";
@@ -147,8 +149,11 @@ export default async function AdminAgendaPage({
         </p>
       ) : null}
 
+      <RescheduleFlash params={params} />
+
       <OpsKanbanBoard
         board={board}
+        rescheduleSlots={rescheduleSlotsById(reservations, date)}
         dates={dates}
         services={services}
         nextPath={`/admin/agenda?dia=${date}`}

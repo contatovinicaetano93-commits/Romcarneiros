@@ -14,6 +14,7 @@ export type CustomerDirectoryEntry = {
 
 type CustomersDirectoryProps = {
   customers: CustomerDirectoryEntry[];
+  rescheduleSlots: Record<string, string[]>;
 };
 
 function normalizeQuery(value: string): string {
@@ -27,7 +28,7 @@ function normalizeQuery(value: string): string {
 /**
  * Lista de clientes em ordem alfabética, com busca por nome ou telefone.
  */
-export function CustomersDirectory({ customers }: CustomersDirectoryProps) {
+export function CustomersDirectory({ customers, rescheduleSlots }: CustomersDirectoryProps) {
   const [query, setQuery] = useState("");
 
   const sorted = useMemo(() => {
@@ -82,6 +83,7 @@ export function CustomersDirectory({ customers }: CustomersDirectoryProps) {
                 reservationsCount={customer.reservationsCount}
                 lastDate={customer.lastDate}
                 reservations={customer.reservations}
+                rescheduleSlots={rescheduleSlots}
               />
             </li>
           ))}

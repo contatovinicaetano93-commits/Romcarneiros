@@ -231,6 +231,7 @@ export async function updateReservation(
       | "depositExternalReference"
       | "depositPaymentUrl"
       | "notes"
+      | "startTime"
       | "assignments"
       | "confirmationEmailSentAt"
       | "unpaidEmailSentAt"

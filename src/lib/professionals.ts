@@ -50,6 +50,10 @@ const NAILS = [
   "svc_pe",
   "svc_esmaltacao-gel",
   "svc_blindagem",
+  "svc_remocao-gel",
+  "svc_conserto-unha",
+  "svc_remover-alongamento",
+  "svc_remover-esmalte-gel",
 ] as const;
 
 /** Finalizações de barbearia além de corte/barba. */
@@ -87,7 +91,7 @@ export const PROFESSIONALS: Professional[] = [
     name: "Lucas Sales",
     role: "hairstylist",
     roleLabel: "Hairstylist",
-    serviceIds: [...HAIR_CUT, ...HAIR_PENTEADO, ...HAIR_CORE],
+    serviceIds: [...HAIR_CUT, ...HAIR_PENTEADO, ...HAIR_CORE, "svc_manutencao-mega"],
     accessPin: "1103",
     notes: "Corte, penteados, manutenção de mega, escova, babyliss e finalizações",
     instagram: "lucassalescabelos",

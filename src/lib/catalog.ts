@@ -46,6 +46,14 @@ export const SERVICES: Service[] = [
   svc("penteado", "Penteado", "cabelo", "Penteado para evento, praia e fim de ano.", 75000, 75),
   svc("hidratacao", "Hidratação", "cabelo", "Reposição profunda pós-sol e sal.", 43000, 45),
   svc("corte", "Corte", "cabelo", "Corte sob medida para o clima da praia.", 65000, 45),
+  svc(
+    "manutencao-mega",
+    "Manutenção de Mega",
+    "cabelo",
+    "Manutenção do mega hair para manter volume e comprimento.",
+    90000,
+    60,
+  ),
 
   // Barbearia
   svc("corte-masculino", "Corte Masculino", "barbearia", "Corte masculino completo.", 50000, 40),
@@ -141,6 +149,24 @@ export const SERVICES: Service[] = [
     50,
   ),
   svc("blindagem", "Blindagem 300", "unhas", "Blindagem para proteção e resistência.", 46000, 50),
+  svc("remocao-gel", "Remoção em Gel", "unhas", "Remoção cuidadosa do gel.", 26000, 30),
+  svc("conserto-unha", "Conserto de Unha", "unhas", "Reparo de unha quebrada ou danificada.", 10000, 30),
+  svc(
+    "remover-alongamento",
+    "Remover Alongamento",
+    "unhas",
+    "Remoção do alongamento de unhas.",
+    26000,
+    30,
+  ),
+  svc(
+    "remover-esmalte-gel",
+    "Remover Esmalte em Gel",
+    "unhas",
+    "Remoção da esmaltação em gel.",
+    16000,
+    30,
+  ),
 ];
 
 export const SERVICE_CATEGORIES: {
