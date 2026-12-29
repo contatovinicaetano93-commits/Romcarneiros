@@ -48,7 +48,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 | `/reservar` | Formulário de reserva e pagamento do sinal por PIX. |
 | `/admin` | Visão geral do dia (`?dia=AAAA-MM-DD`) e indicadores da temporada. |
 | `/admin/agenda` | Agenda por profissional em colunas, só com atendimento pago ou encaixe de maquininha. Encaixe em horário livre (`?dia=AAAA-MM-DD`). |
-| `/admin/reservas` | Reservas em colunas por etapa: não pagou, pode atender, terminou, canceladas. |
+| `/admin/reservas` | Reservas em colunas por etapa: não pagou, pode atender, terminou, canceladas. Busca instantânea pelo nome. |
 | `/admin/clientes` | Entrada no balcão, busca de restante e fichas de clientes. |
 | `/admin/servicos` | Edição de preço e duração. |
 | `/admin/profissionais` | Equipe, agendas e acesso ao painel do profissional. |
