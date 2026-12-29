@@ -202,7 +202,7 @@ npm start          # serve o build
 - IDs seguem `svc_`, `pro_`, `res_` e `led_`.
 - Resultados esperados usam `{ ok: true, ... } | { ok: false, error }`.
 - `switch` sobre uniões termina com uma checagem `never`.
-- Toda página ou rota que lê dados chama `await ensureStoreReady()` no início. Pedidos simultâneos compartilham a mesma leitura; o pedido seguinte lê de novo. Gravações e envios de e-mail sempre levam `await`.
+- Toda página ou rota que lê dados chama `await ensureStoreReady()` no início. Cada pedido espera a própria leitura do banco, inclusive depois da trava de reserva. Gravações e envios de e-mail sempre levam `await`.
 - O layout de `/admin` não espera o Itaú. A conferência de pagamento roda depois, em `/api/admin/sync-payments`, e a tela só recarrega se alguma ficha mudou.
 - Toda Server Action administrativa confere `hasAdminSession()`.
 - Páginas do painel usam `dynamic = "force-dynamic"`. `params` e `searchParams` são Promises.
@@ -246,7 +246,7 @@ Desempenho do painel e do site para o pico de 31/12, na pull request da branch `
 - **Webhook do Itaú não chega à Vercel.** A confirmação depende da tela de pagamento aberta, da abertura do painel e do cron de 2 minutos.
 - **Credenciais embutidas no código.** `src/lib/dono-auth.ts` tem senhas padrão quando as variáveis não existem, e `src/lib/professionals.ts` guarda os PINs dos profissionais. O repositório é público. A sessão de `/pro` não é assinada.
 - **Sessões simples.** `/admin` usa uma senha compartilhada, sem limite de tentativas.
-- **Leitura completa do banco.** `ensureStoreReady()` ainda lê todas as reservas e lançamentos. Pedidos simultâneos agora compartilham a leitura em andamento.
+- **Leitura completa do banco.** `ensureStoreReady()` ainda lê todas as reservas e lançamentos a cada pedido. A fila impede que uma leitura antiga substitua outra.
 - **Funções longe do banco.** A Vercel executa em `iad1` (EUA) e o Neon está em São Paulo. Cada consulta atravessa essa distância. Mudar a região das funções para `gru1` depende de configuração e não foi aplicado.
 - **Neon no plano gratuito, 0,25 CU fixo.** No pico, o banco pode enfileirar leituras. Aumentar o compute depende de plano e custo, e não foi aplicado.
 - **PayPal órfão.** Rotas e dependência continuam no projeto. Várias checagens de código ainda citam o canal `paypal`.

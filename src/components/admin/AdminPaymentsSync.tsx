@@ -27,9 +27,7 @@ export function AdminPaymentsSync() {
         const data = (await response.json()) as { changed?: boolean };
         if (cancelled) return;
         if (data.changed) {
-          setLabel("Atualizando fichas…");
           router.refresh();
-          return;
         }
         setLabel(null);
       } catch {

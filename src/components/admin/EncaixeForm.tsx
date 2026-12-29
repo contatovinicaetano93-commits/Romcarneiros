@@ -109,7 +109,7 @@ export function EncaixeForm({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 p-3 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 pb-[5.75rem] sm:items-center sm:pb-3">
       <div className="max-h-[92vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-foam p-5 shadow-lg">
         <div className="flex items-start justify-between gap-3">
           <div>

@@ -20,8 +20,10 @@ export function isItauConfigured(): boolean {
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
 let tokenInFlight: Promise<string> | null = null;
-let tokenFailedUntil = 0;
-let tokenFailedError: Error | null = null;
+
+function clearAccessToken(): void {
+  tokenCache = null;
+}
 
 async function requestAccessToken(): Promise<string> {
   const clientId = process.env.ITAU_CLIENT_ID!;
@@ -52,8 +54,6 @@ async function requestAccessToken(): Promise<string> {
     value: json.access_token,
     expiresAt: Date.now() + (Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec : 300) * 1000,
   };
-  tokenFailedUntil = 0;
-  tokenFailedError = null;
   return json.access_token;
 }
 
@@ -61,21 +61,33 @@ async function getAccessToken(): Promise<string> {
   if (tokenCache && tokenCache.expiresAt > Date.now() + 30_000) {
     return tokenCache.value;
   }
-  if (tokenFailedError && tokenFailedUntil > Date.now()) {
-    throw tokenFailedError;
-  }
   if (tokenInFlight) return tokenInFlight;
 
-  tokenInFlight = requestAccessToken()
-    .catch((error) => {
-      tokenFailedUntil = Date.now() + 15_000;
-      tokenFailedError = error instanceof Error ? error : new Error(String(error));
-      throw tokenFailedError;
-    })
-    .finally(() => {
-      tokenInFlight = null;
-    });
+  tokenInFlight = requestAccessToken().finally(() => {
+    tokenInFlight = null;
+  });
   return tokenInFlight;
+}
+
+async function itauAuthorizedFetch(
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string } = {},
+): Promise<Response> {
+  const send = async () => {
+    const token = await getAccessToken();
+    return itauFetch(url, {
+      ...init,
+      headers: {
+        ...init.headers,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  };
+
+  const first = await send();
+  if (first.status !== 401 && first.status !== 403) return first;
+  clearAccessToken();
+  return send();
 }
 
 function cobPathFor(txid: string): string {
@@ -125,11 +137,9 @@ export async function getItauCobStatus(txid: string): Promise<ItauCobStatus | nu
   if (!isItauConfigured() || !txid) return null;
 
   try {
-    const token = await getAccessToken();
-    const response = await itauFetch(cobPathFor(txid), {
+    const response = await itauAuthorizedFetch(cobPathFor(txid), {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
     });
@@ -195,15 +205,13 @@ export async function createItauCharge(input: CreateChargeInput): Promise<Create
   }
 
   try {
-    const token = await getAccessToken();
     const pixKey = process.env.ITAU_PIX_KEY!;
     const valor = (input.amountCents / 100).toFixed(2);
     const txid = input.externalReference;
 
-    const response = await itauFetch(cobPathFor(txid), {
+    const response = await itauAuthorizedFetch(cobPathFor(txid), {
       method: "PUT",
       headers: {
-        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
@@ -288,13 +296,11 @@ export async function ensureItauWebhookRegistered(): Promise<{
   }
 
   try {
-    const token = await getAccessToken();
     const pixKey = process.env.ITAU_PIX_KEY!;
     const endpoint = webhookPathFor(pixKey);
-    const current = await itauFetch(endpoint, {
+    const current = await itauAuthorizedFetch(endpoint, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
     });
@@ -312,10 +318,9 @@ export async function ensureItauWebhookRegistered(): Promise<{
       console.error("[itau webhook get]", current.status, text.slice(0, 300));
     }
 
-    const saved = await itauFetch(endpoint, {
+    const saved = await itauAuthorizedFetch(endpoint, {
       method: "PUT",
       headers: {
-        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         Accept: "application/json",
       },

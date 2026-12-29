@@ -13,8 +13,8 @@ type MemoryStore = {
   ledger: LedgerEntry[];
   servicePrices: Record<string, ServicePriceOverride>;
   hydrated: boolean;
-  /** Hidratação em andamento — pedidos simultâneos compartilham a mesma leitura. */
-  hydrateInFlight: Promise<void> | null;
+  /** Fila serializada de hidratações — cada pedido lê o banco depois de pedir. */
+  hydrateChain: Promise<void>;
 };
 
 declare global {
@@ -29,7 +29,7 @@ function memory(): MemoryStore {
       ledger: [],
       servicePrices: {},
       hydrated: false,
-      hydrateInFlight: null,
+      hydrateChain: Promise.resolve(),
     };
   }
   return globalThis.__romStore;
@@ -98,7 +98,8 @@ async function hydrateFromDbOnce(): Promise<void> {
 
 /**
  * Garante snapshot em memória.
- * Pedidos simultâneos esperam a mesma leitura; o próximo pedido lê de novo.
+ * Hidratações são serializadas (fila) para não se anularem no Vercel.
+ * Cada pedido espera a própria leitura, inclusive depois da trava de reserva.
  */
 async function hydrateFromDbWithRetry(): Promise<void> {
   try {
@@ -116,17 +117,11 @@ export async function ensureStoreReady(): Promise<void> {
     return;
   }
 
-  if (store.hydrateInFlight) {
-    await store.hydrateInFlight;
-    return;
-  }
-
-  const run = hydrateFromDbWithRetry().finally(() => {
-    if (store.hydrateInFlight === run) {
-      store.hydrateInFlight = null;
-    }
+  const run = store.hydrateChain.then(() => hydrateFromDbWithRetry());
+  // Mantém a fila viva mesmo se uma tentativa falhar.
+  store.hydrateChain = run.catch((error) => {
+    console.error("[store] falha ao hidratar do Postgres", error);
   });
-  store.hydrateInFlight = run;
   await run;
 }
 

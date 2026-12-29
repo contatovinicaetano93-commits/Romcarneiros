@@ -21,7 +21,8 @@ export function Hero() {
     <section id="inicio" className="relative min-h-[100svh] overflow-hidden bg-olive-deep">
       {HERO_SLIDES.map((slide, i) => {
         const next = (index + 1) % HERO_SLIDES.length;
-        const shouldLoad = i === index || i === next || i === 0;
+        const previous = (index - 1 + HERO_SLIDES.length) % HERO_SLIDES.length;
+        const shouldLoad = i === index || i === next || i === previous || i === 0;
         return (
           <div
             key={slide.src}

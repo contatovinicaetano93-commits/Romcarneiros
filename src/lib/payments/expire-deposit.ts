@@ -135,31 +135,12 @@ export async function reconcileItauDeposits(options?: {
     );
   });
 
-  await mapWithConcurrency(candidates, 4, async (reservation) => {
+  for (const reservation of candidates) {
     const settled = await settleIfItauAlreadyPaid(reservation);
     if (settled === "paid") confirmed.push(reservation.id);
-  });
+  }
 
   return { confirmed };
-}
-
-async function mapWithConcurrency<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  if (items.length === 0) return;
-  let next = 0;
-  async function run(): Promise<void> {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      const item = items[index];
-      if (item !== undefined) await worker(item);
-    }
-  }
-  const workers = Array.from({ length: Math.min(limit, items.length) }, () => run());
-  await Promise.all(workers);
 }
 
 export async function expireUnpaidDeposits(options?: {
