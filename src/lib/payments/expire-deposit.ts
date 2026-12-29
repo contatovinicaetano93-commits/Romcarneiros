@@ -168,11 +168,8 @@ export async function expireUnpaidDeposits(options?: {
   date?: string;
   /** Só o cron e o painel fecham sinais antigos, para a agenda pública não esperar o Itaú. */
   repairCancelled?: boolean;
-  /** A consulta de horários não envia e-mail: o cron avisa depois da prova no Itaú. */
-  notify?: boolean;
 }): Promise<{ expired: string[]; confirmed: string[] }> {
   const nowMs = options?.nowMs ?? Date.now();
-  const notify = options?.notify !== false;
   const expired: string[] = [];
   const confirmed: string[] = [];
 
@@ -217,13 +214,11 @@ export async function expireUnpaidDeposits(options?: {
     if (closed === "unknown") continue;
 
     expired.push(live.id);
-    if (notify) {
-      await sendPaymentNotCompletedEmail({ reservation: live });
-    }
+    await sendPaymentNotCompletedEmail({ reservation: live });
   }
 
   if (options?.repairCancelled || options?.reservationId) {
-    const repaired = await closeCancelledPendingPix(options?.reservationId, notify);
+    const repaired = await closeCancelledPendingPix(options?.reservationId);
     for (const id of repaired.confirmed) {
       if (!confirmed.includes(id)) confirmed.push(id);
     }
@@ -263,7 +258,6 @@ async function closeUnpaidPixIfProven(
 /** Fecha sinais PIX que ficaram pendentes depois que a ficha já tinha sido cancelada. */
 async function closeCancelledPendingPix(
   reservationId?: string,
-  notify = true,
 ): Promise<{
   expired: string[];
   confirmed: string[];
@@ -297,7 +291,7 @@ async function closeCancelledPendingPix(
     if (closed !== "unpaid") continue;
 
     expired.push(current.id);
-    if (notify && !current.notes?.includes("Cancelada no painel")) {
+    if (!current.notes?.includes("Cancelada no painel")) {
       await sendPaymentNotCompletedEmail({ reservation: current });
     }
   }

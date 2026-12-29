@@ -31,7 +31,7 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date")?.trim() ?? "";
-  await expireUnpaidDeposits({ date: date || undefined, notify: false });
+  await expireUnpaidDeposits({ date: date || undefined });
   const serviceIds = (searchParams.get("serviceIds") ?? "")
     .split(",")
     .map((id) => id.trim())
