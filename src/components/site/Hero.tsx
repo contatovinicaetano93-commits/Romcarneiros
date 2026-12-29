@@ -9,6 +9,7 @@ const INTERVAL_MS = 2000;
 
 export function Hero() {
   const [index, setIndex] = useState(0);
+  const [loaded, setLoaded] = useState<number[]>([0, 1]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -17,12 +18,26 @@ export function Hero() {
     return () => window.clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    const previous = (index - 1 + HERO_SLIDES.length) % HERO_SLIDES.length;
+    const next = (index + 1) % HERO_SLIDES.length;
+    setLoaded((current) => {
+      const merged = new Set(current);
+      merged.add(index);
+      merged.add(previous);
+      merged.add(next);
+      merged.add(0);
+      return [...merged];
+    });
+  }, [index]);
+
   return (
     <section id="inicio" className="relative min-h-[100svh] overflow-hidden bg-olive-deep">
       {HERO_SLIDES.map((slide, i) => {
         const next = (index + 1) % HERO_SLIDES.length;
         const previous = (index - 1 + HERO_SLIDES.length) % HERO_SLIDES.length;
-        const shouldLoad = i === index || i === next || i === previous || i === 0;
+        const shouldLoad =
+          loaded.includes(i) || i === index || i === next || i === previous || i === 0;
         return (
           <div
             key={slide.src}

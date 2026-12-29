@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 /**
@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
  */
 export function AdminPaymentsSync() {
   const router = useRouter();
+  const pathname = usePathname();
+  const dia = useSearchParams().get("dia");
   const [label, setLabel] = useState<string | null>("Conferindo pagamentos…");
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function AdminPaymentsSync() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, pathname, dia]);
 
   if (!label) return null;
 

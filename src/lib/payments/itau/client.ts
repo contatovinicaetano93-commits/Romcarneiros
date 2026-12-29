@@ -63,9 +63,16 @@ async function getAccessToken(): Promise<string> {
   }
   if (tokenInFlight) return tokenInFlight;
 
-  tokenInFlight = requestAccessToken().finally(() => {
-    tokenInFlight = null;
-  });
+  tokenInFlight = requestAccessToken()
+    .catch((error) => {
+      if (tokenCache && tokenCache.expiresAt > Date.now()) {
+        return tokenCache.value;
+      }
+      throw error;
+    })
+    .finally(() => {
+      tokenInFlight = null;
+    });
   return tokenInFlight;
 }
 
