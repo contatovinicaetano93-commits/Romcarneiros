@@ -598,11 +598,12 @@ export async function markNoShowReservationAction(formData: FormData) {
   const reservationId = String(formData.get("reservationId") ?? "").trim();
   const nextRaw = String(formData.get("next") ?? "/admin/reservas").trim();
   const next =
-    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw.split("?")[0] : "/admin/reservas";
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw : "/admin/reservas";
+  const join = next.includes("?") ? "&" : "?";
 
   const result = await markReservationNoShow(reservationId);
   if (!result.ok) {
-    redirect(`${next}?falta=erro&msg=${encodeURIComponent(result.error)}`);
+    redirect(`${next}${join}falta=erro&msg=${encodeURIComponent(result.error)}`);
   }
 
   revalidatePath("/admin");
@@ -612,6 +613,6 @@ export async function markNoShowReservationAction(formData: FormData) {
   revalidatePath("/admin/caixa");
   revalidatePath("/admin/insights");
   redirect(
-    `${next}?falta=ok&cliente=${encodeURIComponent(result.reservation.customerName)}`,
+    `${next}${join}falta=ok&cliente=${encodeURIComponent(result.reservation.customerName)}`,
   );
 }
