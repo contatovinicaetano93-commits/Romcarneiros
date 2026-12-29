@@ -125,7 +125,7 @@ export function DayOverviewPanel({ overview, busyDates = [] }: DayOverviewPanelP
             <StatusRow label="Confirmadas" value={overview.confirmedCount} />
             <StatusRow label="Aguardando sinal" value={overview.pendingDepositCount} />
             <StatusRow label="Concluídas" value={overview.completedCount} />
-            <StatusRow label="No-show" value={overview.noShowCount} />
+            <StatusRow label="Faltas" value={overview.noShowCount} />
             <StatusRow label="Canceladas" value={overview.cancelledCount} muted />
           </ul>
           {overview.byCategory.length > 0 ? (

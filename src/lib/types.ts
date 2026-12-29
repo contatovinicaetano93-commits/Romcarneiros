@@ -56,7 +56,7 @@ export type Reservation = {
 };
 
 export type FailedReservationEmail = {
-  kind: "confirmation" | "unpaid";
+  kind: "confirmation" | "unpaid" | "reschedule";
   failedAt: string;
   attempts: number;
   variant?: "deposit" | "pay_on_day" | "paid_in_full";

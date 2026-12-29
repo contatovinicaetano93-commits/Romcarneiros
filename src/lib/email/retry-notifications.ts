@@ -1,5 +1,6 @@
 import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
+import { sendReservationRescheduleEmail } from "@/lib/email/reservation-reschedule";
 import { listReservations, updateReservation } from "@/lib/store";
 
 /** A chave de idempotência do Resend vale 24h; depois disso reenviar poderia duplicar. */
@@ -47,6 +48,20 @@ export async function retryFailedReservationEmails(nowMs = Date.now()): Promise<
         }
         const result = await sendPaymentNotCompletedEmail({ reservation });
         if (result.sent) unpaid += 1;
+        else if (result.skipped) await updateReservation(reservation.id, { failedEmail: null });
+        break;
+      }
+      case "reschedule": {
+        if (reservation.status !== "confirmed" && reservation.status !== "completed") {
+          await updateReservation(reservation.id, { failedEmail: null });
+          break;
+        }
+        const result = await sendReservationRescheduleEmail({
+          reservation,
+          previousDate: reservation.date,
+          previousStartTime: reservation.startTime,
+        });
+        if (result.sent) confirmations += 1;
         else if (result.skipped) await updateReservation(reservation.id, { failedEmail: null });
         break;
       }

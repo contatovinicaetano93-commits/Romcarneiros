@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CancelReservationButton } from "@/components/admin/CancelReservationButton";
 import { ChangeProfessionalForm } from "@/components/admin/ChangeProfessionalForm";
+import { NoShowReservationButton } from "@/components/admin/NoShowReservationButton";
 import { professionalChoicesForDetail } from "@/lib/professional-choices";
 import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton";
 import { EncaixeChargeButton } from "@/components/admin/EncaixeChargeButton";
@@ -9,6 +10,7 @@ import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
+import type { RescheduleOptions } from "@/lib/reschedule-types";
 import type { Reservation } from "@/lib/types";
 import { clientWhatsappUrl } from "@/lib/whatsapp";
 
@@ -17,7 +19,7 @@ export type ReservasKanbanItem = {
   detail: ReservationDetailModel;
   settleCents: number | null;
   canChargeDeposit: boolean;
-  rescheduleSlots?: string[];
+  rescheduleOptions?: RescheduleOptions;
 };
 
 const COLUMNS: Array<{
@@ -44,7 +46,7 @@ const COLUMNS: Array<{
   {
     id: "done",
     title: "Já terminou",
-    hint: "Atendimento concluído.",
+    hint: "Atendimento concluído ou falta marcada.",
     match: (status) => status === "completed" || status === "no_show",
     tone: "border-ink/10 bg-mist",
   },
@@ -170,14 +172,20 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
         {reservation.status === "confirmed" && settleCents === 0 ? (
           <CompletePrepaidButton reservationId={reservation.id} nextPath="/admin/reservas" />
         ) : null}
-        {item.rescheduleSlots ? (
+        {item.rescheduleOptions ? (
           <RescheduleReservationForm
-            key={`${reservation.id}-${reservation.startTime}`}
+            key={`${reservation.id}-${reservation.date}-${reservation.startTime}`}
             reservationId={reservation.id}
-            currentStartTime={reservation.startTime}
-            slots={item.rescheduleSlots}
+            options={item.rescheduleOptions}
             nextPath="/admin/reservas"
             movesWholeReservation={reservation.serviceIds.length > 1}
+          />
+        ) : null}
+        {reservation.status === "confirmed" ? (
+          <NoShowReservationButton
+            reservationId={reservation.id}
+            customerName={reservation.customerName}
+            nextPath="/admin/reservas"
           />
         ) : null}
         {reservation.status !== "cancelled" && reservation.status !== "no_show" ? (

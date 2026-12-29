@@ -4,6 +4,7 @@ import { newLedgerId, newReservationId } from "@/lib/ids";
 import { assertCustomerAvailable } from "@/lib/customer-schedule";
 import { assertBookableServiceIds, getServiceById } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
+import { isValidEmail } from "@/lib/email/resend";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
@@ -34,6 +35,7 @@ export type { EncaixeChargeView, EncaixePaymentMode };
 export type CreateEncaixeInput = {
   customerName: string;
   customerPhone: string;
+  customerEmail?: string;
   serviceIds: string[];
   date: string;
   startTime: string;
@@ -81,6 +83,7 @@ async function prepareHold(input: CreateEncaixeInput): Promise<
       ok: true;
       customerName: string;
       customerPhone: string;
+      customerEmail?: string;
       serviceIds: string[];
       date: string;
       startTime: string;
@@ -93,6 +96,7 @@ async function prepareHold(input: CreateEncaixeInput): Promise<
 > {
   const customerName = input.customerName.trim();
   const customerPhone = input.customerPhone.trim();
+  const customerEmail = input.customerEmail?.trim() || undefined;
   const date = input.date.trim();
   const startTime = input.startTime.trim();
   const professionalId = input.professionalId.trim();
@@ -103,6 +107,9 @@ async function prepareHold(input: CreateEncaixeInput): Promise<
   }
   if (customerPhone.replace(/\D/g, "").length < 10) {
     return { ok: false, error: "WhatsApp incompleto. Coloque DDD e o número.", status: 400 };
+  }
+  if (customerEmail && !isValidEmail(customerEmail)) {
+    return { ok: false, error: "E-mail inválido. Corrija ou deixe em branco.", status: 400 };
   }
   if (serviceIds.length === 0) {
     return { ok: false, error: "Escolha o serviço.", status: 400 };
@@ -136,6 +143,7 @@ async function prepareHold(input: CreateEncaixeInput): Promise<
     ok: true,
     customerName,
     customerPhone,
+    customerEmail,
     serviceIds,
     date,
     startTime,
@@ -202,6 +210,7 @@ async function createPayLaterEncaixe(input: CreateEncaixeInput): Promise<CreateE
   const result = await createWalkInReservation({
     customerName: input.customerName,
     customerPhone: input.customerPhone,
+    customerEmail: input.customerEmail,
     serviceIds: input.serviceIds,
     date: input.date,
     startTime: input.startTime,
@@ -247,6 +256,7 @@ async function createPixEncaixeLocked(
     id: prepared.reservationId,
     customerName: prepared.customerName,
     customerPhone: prepared.customerPhone,
+    customerEmail: prepared.customerEmail,
     serviceIds: prepared.serviceIds,
     date: prepared.date,
     startTime: prepared.startTime,
@@ -339,6 +349,7 @@ async function createMachineEncaixeLocked(
     id: prepared.reservationId,
     customerName: prepared.customerName,
     customerPhone: prepared.customerPhone,
+    customerEmail: prepared.customerEmail,
     serviceIds: prepared.serviceIds,
     date: prepared.date,
     startTime: prepared.startTime,
@@ -488,6 +499,11 @@ export async function confirmEncaixeMachinePayment(input: {
       await ensureRestanteEntry(reservation.id, reservation.totalCents, reservation.depositCents);
     }
     const refreshed = getReservation(reservation.id) ?? reservation;
+    await sendReservationConfirmationEmail({
+      reservation: refreshed,
+      depositCents: reservation.depositCents,
+      variant: "deposit",
+    });
     revalidateOps();
     return { ok: true, reservation: refreshed, view: viewFromReservation(refreshed, "paid", null) };
   }

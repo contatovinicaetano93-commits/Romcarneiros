@@ -5,7 +5,7 @@ export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
   confirmed: "Confirmada",
   cancelled: "Cancelada",
   completed: "Concluída",
-  no_show: "No-show",
+  no_show: "Falta",
 };
 
 export const PAYMENT_KIND_LABEL: Record<PaymentKind, string> = {

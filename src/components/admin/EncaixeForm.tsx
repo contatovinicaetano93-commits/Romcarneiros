@@ -45,6 +45,7 @@ export function EncaixeForm({
   const [paymentMode, setPaymentMode] = useState<EncaixePaymentMode>("pix_whatsapp");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [charge, setCharge] = useState<EncaixeChargeView | null>(null);
@@ -65,6 +66,7 @@ export function EncaixeForm({
         body: JSON.stringify({
           customerName,
           customerPhone,
+          customerEmail: customerEmail.trim() || undefined,
           serviceIds: [serviceId],
           date,
           startTime: time,
@@ -149,6 +151,16 @@ export function EncaixeForm({
             value={customerPhone}
             onChange={(event) => setCustomerPhone(event.target.value)}
             inputMode="tel"
+            className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-3 text-base outline-none ring-olive focus:ring-2"
+          />
+        </label>
+        <label className="block text-sm">
+          <span className="font-medium text-ink">E-mail (opcional — envia a confirmação)</span>
+          <input
+            value={customerEmail}
+            onChange={(event) => setCustomerEmail(event.target.value)}
+            type="email"
+            autoComplete="email"
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-3 text-base outline-none ring-olive focus:ring-2"
           />
         </label>

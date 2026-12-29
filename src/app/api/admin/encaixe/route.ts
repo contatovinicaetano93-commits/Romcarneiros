@@ -42,6 +42,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     customerName?: string;
     customerPhone?: string;
+    customerEmail?: string;
     serviceIds?: string[];
     date?: string;
     startTime?: string;
@@ -57,6 +58,7 @@ export async function POST(request: Request) {
   const result = await createEncaixeCharge({
     customerName: body.customerName ?? "",
     customerPhone: body.customerPhone ?? "",
+    customerEmail: body.customerEmail,
     serviceIds: Array.isArray(body.serviceIds) ? body.serviceIds : [],
     date: body.date ?? "",
     startTime: body.startTime ?? "",

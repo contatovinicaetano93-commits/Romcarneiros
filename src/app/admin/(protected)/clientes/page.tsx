@@ -6,7 +6,7 @@ import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm"
 import { formatBRL, formatDate } from "@/lib/format";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { listPricedServices } from "@/lib/pricing";
-import { rescheduleSlotsById } from "@/lib/reschedule-reservation";
+import { rescheduleOptionsById } from "@/lib/reschedule-reservation";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   ensureStoreReady,
@@ -41,6 +41,7 @@ export default async function ClientesPage({
   const cancelar = firstParam(params.cancelar);
   const troca = firstParam(params.troca);
   const flashProfissional = firstParam(params.profissional);
+  const falta = firstParam(params.falta);
   const msg = firstParam(params.msg);
   const today = todayIsoSaoPaulo();
   const services = listPricedServices({ activeOnly: true });
@@ -127,6 +128,18 @@ export default async function ClientesPage({
         </p>
       ) : null}
 
+      {falta === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Falta marcada{flashCliente ? ` para ${flashCliente}` : ""}. Horário liberado. O sinal
+          permanece no caixa.
+        </p>
+      ) : null}
+      {falta === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível marcar a falta."}
+        </p>
+      ) : null}
+
       <RescheduleFlash params={params} />
 
       <WalkInReservationForm
@@ -137,7 +150,7 @@ export default async function ClientesPage({
       <ClientsRestanteSearch items={pendingRestante} />
       <CustomersDirectory
         customers={customers}
-        rescheduleSlots={rescheduleSlotsById(listReservations())}
+        rescheduleOptions={rescheduleOptionsById(listReservations())}
       />
     </div>
   );

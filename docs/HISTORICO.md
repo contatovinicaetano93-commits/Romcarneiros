@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 29/12/2026 — Ajustes da operação: duração, agenda, reagendamento, e-mail e falta
+
+- **O que mudou:** Confirma as durações pedidas pela Amanda e zera a duração salva no painel desses serviços, sem alterar fichas já feitas. A agenda passa a mostrar como atendimento só quem pagou; PIX pendente segura o horário sem aparecer como cliente agendada. O ajuste de agendamento muda dia e horário, recalcula o restante no 31/12 e avisa a cliente por e-mail. Entra o botão Marcar falta.
+- **Por quê:** Respostas da Amanda na operação do salão.
+- **Arquivos principais:** `src/lib/catalog.ts`, `src/lib/db.ts`, `src/lib/ops-board.ts`, `src/lib/reschedule-reservation.ts`, `src/lib/mark-no-show.ts`, `src/lib/email/reservation-reschedule.ts`
+
 ## 28/12/2026 — Contexto do projeto para coordenação externa
 
 - **O que mudou:** Cria o retrato completo do projeto, este histórico e a regra que mantém os dois atualizados.

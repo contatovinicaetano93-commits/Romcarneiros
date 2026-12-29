@@ -70,7 +70,7 @@ export default async function AdminHomePage({
           <KpiCard label="Reservas" value={String(reservations.length)} />
           <KpiCard label="Confirmadas" value={String(confirmed)} />
           <KpiCard label="Sinal recebido" value={formatBRL(depositPaid)} />
-          <KpiCard label="No-shows" value={String(noShows)} />
+          <KpiCard label="Faltas" value={String(noShows)} />
         </div>
       </section>
 

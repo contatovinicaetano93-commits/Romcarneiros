@@ -122,6 +122,13 @@ export async function confirmReservationAfterPaidDeposit(
       depositCents,
       assignments: slot.assignments,
     });
+    const reopened = getReservation(reservationId);
+    if (reopened) {
+      await sendReservationConfirmationEmail({
+        reservation: reopened,
+        depositCents,
+      });
+    }
     return true;
   }
 
@@ -136,6 +143,13 @@ export async function confirmReservationAfterPaidDeposit(
       status: "confirmed",
       depositCents,
     });
+    const confirmedReservation = getReservation(reservationId);
+    if (confirmedReservation) {
+      await sendReservationConfirmationEmail({
+        reservation: confirmedReservation,
+        depositCents,
+      });
+    }
     return true;
   }
 

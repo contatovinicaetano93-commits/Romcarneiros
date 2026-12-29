@@ -1,6 +1,6 @@
 # ROM Carneiros — contexto do projeto
 
-Atualizado em 28/12/2026. O histórico de mudanças está em `docs/HISTORICO.md`.
+Atualizado em 29/12/2026. O histórico de mudanças está em `docs/HISTORICO.md`.
 
 ## 1. O que é e para quem
 
@@ -47,7 +47,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 | `/` | Página inicial: hero, destino, serviços, equipe, assinatura ROM, dúvidas e mapa. |
 | `/reservar` | Formulário de reserva e pagamento do sinal por PIX. |
 | `/admin` | Visão geral do dia (`?dia=AAAA-MM-DD`) e indicadores da temporada. |
-| `/admin/agenda` | Agenda por profissional em colunas, encaixe em horário livre (`?dia=AAAA-MM-DD`). |
+| `/admin/agenda` | Agenda por profissional em colunas, só com atendimento pago ou encaixe de maquininha. Encaixe em horário livre (`?dia=AAAA-MM-DD`). |
 | `/admin/reservas` | Reservas em colunas por etapa: não pagou, pode atender, terminou, canceladas. |
 | `/admin/clientes` | Entrada no balcão, busca de restante e fichas de clientes. |
 | `/admin/servicos` | Edição de preço e duração. |
@@ -90,11 +90,11 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 | `customer-identity.ts`, `customer-schedule.ts` | Identificação da mesma cliente e bloqueio de serviço repetido no mesmo horário. |
 | `walk-in.ts` | Reserva no balcão, com sinal ou pagamento integral. |
 | `encaixe-payment.ts` | Encaixe com PIX por WhatsApp, maquininha ou pagamento posterior. |
-| `change-professional.ts`, `reschedule-reservation.ts` | Troca de profissional e ajuste de horário. |
-| `cancel-reservation.ts` | Cancelamento pelo painel. |
+| `change-professional.ts`, `reschedule-reservation.ts` | Troca de profissional e ajuste de dia e horário. |
+| `cancel-reservation.ts`, `mark-no-show.ts` | Cancelamento e marcação de falta pelo painel. |
 | `ops-board.ts`, `day-overview.ts`, `reservation-detail.ts`, `professional-agenda.ts`, `dono-overview.ts`, `insights.ts` | Montagem dos dados de cada tela. |
 | `payments/` | Cobrança PIX, prova de pagamento, conciliação, expiração, extrato e baixa. |
-| `email/` | Confirmação, pagamento não realizado, lembrete, alertas e novas tentativas. |
+| `email/` | Confirmação, reagendamento, pagamento não realizado, lembrete, alertas e novas tentativas. |
 | `admin-auth.ts`, `pro-auth.ts`, `dono-auth.ts`, `webhook-auth.ts` | Controle de acesso. |
 | `spreadsheet.ts`, `day-sheet-spreadsheet.ts`, `caixa-spreadsheet.ts`, `emergency-print.ts` | Planilhas e folha impressa. |
 | `site-copy.ts`, `images.ts`, `brand.ts` | Textos, imagens e dados da marca. |
@@ -218,7 +218,7 @@ npm start          # serve o build
 - Página inicial com identidade visual, fotos, equipe, dúvidas e mapa.
 - Reserva online com escolha de profissional, horários em tempo real e sinal PIX.
 - Confirmação do pagamento consultando o Itaú, expiração de sinais não pagos e e-mails.
-- Agenda por profissional, encaixe, entrada no balcão, troca de profissional, ajuste de horário e cancelamento.
+- Agenda por profissional, encaixe, entrada no balcão, troca de profissional, ajuste de dia e horário, cancelamento e marcação de falta.
 - Caixa, baixa do restante, conciliação de extrato, insights, impressão e planilhas.
 - Painel do profissional e painel dos sócios.
 - Catálogo atual com os serviços adicionados em 28/12/2026: Manutenção de Mega e quatro serviços de unha.
@@ -229,15 +229,11 @@ Nenhuma alteração de código aberta no momento.
 
 ### Backlog
 
-- Avaliar ocultar tentativas não pagas e canceladas em Reservas e na Visão geral. Foi sugerido e aguarda decisão.
-- Confirmar as durações dos cinco serviços novos. A duração foi definida inicialmente pelo desenvolvimento.
-- Confirmar se outro profissional além de Lucas Sales faz Manutenção de Mega.
 - Remover o código interno do PayPal, que ficou sem uso.
 - Reforçar a segurança dos acessos de `/dono` e `/pro` (ver problemas conhecidos).
 - Concluir a configuração da Rede, se a sincronização automática for desejada.
 - Ativar lint e testes automatizados do fluxo de reserva e pagamento.
 - Limpar componentes sem uso: `AgendaBoard`, `PresentationBanner`, `StatusBadge`, `Location` e `demo-data.ts`.
-- Possível evolução do ajuste de horário: mudar também o dia e avisar a cliente.
 
 ## 9. Problemas conhecidos
 
@@ -249,7 +245,6 @@ Nenhuma alteração de código aberta no momento.
 - **Lint desativado.** `eslint.config.mjs` não é executado.
 - **README desatualizado.** Descreve uma versão antiga do site.
 - **Sobreposições antigas.** Registros anteriores às travas podem mostrar a mesma cliente em atendimentos sobrepostos. A agenda avisa nesses casos.
-- **Status `no_show`** é tratado nas telas, mas não há ação no painel para marcá-lo.
 - **Favicon** responde 404.
 
 ## 10. Decisões importantes
@@ -272,7 +267,12 @@ Nenhuma alteração de código aberta no momento.
 | Encaixe pela maquininha não expira sozinho | O pagamento pode ter sido aprovado antes da baixa. |
 | Cancelamento do painel é definitivo e mantém pagamentos recebidos no caixa | Um PIX atrasado não reabre a ficha; estornos são manuais. |
 | Painel do profissional não consulta o Itaú | A consulta atrasava a entrada. |
-| Ajuste de horário no mesmo dia, mantendo profissionais e duração | Preserva pagamento e preço, inclusive o acréscimo de 31/12. |
+| Ajuste de agendamento muda dia e horário, mantendo profissionais, duração e o sinal já pago | Pedido da operação. No 31/12 o restante acompanha o acréscimo de 20%. Sem estorno automático se o pago superar o novo total. |
+| Agenda do chão de loja mostra só atendimento pago; PIX pendente segura o horário sem aparecer como cliente agendada | A operação viu quem não pagou o sinal entrar na agenda. Encaixe de maquininha continua visível para a baixa. |
+| Canceladas continuam visíveis em Reservas | A operação pediu para continuar vendo. |
+| Falta (`no_show`) libera o horário e mantém o sinal no caixa | O sinal não é reembolsável. A operação usava cancelar para isso. |
+| Manutenção de Mega só com Lucas Sales | Confirmado pela operação em 29/12/2026. |
+| Durações confirmadas: Mega 60, remoção em gel 30, conserto 30, remover alongamento 40, remover esmalte em gel 30, esmaltação em gel 40 | A duração salva no painel desses serviços foi zerada para valer o catálogo. Fichas antigas não mudam. |
 | Preços ocultos na página inicial e visíveis na reserva | Decisão de apresentação do site. |
 | PayPal descontinuado | Decisão do cliente em 28/12/2026. |
 | Textos da marca seguem a copy da assessoria | Definidos em `src/lib/site-copy.ts`. |

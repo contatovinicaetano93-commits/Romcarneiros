@@ -106,6 +106,44 @@ export function reservationHoldsSlot(
   return true;
 }
 
+function depositLedgerChannel(reservation: Reservation): string | undefined {
+  if (!reservation.depositExternalReference) return undefined;
+  return findLedgerByExternalReference(reservation.depositExternalReference)?.channel;
+}
+
+/**
+ * A agenda do chão de loja mostra quem já pode ser atendida.
+ * Encaixe na maquininha continua visível para a operação confirmar o pagamento.
+ * PIX ainda não pago segura o horário, mas não entra como cliente agendada.
+ */
+export function reservationAppearsOnAgenda(reservation: Reservation): boolean {
+  switch (reservation.status) {
+    case "confirmed":
+    case "completed":
+      return true;
+    case "pending_deposit": {
+      const channel = depositLedgerChannel(reservation);
+      return channel === "card_machine" || channel === "pix_rede";
+    }
+    case "cancelled":
+    case "no_show":
+      return false;
+    default: {
+      const _never: never = reservation.status;
+      return _never;
+    }
+  }
+}
+
+/** Horário preso por PIX ainda não pago — não é atendimento, mas não pode parecer livre. */
+export function reservationHoldsAgendaSlotWithoutVisit(reservation: Reservation): boolean {
+  return (
+    reservation.status === "pending_deposit" &&
+    reservationHoldsSlot(reservation) &&
+    !reservationAppearsOnAgenda(reservation)
+  );
+}
+
 export type BusyBlock = {
   reservationId: string;
   professionalId: string;
