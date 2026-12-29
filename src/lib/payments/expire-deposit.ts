@@ -135,26 +135,52 @@ export async function reconcileItauDeposits(options?: {
     );
   });
 
-  for (const reservation of candidates) {
+  await mapWithConcurrency(candidates, 4, async (reservation) => {
     const settled = await settleIfItauAlreadyPaid(reservation);
     if (settled === "paid") confirmed.push(reservation.id);
-  }
+  });
 
   return { confirmed };
+}
+
+async function mapWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) return;
+  let next = 0;
+  async function run(): Promise<void> {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      const item = items[index];
+      if (item !== undefined) await worker(item);
+    }
+  }
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => run());
+  await Promise.all(workers);
 }
 
 export async function expireUnpaidDeposits(options?: {
   nowMs?: number;
   reservationId?: string;
+  date?: string;
   /** Só o cron e o painel fecham sinais antigos, para a agenda pública não esperar o Itaú. */
   repairCancelled?: boolean;
+  /** A consulta de horários não envia e-mail: o cron avisa depois da prova no Itaú. */
+  notify?: boolean;
 }): Promise<{ expired: string[]; confirmed: string[] }> {
   const nowMs = options?.nowMs ?? Date.now();
+  const notify = options?.notify !== false;
   const expired: string[] = [];
   const confirmed: string[] = [];
 
   const candidates = listReservations().filter((reservation) => {
     if (options?.reservationId && reservation.id !== options.reservationId) {
+      return false;
+    }
+    if (options?.date && reservation.date !== options.date) {
       return false;
     }
     return isUnpaidDepositNoticeReady(reservation, nowMs);
@@ -191,11 +217,13 @@ export async function expireUnpaidDeposits(options?: {
     if (closed === "unknown") continue;
 
     expired.push(live.id);
-    await sendPaymentNotCompletedEmail({ reservation: live });
+    if (notify) {
+      await sendPaymentNotCompletedEmail({ reservation: live });
+    }
   }
 
   if (options?.repairCancelled || options?.reservationId) {
-    const repaired = await closeCancelledPendingPix(options?.reservationId);
+    const repaired = await closeCancelledPendingPix(options?.reservationId, notify);
     for (const id of repaired.confirmed) {
       if (!confirmed.includes(id)) confirmed.push(id);
     }
@@ -233,7 +261,10 @@ async function closeUnpaidPixIfProven(
 }
 
 /** Fecha sinais PIX que ficaram pendentes depois que a ficha já tinha sido cancelada. */
-async function closeCancelledPendingPix(reservationId?: string): Promise<{
+async function closeCancelledPendingPix(
+  reservationId?: string,
+  notify = true,
+): Promise<{
   expired: string[];
   confirmed: string[];
 }> {
@@ -266,7 +297,7 @@ async function closeCancelledPendingPix(reservationId?: string): Promise<{
     if (closed !== "unpaid") continue;
 
     expired.push(current.id);
-    if (!current.notes?.includes("Cancelada no painel")) {
+    if (notify && !current.notes?.includes("Cancelada no painel")) {
       await sendPaymentNotCompletedEmail({ reservation: current });
     }
   }

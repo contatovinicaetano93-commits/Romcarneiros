@@ -18,7 +18,12 @@ export function isItauConfigured(): boolean {
   );
 }
 
-async function getAccessToken(): Promise<string> {
+let tokenCache: { value: string; expiresAt: number } | null = null;
+let tokenInFlight: Promise<string> | null = null;
+let tokenFailedUntil = 0;
+let tokenFailedError: Error | null = null;
+
+async function requestAccessToken(): Promise<string> {
   const clientId = process.env.ITAU_CLIENT_ID!;
   const clientSecret = process.env.ITAU_CLIENT_SECRET!;
   const tokenUrl = process.env.ITAU_TOKEN_URL || DEFAULT_TOKEN_URL;
@@ -40,9 +45,37 @@ async function getAccessToken(): Promise<string> {
     throw new Error(`Itaú token falhou (${response.status}): ${text.slice(0, 200)}`);
   }
 
-  const json = (await response.json()) as { access_token?: string };
+  const json = (await response.json()) as { access_token?: string; expires_in?: number };
   if (!json.access_token) throw new Error("Itaú token sem access_token");
+  const expiresInSec = Number(json.expires_in);
+  tokenCache = {
+    value: json.access_token,
+    expiresAt: Date.now() + (Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec : 300) * 1000,
+  };
+  tokenFailedUntil = 0;
+  tokenFailedError = null;
   return json.access_token;
+}
+
+async function getAccessToken(): Promise<string> {
+  if (tokenCache && tokenCache.expiresAt > Date.now() + 30_000) {
+    return tokenCache.value;
+  }
+  if (tokenFailedError && tokenFailedUntil > Date.now()) {
+    throw tokenFailedError;
+  }
+  if (tokenInFlight) return tokenInFlight;
+
+  tokenInFlight = requestAccessToken()
+    .catch((error) => {
+      tokenFailedUntil = Date.now() + 15_000;
+      tokenFailedError = error instanceof Error ? error : new Error(String(error));
+      throw tokenFailedError;
+    })
+    .finally(() => {
+      tokenInFlight = null;
+    });
+  return tokenInFlight;
 }
 
 function cobPathFor(txid: string): string {

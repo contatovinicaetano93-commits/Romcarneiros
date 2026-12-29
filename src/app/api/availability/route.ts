@@ -28,10 +28,10 @@ function parsePrefsParam(raw: string | null): Record<string, string> {
  */
 export async function GET(request: Request) {
   await ensureStoreReady();
-  await expireUnpaidDeposits();
 
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date")?.trim() ?? "";
+  await expireUnpaidDeposits({ date: date || undefined, notify: false });
   const serviceIds = (searchParams.get("serviceIds") ?? "")
     .split(",")
     .map((id) => id.trim())

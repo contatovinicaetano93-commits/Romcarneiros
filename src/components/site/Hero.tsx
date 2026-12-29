@@ -19,16 +19,20 @@ export function Hero() {
 
   return (
     <section id="inicio" className="relative min-h-[100svh] overflow-hidden bg-olive-deep">
-      {HERO_SLIDES.map((slide, i) => (
-        <div
-          key={slide.src}
-          className={`hero-slide ${i === index ? "is-active" : ""}`}
-          style={{ backgroundImage: `url(${slide.src})` }}
-          role="img"
-          aria-label={slide.alt}
-          aria-hidden={i !== index}
-        />
-      ))}
+      {HERO_SLIDES.map((slide, i) => {
+        const next = (index + 1) % HERO_SLIDES.length;
+        const shouldLoad = i === index || i === next || i === 0;
+        return (
+          <div
+            key={slide.src}
+            className={`hero-slide ${i === index ? "is-active" : ""}`}
+            style={shouldLoad ? { backgroundImage: `url(${slide.src})` } : undefined}
+            role="img"
+            aria-label={slide.alt}
+            aria-hidden={i !== index}
+          />
+        );
+      })}
 
       <div className="hero-scrim pointer-events-none absolute inset-0" aria-hidden />
 
