@@ -43,7 +43,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   await ensureStoreReady();
-  await expireUnpaidDeposits();
 
   const body = (await request.json()) as Partial<Reservation> & {
     customerName?: string;
@@ -74,6 +73,8 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  await expireUnpaidDeposits({ date: body.date });
 
   const bookable = assertBookableServiceIds(body.serviceIds);
   if (!bookable.ok) {

@@ -18,7 +18,14 @@ export function isItauConfigured(): boolean {
   );
 }
 
-async function getAccessToken(): Promise<string> {
+let tokenCache: { value: string; expiresAt: number } | null = null;
+let tokenInFlight: Promise<string> | null = null;
+
+function clearAccessToken(): void {
+  tokenCache = null;
+}
+
+async function requestAccessToken(): Promise<string> {
   const clientId = process.env.ITAU_CLIENT_ID!;
   const clientSecret = process.env.ITAU_CLIENT_SECRET!;
   const tokenUrl = process.env.ITAU_TOKEN_URL || DEFAULT_TOKEN_URL;
@@ -40,9 +47,54 @@ async function getAccessToken(): Promise<string> {
     throw new Error(`Itaú token falhou (${response.status}): ${text.slice(0, 200)}`);
   }
 
-  const json = (await response.json()) as { access_token?: string };
+  const json = (await response.json()) as { access_token?: string; expires_in?: number };
   if (!json.access_token) throw new Error("Itaú token sem access_token");
+  const expiresInSec = Number(json.expires_in);
+  tokenCache = {
+    value: json.access_token,
+    expiresAt: Date.now() + (Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec : 300) * 1000,
+  };
   return json.access_token;
+}
+
+async function getAccessToken(): Promise<string> {
+  if (tokenCache && tokenCache.expiresAt > Date.now() + 30_000) {
+    return tokenCache.value;
+  }
+  if (tokenInFlight) return tokenInFlight;
+
+  tokenInFlight = requestAccessToken()
+    .catch((error) => {
+      if (tokenCache && tokenCache.expiresAt > Date.now()) {
+        return tokenCache.value;
+      }
+      throw error;
+    })
+    .finally(() => {
+      tokenInFlight = null;
+    });
+  return tokenInFlight;
+}
+
+async function itauAuthorizedFetch(
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string } = {},
+): Promise<Response> {
+  const send = async () => {
+    const token = await getAccessToken();
+    return itauFetch(url, {
+      ...init,
+      headers: {
+        ...init.headers,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  };
+
+  const first = await send();
+  if (first.status !== 401 && first.status !== 403) return first;
+  clearAccessToken();
+  return send();
 }
 
 function cobPathFor(txid: string): string {
@@ -92,11 +144,9 @@ export async function getItauCobStatus(txid: string): Promise<ItauCobStatus | nu
   if (!isItauConfigured() || !txid) return null;
 
   try {
-    const token = await getAccessToken();
-    const response = await itauFetch(cobPathFor(txid), {
+    const response = await itauAuthorizedFetch(cobPathFor(txid), {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
     });
@@ -162,15 +212,13 @@ export async function createItauCharge(input: CreateChargeInput): Promise<Create
   }
 
   try {
-    const token = await getAccessToken();
     const pixKey = process.env.ITAU_PIX_KEY!;
     const valor = (input.amountCents / 100).toFixed(2);
     const txid = input.externalReference;
 
-    const response = await itauFetch(cobPathFor(txid), {
+    const response = await itauAuthorizedFetch(cobPathFor(txid), {
       method: "PUT",
       headers: {
-        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
@@ -255,13 +303,11 @@ export async function ensureItauWebhookRegistered(): Promise<{
   }
 
   try {
-    const token = await getAccessToken();
     const pixKey = process.env.ITAU_PIX_KEY!;
     const endpoint = webhookPathFor(pixKey);
-    const current = await itauFetch(endpoint, {
+    const current = await itauAuthorizedFetch(endpoint, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${token}`,
         Accept: "application/json",
       },
     });
@@ -279,10 +325,9 @@ export async function ensureItauWebhookRegistered(): Promise<{
       console.error("[itau webhook get]", current.status, text.slice(0, 300));
     }
 
-    const saved = await itauFetch(endpoint, {
+    const saved = await itauAuthorizedFetch(endpoint, {
       method: "PUT",
       headers: {
-        Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
         Accept: "application/json",
       },

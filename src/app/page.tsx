@@ -10,8 +10,6 @@ import { ReserveCta } from "@/components/site/ReserveCta";
 import { Services } from "@/components/site/Services";
 import { TeamRom } from "@/components/site/TeamRom";
 
-export const dynamic = "force-dynamic";
-
 export default function HomePage() {
   return (
     <main className="pb-24 md:pb-0">
