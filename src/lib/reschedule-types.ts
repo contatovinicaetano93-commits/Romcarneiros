@@ -27,3 +27,7 @@ export type RescheduleOptions = {
   currentStartTime: string;
   days: RescheduleDayOption[];
 };
+
+export function statusAllowsReschedule(status: string): boolean {
+  return status === "pending_deposit" || status === "confirmed";
+}

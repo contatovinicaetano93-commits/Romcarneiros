@@ -141,11 +141,16 @@ export async function sendReservationRescheduleEmail(input: {
   try {
     if (result.error) {
       console.error("[email] reagendamento falhou", result.error);
+      if (previous?.kind === "confirmation") {
+        return { sent: false, error: result.error };
+      }
       await updateReservation(input.reservation.id, {
         failedEmail: {
           kind: "reschedule",
           failedAt: retrying?.failedAt ?? new Date().toISOString(),
           attempts: (retrying?.attempts ?? 0) + 1,
+          previousDate: input.previousDate,
+          previousStartTime: input.previousStartTime,
         },
       });
       return { sent: false, error: result.error };

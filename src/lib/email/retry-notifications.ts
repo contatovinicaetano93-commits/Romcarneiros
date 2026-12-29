@@ -58,8 +58,8 @@ export async function retryFailedReservationEmails(nowMs = Date.now()): Promise<
         }
         const result = await sendReservationRescheduleEmail({
           reservation,
-          previousDate: reservation.date,
-          previousStartTime: reservation.startTime,
+          previousDate: failed.previousDate ?? reservation.date,
+          previousStartTime: failed.previousStartTime ?? reservation.startTime,
         });
         if (result.sent) confirmations += 1;
         else if (result.skipped) await updateReservation(reservation.id, { failedEmail: null });

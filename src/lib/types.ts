@@ -61,6 +61,8 @@ export type FailedReservationEmail = {
   attempts: number;
   variant?: "deposit" | "pay_on_day" | "paid_in_full";
   paidUsd?: string;
+  previousDate?: string;
+  previousStartTime?: string;
 };
 
 /** Tipo do lançamento no Caixa — sinal online ou restante no local. */

@@ -10,7 +10,7 @@ import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
-import type { RescheduleOptions } from "@/lib/reschedule-types";
+import { statusAllowsReschedule } from "@/lib/reschedule-types";
 import type { Reservation } from "@/lib/types";
 import { clientWhatsappUrl } from "@/lib/whatsapp";
 
@@ -19,7 +19,6 @@ export type ReservasKanbanItem = {
   detail: ReservationDetailModel;
   settleCents: number | null;
   canChargeDeposit: boolean;
-  rescheduleOptions?: RescheduleOptions;
 };
 
 const COLUMNS: Array<{
@@ -172,11 +171,10 @@ function KanbanCard({ item }: { item: ReservasKanbanItem }) {
         {reservation.status === "confirmed" && settleCents === 0 ? (
           <CompletePrepaidButton reservationId={reservation.id} nextPath="/admin/reservas" />
         ) : null}
-        {item.rescheduleOptions ? (
+        {statusAllowsReschedule(reservation.status) ? (
           <RescheduleReservationForm
             key={`${reservation.id}-${reservation.date}-${reservation.startTime}`}
             reservationId={reservation.id}
-            options={item.rescheduleOptions}
             nextPath="/admin/reservas"
             movesWholeReservation={reservation.serviceIds.length > 1}
           />

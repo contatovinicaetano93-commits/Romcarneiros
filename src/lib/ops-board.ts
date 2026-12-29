@@ -37,7 +37,7 @@ export type OpsBoardCard = {
 
 export type OpsBoardCell =
   | { kind: "free"; time: string }
-  | { kind: "held"; time: string; label: string }
+  | { kind: "held"; time: string; label: string; reservationIds: string[] }
   | { kind: "busy"; time: string; cards: OpsBoardCard[]; continues: boolean };
 
 export type OpsBoardColumn = {
@@ -154,7 +154,7 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
       }
     }
 
-    const heldBlocks: Array<{ start: number; end: number }> = [];
+    const heldBlocks: Array<{ start: number; end: number; reservationId: string }> = [];
     for (const reservation of heldReservations) {
       const resolved = resolveReservationAssignments(reservation, heldReservations);
       const assignments =
@@ -174,7 +174,7 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
         const start = parseTimeToMinutes(assignment.startTime);
         const end = parseTimeToMinutes(assignment.endTime);
         if (start == null || end == null) continue;
-        heldBlocks.push({ start, end });
+        heldBlocks.push({ start, end, reservationId: reservation.id });
       }
     }
 
@@ -185,14 +185,19 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
         .filter((block) => intervalsOverlap(slotStart, slotEnd, block.start, block.end))
         .sort((a, b) => a.start - b.start || a.card.customerName.localeCompare(b.card.customerName));
       if (hits.length === 0) {
-        const held = heldBlocks.some((block) =>
-          intervalsOverlap(slotStart, slotEnd, block.start, block.end),
-        );
-        if (held) {
+        const heldIds = [
+          ...new Set(
+            heldBlocks
+              .filter((block) => intervalsOverlap(slotStart, slotEnd, block.start, block.end))
+              .map((block) => block.reservationId),
+          ),
+        ];
+        if (heldIds.length > 0) {
           return {
             kind: "held",
             time,
             label: "Horário reservado — aguardando PIX. Não atender e não encaixar.",
+            reservationIds: heldIds,
           };
         }
         return { kind: "free", time };

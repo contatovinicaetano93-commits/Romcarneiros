@@ -11,7 +11,7 @@ import { ReservationExpandable } from "@/components/admin/ReservationExpandable"
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
 import { formatBRL, formatDate } from "@/lib/format";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
-import type { RescheduleOptions } from "@/lib/reschedule-types";
+import { statusAllowsReschedule } from "@/lib/reschedule-types";
 import type { ReservationStatus } from "@/lib/types";
 
 type CustomerExpandableProps = {
@@ -20,7 +20,6 @@ type CustomerExpandableProps = {
   reservationsCount: number;
   lastDate: string;
   reservations: ReservationDetailModel[];
-  rescheduleOptions: Record<string, RescheduleOptions>;
 };
 
 function amountBrlFromCents(cents: number): string {
@@ -56,7 +55,6 @@ export function CustomerExpandable({
   reservationsCount,
   lastDate,
   reservations,
-  rescheduleOptions,
 }: CustomerExpandableProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -99,8 +97,6 @@ export function CustomerExpandable({
               const settleCents = detail.money.remainingCents;
               const settle = canSettleRestante(detail) && settleCents != null;
               const canCancel = canCancelReservation(detail.status);
-              const options = rescheduleOptions[detail.id];
-
               return (
                 <ReservationExpandable
                   key={detail.id}
@@ -128,11 +124,10 @@ export function CustomerExpandable({
                       ) : detail.status === "no_show" ? (
                         <p className="text-sm text-ink/45">Falta marcada. Sinal permanece no caixa.</p>
                       ) : null}
-                      {options ? (
+                      {statusAllowsReschedule(detail.status) ? (
                         <RescheduleReservationForm
                           key={`${detail.id}-${detail.date}-${detail.startTime}`}
                           reservationId={detail.id}
-                          options={options}
                           nextPath="/admin/clientes"
                           movesWholeReservation={detail.windows.length > 1}
                         />

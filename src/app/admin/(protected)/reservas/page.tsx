@@ -2,7 +2,6 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RescheduleFlash } from "@/components/admin/RescheduleFlash";
 import { ReservasKanban, type ReservasKanbanItem } from "@/components/admin/ReservasKanban";
-import { rescheduleOptionsById } from "@/lib/reschedule-reservation";
 import { UnpaidReservationMessages } from "@/components/admin/UnpaidReservationMessages";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import { unpaidReservationMessages } from "@/lib/unpaid-reservation-message";
@@ -56,7 +55,6 @@ export default async function ReservasPage({
   );
   const unpaidCount = reservations.filter((reservation) => reservation.status === "pending_deposit").length;
 
-  const rescheduleOptions = rescheduleOptionsById(reservations);
   const items: ReservasKanbanItem[] = reservations.map((reservation) => {
     const detail = buildReservationDetail(reservation);
     const pending = findPendingRestante(reservation.id);
@@ -76,7 +74,6 @@ export default async function ReservasPage({
       detail,
       settleCents: pending?.amountCents ?? suggested,
       canChargeDeposit,
-      rescheduleOptions: rescheduleOptions[reservation.id],
     };
   });
 

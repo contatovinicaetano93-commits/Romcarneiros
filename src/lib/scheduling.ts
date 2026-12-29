@@ -106,9 +106,9 @@ export function reservationHoldsSlot(
   return true;
 }
 
-function depositLedgerChannel(reservation: Reservation): string | undefined {
+function depositLedger(reservation: Reservation) {
   if (!reservation.depositExternalReference) return undefined;
-  return findLedgerByExternalReference(reservation.depositExternalReference)?.channel;
+  return findLedgerByExternalReference(reservation.depositExternalReference);
 }
 
 /**
@@ -122,8 +122,9 @@ export function reservationAppearsOnAgenda(reservation: Reservation): boolean {
     case "completed":
       return true;
     case "pending_deposit": {
-      const channel = depositLedgerChannel(reservation);
-      return channel === "card_machine" || channel === "pix_rede";
+      const ledger = depositLedger(reservation);
+      if (ledger?.status === "paid") return true;
+      return ledger?.channel === "card_machine" || ledger?.channel === "pix_rede";
     }
     case "cancelled":
     case "no_show":

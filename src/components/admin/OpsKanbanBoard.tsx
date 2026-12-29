@@ -10,11 +10,10 @@ import { NoShowReservationButton } from "@/components/admin/NoShowReservationBut
 import { RescheduleReservationForm } from "@/components/admin/RescheduleReservationForm";
 import type { EncaixeChargeView } from "@/lib/encaixe-types";
 import type { OpsBoardCard, OpsDayBoard } from "@/lib/ops-board";
-import type { RescheduleOptions } from "@/lib/reschedule-types";
+import { statusAllowsReschedule } from "@/lib/reschedule-types";
 
 type OpsKanbanBoardProps = {
   board: OpsDayBoard;
-  rescheduleOptions: Record<string, RescheduleOptions>;
   dates: Array<{ iso: string; label: string }>;
   services: EncaixeServiceOption[];
   nextPath: string;
@@ -33,7 +32,7 @@ function cardClass(card: OpsBoardCard): string {
   return "border-olive/25 bg-olive/10";
 }
 
-export function OpsKanbanBoard({ board, rescheduleOptions, dates, services, nextPath }: OpsKanbanBoardProps) {
+export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBoardProps) {
   const router = useRouter();
   const [professionalId, setProfessionalId] = useState(board.columns[0]?.professionalId ?? "");
   const [encaixe, setEncaixe] = useState<{ time: string; professionalId: string } | null>(null);
@@ -143,7 +142,6 @@ export function OpsKanbanBoard({ board, rescheduleOptions, dates, services, next
                 <li key={`${column.professionalId}-${cell.time}`}>
                   <SlotCell
                     cell={cell}
-                    rescheduleOptions={rescheduleOptions}
                     nextPath={nextPath}
                     onEncaixe={() =>
                       setEncaixe({ time: cell.time, professionalId: column.professionalId })
@@ -168,7 +166,6 @@ export function OpsKanbanBoard({ board, rescheduleOptions, dates, services, next
               <li key={`mobile-${selectedColumn.professionalId}-${cell.time}`}>
                   <SlotCell
                     cell={cell}
-                    rescheduleOptions={rescheduleOptions}
                     nextPath={nextPath}
                     onEncaixe={() =>
                       setEncaixe({
@@ -217,13 +214,11 @@ export function OpsKanbanBoard({ board, rescheduleOptions, dates, services, next
 
 function SlotCell({
   cell,
-  rescheduleOptions,
   nextPath,
   onEncaixe,
   onCharge,
 }: {
   cell: OpsDayBoard["columns"][number]["cells"][number];
-  rescheduleOptions: Record<string, RescheduleOptions>;
   nextPath: string;
   onEncaixe: () => void;
   onCharge: (reservationId: string) => void;
@@ -243,8 +238,20 @@ function SlotCell({
 
   if (cell.kind === "held") {
     return (
-      <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-        {cell.time} · {cell.label}
+      <div className="space-y-1 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+        <p>
+          {cell.time} · {cell.label}
+        </p>
+        {cell.reservationIds.map((reservationId) => (
+          <button
+            key={reservationId}
+            type="button"
+            onClick={() => onCharge(reservationId)}
+            className="w-full rounded-full bg-olive px-3 py-2 text-xs font-semibold text-foam"
+          >
+            Reabrir PIX
+          </button>
+        ))}
       </div>
     );
   }
@@ -258,13 +265,11 @@ function SlotCell({
   }
 
   const reschedule = (card: OpsBoardCard) => {
-    const options = rescheduleOptions[card.reservationId];
-    if (!options) return null;
+    if (!statusAllowsReschedule(card.status)) return null;
     return (
       <RescheduleReservationForm
         key={`${card.reservationId}-${card.reservationStartTime}`}
         reservationId={card.reservationId}
-        options={options}
         nextPath={nextPath}
         movesWholeReservation={card.serviceCount > 1}
       />

@@ -6,7 +6,6 @@ import { WalkInReservationForm } from "@/components/admin/WalkInReservationForm"
 import { formatBRL, formatDate } from "@/lib/format";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { listPricedServices } from "@/lib/pricing";
-import { rescheduleOptionsById } from "@/lib/reschedule-reservation";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   ensureStoreReady,
@@ -150,7 +149,6 @@ export default async function ClientesPage({
       <ClientsRestanteSearch items={pendingRestante} />
       <CustomersDirectory
         customers={customers}
-        rescheduleOptions={rescheduleOptionsById(listReservations())}
       />
     </div>
   );

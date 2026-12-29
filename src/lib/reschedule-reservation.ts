@@ -4,7 +4,7 @@ import { isSameCustomer } from "@/lib/customer-identity";
 import { sendReservationRescheduleEmail } from "@/lib/email/reservation-reschedule";
 import { formatBRL, formatDate } from "@/lib/format";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
-import { getPricedService } from "@/lib/pricing";
+import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
 import { FALLBACK_CHAIR_ID } from "@/lib/professionals";
 import {
   assignmentLabel,
@@ -122,40 +122,46 @@ function currentRemainingCents(reservation: Reservation): number {
   return Math.max(reservation.totalCents - paidCentsFor(reservation.id), 0);
 }
 
+function multiplierChanged(reservation: Reservation, nextDate: string): boolean {
+  return priceMultiplierForDate(reservation.date) !== priceMultiplierForDate(nextDate);
+}
+
 function nextPricesForDate(
   reservation: Reservation,
   nextDate: string,
-): { totalCents: number | null; servicePricesCents: Record<string, number | null> } {
-  const oldMultiplier = priceMultiplierForDate(reservation.date);
-  const newMultiplier = priceMultiplierForDate(nextDate);
-  const snapshot: Record<string, number | null> = {};
-  let total = 0;
-  let missing = false;
-
-  for (const serviceId of reservation.serviceIds) {
-    const stored = reservation.servicePricesCents?.[serviceId];
-    let next: number | null = null;
-    if (stored != null && oldMultiplier > 0) {
-      next = Math.round((stored / oldMultiplier) * newMultiplier);
-    } else {
-      const priced = getPricedService(serviceId);
-      next = priced?.priceCents == null ? null : Math.round(priced.priceCents * newMultiplier);
-    }
-    snapshot[serviceId] = next;
-    if (next == null) missing = true;
-    else total += next;
-  }
-
-  if (!missing) return { totalCents: total, servicePricesCents: snapshot };
-
-  if (reservation.totalCents != null && oldMultiplier > 0) {
+): { totalCents: number | null; servicePricesCents: Record<string, number | null> | undefined } {
+  if (!multiplierChanged(reservation, nextDate)) {
     return {
-      totalCents: Math.round((reservation.totalCents / oldMultiplier) * newMultiplier),
-      servicePricesCents: reservation.servicePricesCents ?? snapshot,
+      totalCents: reservation.totalCents,
+      servicePricesCents: reservation.servicePricesCents,
     };
   }
 
-  return { totalCents: reservation.totalCents, servicePricesCents: snapshot };
+  const oldMultiplier = priceMultiplierForDate(reservation.date);
+  const newMultiplier = priceMultiplierForDate(nextDate);
+  if (reservation.totalCents == null || oldMultiplier <= 0) {
+    return {
+      totalCents: reservation.totalCents,
+      servicePricesCents: reservation.servicePricesCents,
+    };
+  }
+
+  const snapshot: Record<string, number | null> | undefined = reservation.servicePricesCents
+    ? Object.fromEntries(
+        reservation.serviceIds.map((serviceId) => {
+          const stored = reservation.servicePricesCents?.[serviceId];
+          return [
+            serviceId,
+            stored == null ? null : Math.round((stored / oldMultiplier) * newMultiplier),
+          ];
+        }),
+      )
+    : undefined;
+
+  return {
+    totalCents: Math.round((reservation.totalCents / oldMultiplier) * newMultiplier),
+    servicePricesCents: snapshot,
+  };
 }
 
 export function previewReschedulePrice(
@@ -166,11 +172,13 @@ export function previewReschedulePrice(
   const currentRemaining = currentRemainingCents(reservation);
   const nextPrices = nextPricesForDate(reservation, nextDate);
   const nextTotal = nextPrices.totalCents;
-  const nextRemaining = nextTotal == null ? currentRemaining : Math.max(nextTotal - paidCents, 0);
+  const priceChanged = multiplierChanged(reservation, nextDate);
+  const nextRemaining = !priceChanged
+    ? currentRemaining
+    : nextTotal == null
+      ? currentRemaining
+      : Math.max(nextTotal - paidCents, 0);
   const overpaidCents = nextTotal == null ? 0 : Math.max(paidCents - nextTotal, 0);
-  const priceChanged =
-    reservation.date !== nextDate &&
-    (reservation.totalCents !== nextTotal || currentRemaining !== nextRemaining);
   const restante = restanteOf(reservation.id);
   let blockedReason: string | null = null;
 
@@ -315,16 +323,21 @@ function planShift(
   return { ok: true, assignments };
 }
 
-function operationOpenDates(): string[] {
+function operationOpenDates(reservationDate: string): string[] {
+  const today = todayIsoSaoPaulo();
   const dates: string[] = [];
   const cursor = new Date(`${OPERATION.startDate}T12:00:00Z`);
   const end = new Date(`${OPERATION.endDate}T12:00:00Z`);
   while (cursor <= end) {
     const iso = cursor.toISOString().slice(0, 10);
-    if (isOperationOpenDate(iso)) dates.push(iso);
+    if (isOperationOpenDate(iso) && (iso >= today || iso === reservationDate)) dates.push(iso);
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return dates;
+}
+
+function dayAlreadyPassed(date: string, reservationDate: string): boolean {
+  return date < todayIsoSaoPaulo() && date !== reservationDate;
 }
 
 /** Horários livres no dia pedido, mantendo os profissionais e a duração já gravados. */
@@ -334,7 +347,7 @@ export function listRescheduleSlots(
   date = reservation.date,
 ): string[] {
   if (!canRescheduleReservation(reservation.status)) return [];
-  if (!isOperationOpenDate(date)) return [];
+  if (!isOperationOpenDate(date) || dayAlreadyPassed(date, reservation.date)) return [];
   const preview = previewReschedulePrice(reservation, date);
   if (preview.blockedReason) return [];
   const context = buildContext(reservation, reservations, date);
@@ -359,7 +372,7 @@ export function rescheduleOptionsFor(
     currentDate: reservation.date,
     currentDateLabel: formatDate(reservation.date),
     currentStartTime: reservation.startTime,
-    days: operationOpenDates().map((date) => ({
+    days: operationOpenDates(reservation.date).map((date) => ({
       date,
       dateLabel: formatDate(date),
       slots: listRescheduleSlots(reservation, reservations, date),
@@ -426,6 +439,11 @@ async function applyRemainingAfterPriceChange(
     return { ok: true };
   }
 
+  if (restante?.status === "cancelled" && nextRemaining > 0) {
+    await updateLedgerStatus(restante.id, "pending", { amountCents: nextRemaining });
+    return { ok: true };
+  }
+
   if (nextRemaining > 0) {
     await ensureRestanteEntry(reservation.id, nextTotalCents, paidCents);
   }
@@ -459,8 +477,8 @@ async function rescheduleLocked(input: RescheduleInput): Promise<RescheduleResul
   }
 
   const nextDate = (input.date?.trim() || reservation.date).trim();
-  if (!isOperationOpenDate(nextDate)) {
-    return { ok: false, error: "Escolha um dia aberto da temporada." };
+  if (!isOperationOpenDate(nextDate) || dayAlreadyPassed(nextDate, reservation.date)) {
+    return { ok: false, error: "Escolha um dia aberto que ainda não passou." };
   }
 
   const nextStart = parseTimeToMinutes(input.startTime);
@@ -481,19 +499,63 @@ async function rescheduleLocked(input: RescheduleInput): Promise<RescheduleResul
   const startTime = formatMinutesToTime(nextStart);
   const previousDate = reservation.date;
   const previousStartTime = reservation.startTime;
+  const previousAssignments = reservation.assignments;
+  const previousTotalCents = reservation.totalCents;
+  const previousServicePrices = reservation.servicePricesCents;
+  const priceChanges = multiplierChanged(reservation, nextDate);
   const nextPrices = nextPricesForDate(reservation, nextDate);
-
-  const remainingUpdate = await applyRemainingAfterPriceChange(reservation, nextPrices.totalCents);
-  if (!remainingUpdate.ok) return remainingUpdate;
+  const previousRestante = restanteOf(reservation.id);
+  const previousLedger = previousRestante ? { ...previousRestante } : null;
 
   const updated = await updateReservation(reservation.id, {
     date: nextDate,
     startTime,
     assignments: plan.assignments,
-    totalCents: nextPrices.totalCents,
-    servicePricesCents: nextPrices.servicePricesCents,
+    ...(priceChanges
+      ? {
+          totalCents: nextPrices.totalCents,
+          servicePricesCents: nextPrices.servicePricesCents,
+        }
+      : {}),
   });
   if (!updated) return { ok: false, error: "Não foi possível salvar o novo agendamento." };
+
+  if (priceChanges) {
+    try {
+      const remainingUpdate = await applyRemainingAfterPriceChange(
+        { ...reservation, id: reservation.id },
+        nextPrices.totalCents,
+      );
+      if (!remainingUpdate.ok) {
+        await updateReservation(reservation.id, {
+          date: previousDate,
+          startTime: previousStartTime,
+          assignments: previousAssignments,
+          totalCents: previousTotalCents,
+          servicePricesCents: previousServicePrices,
+        });
+        return remainingUpdate;
+      }
+    } catch (error) {
+      if (previousLedger) {
+        await updateLedgerStatus(previousLedger.id, previousLedger.status, {
+          amountCents: previousLedger.amountCents,
+        });
+      } else {
+        const created = restanteOf(reservation.id);
+        if (created?.status === "pending") await updateLedgerStatus(created.id, "cancelled");
+      }
+      await updateReservation(reservation.id, {
+        date: previousDate,
+        startTime: previousStartTime,
+        assignments: previousAssignments,
+        totalCents: previousTotalCents,
+        servicePricesCents: previousServicePrices,
+      });
+      console.error("[reagendar] falha ao atualizar o restante", error);
+      return { ok: false, error: "Não foi possível atualizar o restante. A ficha voltou ao horário anterior." };
+    }
+  }
 
   let emailSent = false;
   let emailNote: string | null = null;

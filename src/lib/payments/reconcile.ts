@@ -123,7 +123,7 @@ export async function confirmReservationAfterPaidDeposit(
       assignments: slot.assignments,
     });
     const reopened = getReservation(reservationId);
-    if (reopened) {
+    if (reopened && !reopened.confirmationEmailSentAt) {
       await sendReservationConfirmationEmail({
         reservation: reopened,
         depositCents,
@@ -144,7 +144,7 @@ export async function confirmReservationAfterPaidDeposit(
       depositCents,
     });
     const confirmedReservation = getReservation(reservationId);
-    if (confirmedReservation) {
+    if (confirmedReservation && !confirmedReservation.confirmationEmailSentAt) {
       await sendReservationConfirmationEmail({
         reservation: confirmedReservation,
         depositCents,
@@ -173,9 +173,6 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
     return { ok: false, error: "Lançamento não encontrado para a referência/txid" };
   }
 
-  const wasAlreadyPaid = entry.status === "paid";
-  const statusBefore = getReservation(entry.reservationId)?.status;
-  const wasAlreadyConfirmed = statusBefore === "confirmed" || statusBefore === "completed";
   const paidAt = event.status === "paid" ? (event.paidAt ?? new Date().toISOString()) : null;
 
   const updated = await updateLedgerStatus(entry.id, event.status, {
@@ -202,13 +199,6 @@ export async function applyItauPaymentEvent(event: ItauPaymentEvent): Promise<{
         reservation.totalCents,
         event.amountCents ?? updated.amountCents,
       );
-    }
-
-    if (confirmed && reservation && !(wasAlreadyPaid && wasAlreadyConfirmed)) {
-      await sendReservationConfirmationEmail({
-        reservation,
-        depositCents: event.amountCents ?? updated.amountCents,
-      });
     }
   }
 

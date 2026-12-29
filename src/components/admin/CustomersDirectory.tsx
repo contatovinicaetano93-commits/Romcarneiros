@@ -3,8 +3,6 @@
 import { useMemo, useState } from "react";
 import { CustomerExpandable } from "@/components/admin/CustomerExpandable";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
-import type { RescheduleOptions } from "@/lib/reschedule-types";
-
 export type CustomerDirectoryEntry = {
   name: string;
   phone: string;
@@ -15,7 +13,6 @@ export type CustomerDirectoryEntry = {
 
 type CustomersDirectoryProps = {
   customers: CustomerDirectoryEntry[];
-  rescheduleOptions: Record<string, RescheduleOptions>;
 };
 
 function normalizeQuery(value: string): string {
@@ -29,7 +26,7 @@ function normalizeQuery(value: string): string {
 /**
  * Lista de clientes em ordem alfabética, com busca por nome ou telefone.
  */
-export function CustomersDirectory({ customers, rescheduleOptions }: CustomersDirectoryProps) {
+export function CustomersDirectory({ customers }: CustomersDirectoryProps) {
   const [query, setQuery] = useState("");
 
   const sorted = useMemo(() => {
@@ -84,7 +81,6 @@ export function CustomersDirectory({ customers, rescheduleOptions }: CustomersDi
                 reservationsCount={customer.reservationsCount}
                 lastDate={customer.lastDate}
                 reservations={customer.reservations}
-                rescheduleOptions={rescheduleOptions}
               />
             </li>
           ))}

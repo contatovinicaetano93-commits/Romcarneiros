@@ -68,25 +68,28 @@ export async function ensureSchema(): Promise<void> {
       `;
       // Durações confirmadas pela Amanda em 29/12/2026. Zera só a duração salva
       // para o catálogo valer; o preço editado no painel permanece.
-      await sql`
-        WITH ins AS (
-          INSERT INTO schema_migrations (id)
-          VALUES ('20261229_duracoes_amanda')
-          ON CONFLICT (id) DO NOTHING
-          RETURNING id
-        )
-        UPDATE service_prices
-        SET duration_minutes = NULL
-        WHERE service_id IN (
-          'svc_manutencao-mega',
-          'svc_remocao-gel',
-          'svc_conserto-unha',
-          'svc_remover-alongamento',
-          'svc_remover-esmalte-gel',
-          'svc_esmaltacao-gel'
-        )
-          AND EXISTS (SELECT 1 FROM ins)
-      `;
+      // Prévia da Vercel usa o banco de produção: só aplica depois do merge.
+      if (process.env.VERCEL_ENV !== "preview") {
+        await sql`
+          WITH ins AS (
+            INSERT INTO schema_migrations (id)
+            VALUES ('20261229_duracoes_amanda')
+            ON CONFLICT (id) DO NOTHING
+            RETURNING id
+          )
+          UPDATE service_prices
+          SET duration_minutes = NULL
+          WHERE service_id IN (
+            'svc_manutencao-mega',
+            'svc_remocao-gel',
+            'svc_conserto-unha',
+            'svc_remover-alongamento',
+            'svc_remover-esmalte-gel',
+            'svc_esmaltacao-gel'
+          )
+            AND EXISTS (SELECT 1 FROM ins)
+        `;
+      }
       await sql`
         CREATE TABLE IF NOT EXISTS international_payments (
           id TEXT PRIMARY KEY,

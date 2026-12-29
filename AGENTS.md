@@ -267,12 +267,12 @@ Nenhuma alteração de código aberta no momento.
 | Encaixe pela maquininha não expira sozinho | O pagamento pode ter sido aprovado antes da baixa. |
 | Cancelamento do painel é definitivo e mantém pagamentos recebidos no caixa | Um PIX atrasado não reabre a ficha; estornos são manuais. |
 | Painel do profissional não consulta o Itaú | A consulta atrasava a entrada. |
-| Ajuste de agendamento muda dia e horário, mantendo profissionais, duração e o sinal já pago | Pedido da operação. No 31/12 o restante acompanha o acréscimo de 20%. Sem estorno automático se o pago superar o novo total. |
+| Ajuste de agendamento muda dia e horário, mantendo profissionais, duração e o sinal já pago | Pedido da operação. Preço e restante só mudam quando o multiplicador do dia muda, a partir do valor gravado na ficha. Sem estorno automático se o pago superar o novo total. Horários do ajuste são calculados ao abrir o formulário. |
 | Agenda do chão de loja mostra só atendimento pago; PIX pendente segura o horário sem aparecer como cliente agendada | A operação viu quem não pagou o sinal entrar na agenda. Encaixe de maquininha continua visível para a baixa. |
 | Canceladas continuam visíveis em Reservas | A operação pediu para continuar vendo. |
 | Falta (`no_show`) libera o horário e mantém o sinal no caixa | O sinal não é reembolsável. A operação usava cancelar para isso. |
 | Manutenção de Mega só com Lucas Sales | Confirmado pela operação em 29/12/2026. |
-| Durações confirmadas: Mega 60, remoção em gel 30, conserto 30, remover alongamento 40, remover esmalte em gel 30, esmaltação em gel 40 | A duração salva no painel desses serviços foi zerada para valer o catálogo. Fichas antigas não mudam. |
+| Durações confirmadas: Mega 60, remoção em gel 30, conserto 30, remover alongamento 40, remover esmalte em gel 30, esmaltação em gel 40 | A duração salva no painel desses serviços é zerada para valer o catálogo, só fora de prévia. Fichas antigas não mudam. |
 | Preços ocultos na página inicial e visíveis na reserva | Decisão de apresentação do site. |
 | PayPal descontinuado | Decisão do cliente em 28/12/2026. |
 | Textos da marca seguem a copy da assessoria | Definidos em `src/lib/site-copy.ts`. |
