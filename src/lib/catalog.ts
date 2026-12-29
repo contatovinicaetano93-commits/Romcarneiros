@@ -146,7 +146,7 @@ export const SERVICES: Service[] = [
     "unhas",
     "Gel de longa duração com brilho de verão.",
     43000,
-    50,
+    40,
   ),
   svc("blindagem", "Blindagem 300", "unhas", "Blindagem para proteção e resistência.", 46000, 50),
   svc("remocao-gel", "Remoção em Gel", "unhas", "Remoção cuidadosa do gel.", 26000, 30),
@@ -157,7 +157,7 @@ export const SERVICES: Service[] = [
     "unhas",
     "Remoção do alongamento de unhas.",
     26000,
-    30,
+    40,
   ),
   svc(
     "remover-esmalte-gel",

@@ -56,11 +56,13 @@ export type Reservation = {
 };
 
 export type FailedReservationEmail = {
-  kind: "confirmation" | "unpaid";
+  kind: "confirmation" | "unpaid" | "reschedule";
   failedAt: string;
   attempts: number;
   variant?: "deposit" | "pay_on_day" | "paid_in_full";
   paidUsd?: string;
+  previousDate?: string;
+  previousStartTime?: string;
 };
 
 /** Tipo do lançamento no Caixa — sinal online ou restante no local. */

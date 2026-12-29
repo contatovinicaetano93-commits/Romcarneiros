@@ -77,7 +77,12 @@ export function buildReservationMoneyDetail(reservation: Reservation): Reservati
   }
 
   const suggested = suggestedRestanteCents(reservation.totalCents, reservation.depositCents);
-  if (suggested != null && suggested > 0 && reservation.status !== "cancelled") {
+  if (
+    suggested != null &&
+    suggested > 0 &&
+    reservation.status !== "cancelled" &&
+    reservation.status !== "no_show"
+  ) {
     return {
       totalLabel:
         reservation.totalCents != null ? formatBRL(reservation.totalCents) : "Sob consulta",

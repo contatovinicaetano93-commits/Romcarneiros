@@ -2,6 +2,18 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 29/12/2026 — Correções da revisão do reagendamento e da agenda
+
+- **O que mudou:** O reagendamento só mexe em preço e restante quando o multiplicador do dia muda, partindo do valor gravado na ficha. Horários do ajuste passam a ser calculados só ao abrir o formulário. Dias que já passaram saem da lista. A confirmação inicial sai só na transição para confirmada. A nova tentativa do e-mail de reagendamento guarda o horário anterior. A migração de durações não roda em prévia. O horário preso por PIX na agenda ganhou o botão Reabrir PIX. Sinal já pago aparece na agenda e na visão geral mesmo se a confirmação ainda não fechou. Encaixe de maquininha volta a contar na visão do dia. Falha do e-mail de reagendamento não apaga uma confirmação que ainda precisa ser reenviada.
+- **Por quê:** Revisão da PR #99 antes de levar ao Vini. A prévia já tinha registrado a migração `20261229_duracoes_amanda` no banco real; a única linha desses serviços já estava com duração nula.
+- **Arquivos principais:** `src/lib/reschedule-reservation.ts`, `src/app/api/admin/reschedule/route.ts`, `src/lib/payments/reconcile.ts`, `src/lib/db.ts`, `src/lib/ops-board.ts`, `src/components/admin/RescheduleReservationForm.tsx`
+
+## 29/12/2026 — Ajustes da operação: duração, agenda, reagendamento, e-mail e falta
+
+- **O que mudou:** Confirma as durações pedidas pela Amanda e zera a duração salva no painel desses serviços, sem alterar fichas já feitas. A agenda passa a mostrar como atendimento só quem pagou; PIX pendente segura o horário sem aparecer como cliente agendada. O ajuste de agendamento muda dia e horário, recalcula o restante no 31/12 e avisa a cliente por e-mail. Entra o botão Marcar falta.
+- **Por quê:** Respostas da Amanda na operação do salão.
+- **Arquivos principais:** `src/lib/catalog.ts`, `src/lib/db.ts`, `src/lib/ops-board.ts`, `src/lib/reschedule-reservation.ts`, `src/lib/mark-no-show.ts`, `src/lib/email/reservation-reschedule.ts`
+
 ## 29/12/2026 — Painel e site mais rápidos para o pico
 
 - **O que mudou:** O painel abre sem esperar a consulta ao Itaú. A conferência de pagamento segue depois, e a tela só atualiza se alguma ficha mudou. A leitura do banco voltou a ser uma por pedido, para a trava de reserva ver o estado atual. A confirmação de PIX cancelado continua uma ficha por vez. O token do Itaú é reaproveitado e descartado se o banco recusar. A página inicial ficou estática, o carrossel carrega menos fotos de uma vez e as imagens grandes foram comprimidas. Telas lentas mostram aviso de carregamento. O botão de confirmar encaixe ficou acima do menu no celular.

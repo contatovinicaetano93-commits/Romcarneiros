@@ -2,7 +2,6 @@ import Link from "next/link";
 import { OpsKanbanBoard } from "@/components/admin/OpsKanbanBoard";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RescheduleFlash } from "@/components/admin/RescheduleFlash";
-import { rescheduleSlotsById } from "@/lib/reschedule-reservation";
 import { OPERATION, isOperationOpenDate, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
 import { buildOpsDayBoard, operationDates } from "@/lib/ops-board";
@@ -36,6 +35,7 @@ export default async function AdminAgendaPage({
   const cancelar = firstParam(params.cancelar);
   const troca = firstParam(params.troca);
   const flashProfissional = firstParam(params.profissional);
+  const falta = firstParam(params.falta);
   const walkin = firstParam(params.walkin);
   const flashCliente = firstParam(params.cliente);
   const msg = firstParam(params.msg);
@@ -63,7 +63,7 @@ export default async function AdminAgendaPage({
       <PageHeader
         eyebrow="Chão de loja"
         title="Agenda do dia"
-        description="Veja quem está em cada cadeira. Horário livre aparece como Livre. Toque nele para encaixar. No encaixe, gere o PIX ou cobre na maquininha. Amarelo ainda não pagou: não atender."
+        description="Veja quem já pagou em cada cadeira. Horário livre aparece como Livre. PIX ainda não pago segura o horário, mas não entra como atendimento. Encaixe na maquininha continua amarelo até a baixa."
       />
 
       <div className="flex flex-wrap gap-2">
@@ -149,11 +149,22 @@ export default async function AdminAgendaPage({
         </p>
       ) : null}
 
+      {falta === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Falta marcada{flashCliente ? ` para ${flashCliente}` : ""}. Horário liberado. O sinal
+          permanece no caixa.
+        </p>
+      ) : null}
+      {falta === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível marcar a falta."}
+        </p>
+      ) : null}
+
       <RescheduleFlash params={params} />
 
       <OpsKanbanBoard
         board={board}
-        rescheduleSlots={rescheduleSlotsById(reservations, date)}
         dates={dates}
         services={services}
         nextPath={`/admin/agenda?dia=${date}`}

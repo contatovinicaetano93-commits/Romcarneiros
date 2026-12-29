@@ -5,7 +5,8 @@ import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import {
   resolveReservationAssignments,
-  reservationHoldsSlot,
+  reservationAppearsOnAgenda,
+  reservationHoldsAgendaSlotWithoutVisit,
   SLOT_STEP_MINUTES,
 } from "@/lib/scheduling";
 import {
@@ -36,6 +37,7 @@ export type OpsBoardCard = {
 
 export type OpsBoardCell =
   | { kind: "free"; time: string }
+  | { kind: "held"; time: string; label: string; reservationIds: string[] }
   | { kind: "busy"; time: string; cards: OpsBoardCard[]; continues: boolean };
 
 export type OpsBoardColumn = {
@@ -80,7 +82,10 @@ export function agendaSlots(): string[] {
 
 export function buildOpsDayBoard(date: string, reservations: Reservation[]): OpsDayBoard {
   const dayReservations = reservations.filter(
-    (reservation) => reservation.date === date && reservationHoldsSlot(reservation),
+    (reservation) => reservation.date === date && reservationAppearsOnAgenda(reservation),
+  );
+  const heldReservations = reservations.filter(
+    (reservation) => reservation.date === date && reservationHoldsAgendaSlotWithoutVisit(reservation),
   );
   const slots = agendaSlots();
   const professionals = [
@@ -149,13 +154,54 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
       }
     }
 
+    const heldBlocks: Array<{ start: number; end: number; reservationId: string }> = [];
+    for (const reservation of heldReservations) {
+      const resolved = resolveReservationAssignments(reservation, heldReservations);
+      const assignments =
+        resolved.length > 0
+          ? resolved
+          : [
+              {
+                professionalId: FALLBACK_CHAIR_ID,
+                startTime: reservation.startTime,
+                endTime:
+                  buildReservationDetail(reservation, heldReservations).endTime ??
+                  reservation.startTime,
+              },
+            ];
+      for (const assignment of assignments) {
+        if (assignment.professionalId !== professional.id) continue;
+        const start = parseTimeToMinutes(assignment.startTime);
+        const end = parseTimeToMinutes(assignment.endTime);
+        if (start == null || end == null) continue;
+        heldBlocks.push({ start, end, reservationId: reservation.id });
+      }
+    }
+
     const cells: OpsBoardCell[] = slots.map((time) => {
       const slotStart = parseTimeToMinutes(time) ?? 0;
       const slotEnd = slotStart + SLOT_STEP_MINUTES;
       const hits = blocks
         .filter((block) => intervalsOverlap(slotStart, slotEnd, block.start, block.end))
         .sort((a, b) => a.start - b.start || a.card.customerName.localeCompare(b.card.customerName));
-      if (hits.length === 0) return { kind: "free", time };
+      if (hits.length === 0) {
+        const heldIds = [
+          ...new Set(
+            heldBlocks
+              .filter((block) => intervalsOverlap(slotStart, slotEnd, block.start, block.end))
+              .map((block) => block.reservationId),
+          ),
+        ];
+        if (heldIds.length > 0) {
+          return {
+            kind: "held",
+            time,
+            label: "Horário reservado — aguardando PIX. Não atender e não encaixar.",
+            reservationIds: heldIds,
+          };
+        }
+        return { kind: "free", time };
+      }
       const starting = hits.filter((block) => block.start >= slotStart);
       const visible = starting.length > 0 ? starting : hits;
       return {
@@ -178,7 +224,7 @@ export function buildOpsDayBoard(date: string, reservations: Reservation[]): Ops
   const visibleColumns = columns.filter(
     (column) =>
       column.professionalId !== FALLBACK_CHAIR_ID ||
-      column.cells.some((cell) => cell.kind === "busy"),
+      column.cells.some((cell) => cell.kind === "busy" || cell.kind === "held"),
   );
 
   return {

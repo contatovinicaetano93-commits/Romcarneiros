@@ -2,7 +2,6 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { RescheduleFlash } from "@/components/admin/RescheduleFlash";
 import { ReservasKanban, type ReservasKanbanItem } from "@/components/admin/ReservasKanban";
-import { rescheduleSlotsById } from "@/lib/reschedule-reservation";
 import { UnpaidReservationMessages } from "@/components/admin/UnpaidReservationMessages";
 import { buildReservationDetail } from "@/lib/reservation-detail";
 import { unpaidReservationMessages } from "@/lib/unpaid-reservation-message";
@@ -36,6 +35,7 @@ export default async function ReservasPage({
   const troca = firstParam(params.troca);
   const flashCliente = firstParam(params.cliente);
   const flashProfissional = firstParam(params.profissional);
+  const falta = firstParam(params.falta);
   const msg = firstParam(params.msg);
 
   const reservations = listReservations();
@@ -55,7 +55,6 @@ export default async function ReservasPage({
   );
   const unpaidCount = reservations.filter((reservation) => reservation.status === "pending_deposit").length;
 
-  const rescheduleSlots = rescheduleSlotsById(reservations);
   const items: ReservasKanbanItem[] = reservations.map((reservation) => {
     const detail = buildReservationDetail(reservation);
     const pending = findPendingRestante(reservation.id);
@@ -75,7 +74,6 @@ export default async function ReservasPage({
       detail,
       settleCents: pending?.amountCents ?? suggested,
       canChargeDeposit,
-      rescheduleSlots: rescheduleSlots[reservation.id],
     };
   });
 
@@ -123,6 +121,18 @@ export default async function ReservasPage({
       {troca === "erro" ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
           {msg ?? "Não foi possível trocar o profissional."}
+        </p>
+      ) : null}
+
+      {falta === "ok" ? (
+        <p className="rounded-xl border border-olive/20 bg-olive/10 px-4 py-3 text-sm text-olive-deep">
+          Falta marcada{flashCliente ? ` para ${flashCliente}` : ""}. Horário liberado. O sinal
+          permanece no caixa.
+        </p>
+      ) : null}
+      {falta === "erro" ? (
+        <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
+          {msg ?? "Não foi possível marcar a falta."}
         </p>
       ) : null}
 

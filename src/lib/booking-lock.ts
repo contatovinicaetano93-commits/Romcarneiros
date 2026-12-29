@@ -47,3 +47,15 @@ export async function withBookingDateLock<T>(date: string, fn: () => Promise<T>)
 
   throw new Error("BOOKING_LOCK_BUSY");
 }
+
+/** Trava as datas em ordem estável, para mudar o dia sem cruzar outra reserva. */
+export async function withBookingDatesLock<T>(dates: string[], fn: () => Promise<T>): Promise<T> {
+  const unique = [...new Set(dates.map((date) => date.trim()).filter(Boolean))].sort();
+  const run = async (index: number): Promise<T> => {
+    if (index >= unique.length) return fn();
+    const date = unique[index];
+    if (!date) return fn();
+    return withBookingDateLock(date, () => run(index + 1));
+  };
+  return run(0);
+}

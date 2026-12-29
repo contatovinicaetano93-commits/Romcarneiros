@@ -106,7 +106,7 @@ export async function sendReservationReminderEmail(input: {
       html,
       text,
     },
-    `reservation-reminder/${input.reservation.id}`,
+    `reservation-reminder/${input.reservation.id}/${input.reservation.date}`,
   );
   if (error) {
     console.error("[email] lembrete reserva falhou", error);

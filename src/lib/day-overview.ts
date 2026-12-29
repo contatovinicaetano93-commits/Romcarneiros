@@ -1,6 +1,7 @@
 import { listActiveServices, SERVICE_CATEGORIES, SERVICES } from "@/lib/catalog";
 import { formatBRL } from "@/lib/format";
 import { RESERVATION_STATUS_LABEL } from "@/lib/labels";
+import { reservationAppearsOnAgenda } from "@/lib/scheduling";
 import { findPendingRestante, listLedgerEntries, listReservations } from "@/lib/store";
 import type { Reservation, ReservationStatus, ServiceCategory } from "@/lib/types";
 
@@ -48,20 +49,9 @@ export type DayOverview = {
   timeline: DayOverviewSlot[];
 };
 
-function isActiveForFloor(status: ReservationStatus): boolean {
-  switch (status) {
-    case "pending_deposit":
-    case "confirmed":
-    case "completed":
-    case "no_show":
-      return true;
-    case "cancelled":
-      return false;
-    default: {
-      const _never: never = status;
-      return _never;
-    }
-  }
+function isActiveForFloor(reservation: Reservation): boolean {
+  if (reservation.status === "no_show") return true;
+  return reservationAppearsOnAgenda(reservation);
 }
 
 /**
@@ -73,9 +63,7 @@ export function buildDayOverview(date: string): DayOverview {
   const categoryLabel = new Map(SERVICE_CATEGORIES.map((category) => [category.id, category.label]));
 
   const dayReservations = listReservations().filter((reservation) => reservation.date === date);
-  const floorReservations = dayReservations.filter((reservation) =>
-    isActiveForFloor(reservation.status),
-  );
+  const floorReservations = dayReservations.filter((reservation) => isActiveForFloor(reservation));
 
   let confirmedCount = 0;
   let pendingDepositCount = 0;

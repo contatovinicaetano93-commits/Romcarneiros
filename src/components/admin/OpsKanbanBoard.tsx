@@ -6,13 +6,14 @@ import { useMemo, useState } from "react";
 import { ChangeProfessionalForm } from "@/components/admin/ChangeProfessionalForm";
 import { EncaixeChargePanel } from "@/components/admin/EncaixeChargePanel";
 import { EncaixeForm, type EncaixeServiceOption } from "@/components/admin/EncaixeForm";
+import { NoShowReservationButton } from "@/components/admin/NoShowReservationButton";
 import { RescheduleReservationForm } from "@/components/admin/RescheduleReservationForm";
 import type { EncaixeChargeView } from "@/lib/encaixe-types";
 import type { OpsBoardCard, OpsDayBoard } from "@/lib/ops-board";
+import { statusAllowsReschedule } from "@/lib/reschedule-types";
 
 type OpsKanbanBoardProps = {
   board: OpsDayBoard;
-  rescheduleSlots: Record<string, string[]>;
   dates: Array<{ iso: string; label: string }>;
   services: EncaixeServiceOption[];
   nextPath: string;
@@ -31,7 +32,7 @@ function cardClass(card: OpsBoardCard): string {
   return "border-olive/25 bg-olive/10";
 }
 
-export function OpsKanbanBoard({ board, rescheduleSlots, dates, services, nextPath }: OpsKanbanBoardProps) {
+export function OpsKanbanBoard({ board, dates, services, nextPath }: OpsKanbanBoardProps) {
   const router = useRouter();
   const [professionalId, setProfessionalId] = useState(board.columns[0]?.professionalId ?? "");
   const [encaixe, setEncaixe] = useState<{ time: string; professionalId: string } | null>(null);
@@ -98,8 +99,8 @@ export function OpsKanbanBoard({ board, rescheduleSlots, dates, services, nextPa
       </div>
 
       <p className="text-sm text-ink/60">
-        Toque em um horário livre para encaixar. Amarelo = ainda não pagou, não atender. Toque na
-        ficha amarela para mandar o PIX ou mostrar a maquininha.
+        Toque em um horário livre para encaixar. A agenda mostra quem já pagou. Amarelo = encaixe
+        na maquininha ainda sem baixa. Horário reservado por PIX pendente não aparece como livre.
       </p>
       {chargeError ? (
         <p className="rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
@@ -141,7 +142,6 @@ export function OpsKanbanBoard({ board, rescheduleSlots, dates, services, nextPa
                 <li key={`${column.professionalId}-${cell.time}`}>
                   <SlotCell
                     cell={cell}
-                    rescheduleSlots={rescheduleSlots}
                     nextPath={nextPath}
                     onEncaixe={() =>
                       setEncaixe({ time: cell.time, professionalId: column.professionalId })
@@ -166,7 +166,6 @@ export function OpsKanbanBoard({ board, rescheduleSlots, dates, services, nextPa
               <li key={`mobile-${selectedColumn.professionalId}-${cell.time}`}>
                   <SlotCell
                     cell={cell}
-                    rescheduleSlots={rescheduleSlots}
                     nextPath={nextPath}
                     onEncaixe={() =>
                       setEncaixe({
@@ -215,13 +214,11 @@ export function OpsKanbanBoard({ board, rescheduleSlots, dates, services, nextPa
 
 function SlotCell({
   cell,
-  rescheduleSlots,
   nextPath,
   onEncaixe,
   onCharge,
 }: {
   cell: OpsDayBoard["columns"][number]["cells"][number];
-  rescheduleSlots: Record<string, string[]>;
   nextPath: string;
   onEncaixe: () => void;
   onCharge: (reservationId: string) => void;
@@ -239,6 +236,26 @@ function SlotCell({
     );
   }
 
+  if (cell.kind === "held") {
+    return (
+      <div className="space-y-1 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+        <p>
+          {cell.time} · {cell.label}
+        </p>
+        {cell.reservationIds.map((reservationId) => (
+          <button
+            key={reservationId}
+            type="button"
+            onClick={() => onCharge(reservationId)}
+            className="w-full rounded-full bg-olive px-3 py-2 text-xs font-semibold text-foam"
+          >
+            Reabrir PIX
+          </button>
+        ))}
+      </div>
+    );
+  }
+
   if (cell.continues) {
     return (
       <div className="rounded-xl bg-mist px-3 py-2 text-xs text-ink/45">
@@ -248,14 +265,11 @@ function SlotCell({
   }
 
   const reschedule = (card: OpsBoardCard) => {
-    const slots = rescheduleSlots[card.reservationId];
-    if (!slots) return null;
+    if (!statusAllowsReschedule(card.status)) return null;
     return (
       <RescheduleReservationForm
         key={`${card.reservationId}-${card.reservationStartTime}`}
         reservationId={card.reservationId}
-        currentStartTime={card.reservationStartTime}
-        slots={slots}
         nextPath={nextPath}
         movesWholeReservation={card.serviceCount > 1}
       />
@@ -317,6 +331,13 @@ function SlotCell({
                     },
                   ]}
                 />
+                {card.status === "confirmed" ? (
+                  <NoShowReservationButton
+                    reservationId={card.reservationId}
+                    customerName={card.customerName}
+                    nextPath={nextPath}
+                  />
+                ) : null}
               </div>
             ) : null}
           </article>

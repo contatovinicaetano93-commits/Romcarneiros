@@ -10,7 +10,9 @@ import { syncRedeSalesForDate, todayIsoSaoPaulo } from "@/lib/payments/rede/sync
 import { parseDurationMinutes, parsePriceBrlToCents } from "@/lib/pricing";
 import { cancelReservationById } from "@/lib/cancel-reservation";
 import { changeReservationProfessional } from "@/lib/change-professional";
+import { markReservationNoShow } from "@/lib/mark-no-show";
 import { rescheduleReservation } from "@/lib/reschedule-reservation";
+import { formatDate } from "@/lib/format";
 import { proveItauDepositPaid } from "@/lib/payments/itau/client";
 import { confirmReservationAfterPaidDeposit, ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { settleRestanteManually } from "@/lib/payments/settle";
@@ -558,12 +560,13 @@ export async function rescheduleReservationAction(formData: FormData) {
   }
 
   const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const date = String(formData.get("date") ?? "").trim();
   const startTime = String(formData.get("startTime") ?? "").trim();
   const nextRaw = String(formData.get("next") ?? "/admin/reservas").trim();
   const next =
     nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw : "/admin/reservas";
 
-  const result = await rescheduleReservation({ reservationId, startTime });
+  const result = await rescheduleReservation({ reservationId, date, startTime });
 
   const join = next.includes("?") ? "&" : "?";
   if (!result.ok) {
@@ -577,7 +580,39 @@ export async function rescheduleReservationAction(formData: FormData) {
   revalidatePath("/admin/caixa");
   revalidatePath("/admin/imprimir");
   revalidatePath("/admin/profissionais");
+  const emailParam = result.emailSent
+    ? "ok"
+    : result.emailNote
+      ? result.emailNote
+      : "";
   redirect(
-    `${next}${join}horario=ok&cliente=${encodeURIComponent(result.customerName)}&novo=${encodeURIComponent(result.startTime)}`,
+    `${next}${join}horario=ok&cliente=${encodeURIComponent(result.customerName)}&novo=${encodeURIComponent(result.startTime)}&novoDia=${encodeURIComponent(formatDate(result.date))}${emailParam ? `&email=${encodeURIComponent(emailParam)}` : ""}`,
+  );
+}
+
+export async function markNoShowReservationAction(formData: FormData) {
+  if (!(await hasAdminSession())) {
+    redirect("/admin/login?erro=1");
+  }
+
+  const reservationId = String(formData.get("reservationId") ?? "").trim();
+  const nextRaw = String(formData.get("next") ?? "/admin/reservas").trim();
+  const next =
+    nextRaw.startsWith("/admin/") || nextRaw === "/admin" ? nextRaw : "/admin/reservas";
+  const join = next.includes("?") ? "&" : "?";
+
+  const result = await markReservationNoShow(reservationId);
+  if (!result.ok) {
+    redirect(`${next}${join}falta=erro&msg=${encodeURIComponent(result.error)}`);
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/agenda");
+  revalidatePath("/admin/reservas");
+  revalidatePath("/admin/clientes");
+  revalidatePath("/admin/caixa");
+  revalidatePath("/admin/insights");
+  redirect(
+    `${next}${join}falta=ok&cliente=${encodeURIComponent(result.reservation.customerName)}`,
   );
 }
