@@ -37,7 +37,6 @@ export async function POST(request: Request) {
   }
 
   await ensureStoreReady();
-  await expireUnpaidDeposits();
 
   const body = (await request.json().catch(() => null)) as {
     customerName?: string;
@@ -49,6 +48,8 @@ export async function POST(request: Request) {
     professionalId?: string;
     paymentMode?: string;
   } | null;
+
+  await expireUnpaidDeposits({ date: body?.date?.trim() || undefined });
 
   const paymentMode = parsePaymentMode(body?.paymentMode);
   if (!body || !paymentMode) {

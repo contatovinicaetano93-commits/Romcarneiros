@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createWalkInReservationAction } from "@/app/admin/actions";
+import { AdminSubmitButton } from "@/components/admin/AdminStickySubmit";
 import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL, formatDate } from "@/lib/format";
@@ -499,12 +500,11 @@ export function WalkInReservationForm({
           />
         </label>
 
-        <button
-          type="submit"
-          className="cta-green relative z-10 min-h-12 w-full rounded-full px-4 py-3 text-sm font-semibold"
-        >
-          {isIntegral ? "Criar ficha (paga depois)" : "Criar ficha e registrar sinal"}
-        </button>
+        <AdminSubmitButton
+          label={isIntegral ? "Criar ficha (paga depois)" : "Criar ficha e registrar sinal"}
+          pendingLabel="Criando ficha…"
+          className="cta-green relative z-10 min-h-12 w-full rounded-full px-4 py-3 text-sm font-semibold disabled:cursor-wait disabled:opacity-70"
+        />
       </form>
     </section>
   );

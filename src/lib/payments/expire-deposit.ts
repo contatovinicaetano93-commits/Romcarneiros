@@ -146,6 +146,7 @@ export async function reconcileItauDeposits(options?: {
 export async function expireUnpaidDeposits(options?: {
   nowMs?: number;
   reservationId?: string;
+  date?: string;
   /** Só o cron e o painel fecham sinais antigos, para a agenda pública não esperar o Itaú. */
   repairCancelled?: boolean;
 }): Promise<{ expired: string[]; confirmed: string[] }> {
@@ -155,6 +156,9 @@ export async function expireUnpaidDeposits(options?: {
 
   const candidates = listReservations().filter((reservation) => {
     if (options?.reservationId && reservation.id !== options.reservationId) {
+      return false;
+    }
+    if (options?.date && reservation.date !== options.date) {
       return false;
     }
     return isUnpaidDepositNoticeReady(reservation, nowMs);
@@ -233,7 +237,9 @@ async function closeUnpaidPixIfProven(
 }
 
 /** Fecha sinais PIX que ficaram pendentes depois que a ficha já tinha sido cancelada. */
-async function closeCancelledPendingPix(reservationId?: string): Promise<{
+async function closeCancelledPendingPix(
+  reservationId?: string,
+): Promise<{
   expired: string[];
   confirmed: string[];
 }> {

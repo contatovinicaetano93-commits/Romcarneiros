@@ -44,7 +44,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 
 | Rota | Papel |
 | --- | --- |
-| `/` | Página inicial: hero, destino, serviços, equipe, assinatura ROM, dúvidas e mapa. |
+| `/` | Página inicial estática: hero, destino, serviços, equipe, assinatura ROM, dúvidas e mapa. Não lê o banco nem o painel. |
 | `/reservar` | Formulário de reserva e pagamento do sinal por PIX. |
 | `/admin` | Visão geral do dia (`?dia=AAAA-MM-DD`) e indicadores da temporada. |
 | `/admin/agenda` | Agenda por profissional em colunas, só com atendimento pago ou encaixe de maquininha. Encaixe em horário livre (`?dia=AAAA-MM-DD`). |
@@ -60,7 +60,8 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 
 ### APIs (`src/app/api`)
 
-- `availability`: horários livres para uma data e um conjunto de serviços.
+- `availability`: horários livres para uma data e um conjunto de serviços. Expira sinais vencidos só daquela data e ainda envia o e-mail de pagamento não realizado.
+- `admin/sync-payments`: depois que a tela do painel abre, concilia PIX no Itaú e expira sinais vencidos.
 - `reservations`: cria a reserva e a cobrança do sinal.
 - `reservations/[id]/deposit-status`: consulta o pagamento enquanto a cliente espera na tela.
 - `admin/encaixe` e `admin/encaixe/machine-paid`: encaixe na agenda e confirmação da maquininha.
@@ -201,7 +202,8 @@ npm start          # serve o build
 - IDs seguem `svc_`, `pro_`, `res_` e `led_`.
 - Resultados esperados usam `{ ok: true, ... } | { ok: false, error }`.
 - `switch` sobre uniões termina com uma checagem `never`.
-- Toda página ou rota que lê dados chama `await ensureStoreReady()` no início. Gravações e envios de e-mail sempre levam `await`.
+- Toda página ou rota que lê dados chama `await ensureStoreReady()` no início. Cada pedido espera a própria leitura do banco, inclusive depois da trava de reserva. Gravações e envios de e-mail sempre levam `await`.
+- O layout de `/admin` não espera o Itaú. A conferência de pagamento roda depois, em `/api/admin/sync-payments`, e a tela só recarrega se alguma ficha mudou.
 - Toda Server Action administrativa confere `hasAdminSession()`.
 - Páginas do painel usam `dynamic = "force-dynamic"`. `params` e `searchParams` são Promises.
 - Formulários do painel usam Server Actions e voltam com mensagem na URL, preservando `?dia=`.
@@ -240,7 +242,9 @@ Nenhuma alteração de código aberta no momento.
 - **Webhook do Itaú não chega à Vercel.** A confirmação depende da tela de pagamento aberta, da abertura do painel e do cron de 2 minutos.
 - **Credenciais embutidas no código.** `src/lib/dono-auth.ts` tem senhas padrão quando as variáveis não existem, e `src/lib/professionals.ts` guarda os PINs dos profissionais. O repositório é público. A sessão de `/pro` não é assinada.
 - **Sessões simples.** `/admin` usa uma senha compartilhada, sem limite de tentativas.
-- **Leitura completa do banco.** `ensureStoreReady()` recarrega todas as reservas e lançamentos a cada requisição.
+- **Leitura completa do banco.** `ensureStoreReady()` ainda lê todas as reservas e lançamentos a cada pedido. A fila impede que uma leitura antiga substitua outra.
+- **Funções longe do banco.** A Vercel executa em `iad1` (EUA) e o Neon está em São Paulo. Cada consulta atravessa essa distância. Mudar a região das funções para `gru1` depende de configuração e não foi aplicado.
+- **Neon no plano gratuito, 0,25 CU fixo.** No pico, o banco pode enfileirar leituras. Aumentar o compute depende de plano e custo, e não foi aplicado.
 - **PayPal órfão.** Rotas e dependência continuam no projeto. Várias checagens de código ainda citam o canal `paypal`.
 - **Lint desativado.** `eslint.config.mjs` não é executado.
 - **README desatualizado.** Descreve uma versão antiga do site.
@@ -273,6 +277,8 @@ Nenhuma alteração de código aberta no momento.
 | Falta (`no_show`) libera o horário e mantém o sinal no caixa | O sinal não é reembolsável. A operação usava cancelar para isso. |
 | Manutenção de Mega só com Lucas Sales | Confirmado pela operação em 29/12/2026. |
 | Durações confirmadas: Mega 60, remoção em gel 30, conserto 30, remover alongamento 40, remover esmalte em gel 30, esmaltação em gel 40 | A duração salva no painel desses serviços é zerada para valer o catálogo, só fora de prévia. Fichas antigas não mudam. |
+| Painel da operação abre sem esperar o Itaú | Cada tela consultava dezenas de PIX cancelados, um a um, e travava o balcão. A prova de pagamento continua no cron, na tela da cliente e na sincronização depois da abertura. |
+| Página inicial estática | Não depende de preço nem de duração editados no painel. Esses valores entram em `/reservar`, que continua dinâmica. |
 | Preços ocultos na página inicial e visíveis na reserva | Decisão de apresentação do site. |
 | PayPal descontinuado | Decisão do cliente em 28/12/2026. |
 | Textos da marca seguem a copy da assessoria | Definidos em `src/lib/site-copy.ts`. |

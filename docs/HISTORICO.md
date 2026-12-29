@@ -14,6 +14,12 @@ Registro das mudanças, da mais recente para a mais antiga. Datas no horário de
 - **Por quê:** Respostas da Amanda na operação do salão.
 - **Arquivos principais:** `src/lib/catalog.ts`, `src/lib/db.ts`, `src/lib/ops-board.ts`, `src/lib/reschedule-reservation.ts`, `src/lib/mark-no-show.ts`, `src/lib/email/reservation-reschedule.ts`
 
+## 29/12/2026 — Painel e site mais rápidos para o pico
+
+- **O que mudou:** O painel abre sem esperar a consulta ao Itaú. A conferência de pagamento segue depois, e a tela só atualiza se alguma ficha mudou. A leitura do banco voltou a ser uma por pedido, para a trava de reserva ver o estado atual. A confirmação de PIX cancelado continua uma ficha por vez. O token do Itaú é reaproveitado e descartado se o banco recusar. A página inicial ficou estática, o carrossel carrega menos fotos de uma vez e as imagens grandes foram comprimidas. Telas lentas mostram aviso de carregamento. O botão de confirmar encaixe ficou acima do menu no celular.
+- **Por quê:** A Amanda relatou demora no celular com o balcão cheio, e o dia 31 concentra a demanda. Cada abertura do painel consultava no Itaú as fichas canceladas com PIX, uma após a outra.
+- **Arquivos principais:** `src/app/admin/(protected)/layout.tsx`, `src/app/api/admin/sync-payments/route.ts`, `src/lib/store.ts`, `src/lib/payments/itau/client.ts`, `src/lib/payments/expire-deposit.ts`, `src/app/page.tsx`, `src/components/site/Hero.tsx`
+
 ## 28/12/2026 — Contexto do projeto para coordenação externa
 
 - **O que mudou:** Cria o retrato completo do projeto, este histórico e a regra que mantém os dois atualizados.

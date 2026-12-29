@@ -13,7 +13,7 @@ type MemoryStore = {
   ledger: LedgerEntry[];
   servicePrices: Record<string, ServicePriceOverride>;
   hydrated: boolean;
-  /** Fila serializada de hidratações — evita race entre isolates/requests. */
+  /** Fila serializada de hidratações — cada pedido lê o banco depois de pedir. */
   hydrateChain: Promise<void>;
 };
 
@@ -99,6 +99,7 @@ async function hydrateFromDbOnce(): Promise<void> {
 /**
  * Garante snapshot em memória.
  * Hidratações são serializadas (fila) para não se anularem no Vercel.
+ * Cada pedido espera a própria leitura, inclusive depois da trava de reserva.
  */
 async function hydrateFromDbWithRetry(): Promise<void> {
   try {

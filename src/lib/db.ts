@@ -112,8 +112,15 @@ export async function ensureSchema(): Promise<void> {
           archived_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
+      // A limpeza de restante duplicado rodava em todo cold start e atrasava a primeira tela.
       await sql`
-        WITH ranked AS (
+        WITH ins AS (
+          INSERT INTO schema_migrations (id)
+          VALUES ('20261229_ledger_duplicates_once')
+          ON CONFLICT (id) DO NOTHING
+          RETURNING id
+        ),
+        ranked AS (
           SELECT id,
             ROW_NUMBER() OVER (
               PARTITION BY payload::jsonb ->> 'reservationId'
@@ -124,6 +131,7 @@ export async function ensureSchema(): Promise<void> {
             ) AS position
           FROM ledger_entries
           WHERE payload::jsonb ->> 'kind' = 'restante'
+            AND EXISTS (SELECT 1 FROM ins)
         ),
         removed AS (
           DELETE FROM ledger_entries
