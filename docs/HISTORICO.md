@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 29/12/2026 — Busca por nome na tela de Reservas
+
+- **O que mudou:** A tela `/admin/reservas` ganhou um campo Pesquisar. A busca filtra na hora as fichas de todas as colunas, inclusive “Pode atender”, ignorando acentos e maiúsculas. O filtro usa só os dados já carregados na página.
+- **Por quê:** A Amanda pediu para localizar o nome da cliente nessa tela, no celular e no computador, sem deixar o painel mais lento.
+- **Arquivos principais:** `src/components/admin/ReservasKanban.tsx`, `src/components/admin/ReservasKanbanSearch.tsx`
+
 ## 29/12/2026 — Correções da revisão do reagendamento e da agenda
 
 - **O que mudou:** O reagendamento só mexe em preço e restante quando o multiplicador do dia muda, partindo do valor gravado na ficha. Horários do ajuste passam a ser calculados só ao abrir o formulário. Dias que já passaram saem da lista. A confirmação inicial sai só na transição para confirmada. A nova tentativa do e-mail de reagendamento guarda o horário anterior. A migração de durações não roda em prévia. O horário preso por PIX na agenda ganhou o botão Reabrir PIX. Sinal já pago aparece na agenda e na visão geral mesmo se a confirmação ainda não fechou. Encaixe de maquininha volta a contar na visão do dia. Falha do e-mail de reagendamento não apaga uma confirmação que ainda precisa ser reenviada.

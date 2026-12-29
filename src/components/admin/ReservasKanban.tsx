@@ -7,6 +7,10 @@ import { CompletePrepaidButton } from "@/components/admin/CompletePrepaidButton"
 import { EncaixeChargeButton } from "@/components/admin/EncaixeChargeButton";
 import { RescheduleReservationForm } from "@/components/admin/RescheduleReservationForm";
 import { RestanteSettleCard } from "@/components/admin/RestanteSettleCard";
+import {
+  ReservasKanbanSearch,
+  type ReservasKanbanSearchColumn,
+} from "@/components/admin/ReservasKanbanSearch";
 import { formatBRL, formatDate } from "@/lib/format";
 import { unpaidReservationMessage } from "@/lib/unpaid-reservation-message";
 import type { ReservationDetailModel } from "@/lib/reservation-detail";
@@ -63,42 +67,34 @@ function amountBrlFromCents(cents: number): string {
 }
 
 export function ReservasKanban({ items }: { items: ReservasKanbanItem[] }) {
+  const columns: ReservasKanbanSearchColumn[] = COLUMNS.map((column) => {
+    const columnItems = items
+      .filter((item) => column.match(item.reservation.status))
+      .sort((a, b) => {
+        const byDate = a.reservation.date.localeCompare(b.reservation.date);
+        if (byDate !== 0) return byDate;
+        return a.reservation.startTime.localeCompare(b.reservation.startTime);
+      });
+    return {
+      id: column.id,
+      title: column.title,
+      hint: column.hint,
+      tone: column.tone,
+      cards: columnItems.map((item) => ({
+        id: item.reservation.id,
+        searchText: `${item.reservation.customerName} ${item.reservation.customerPhone}`,
+        card: <KanbanCard item={item} />,
+      })),
+    };
+  });
+
   return (
     <div className="space-y-3">
       <p className="text-sm text-ink/60">
         Cada coluna é uma etapa. No celular, deslize para o lado. Para encaixar alguém em horário
         livre, abra a Agenda.
       </p>
-      <div className="flex gap-3 overflow-x-auto pb-2">
-        {COLUMNS.map((column) => {
-          const columnItems = items
-            .filter((item) => column.match(item.reservation.status))
-            .sort((a, b) => {
-              const byDate = a.reservation.date.localeCompare(b.reservation.date);
-              if (byDate !== 0) return byDate;
-              return a.reservation.startTime.localeCompare(b.reservation.startTime);
-            });
-          return (
-            <section
-              key={column.id}
-              className={`w-[85vw] shrink-0 rounded-2xl border p-3 sm:w-72 ${column.tone}`}
-            >
-              <h2 className="font-sans text-base font-semibold text-ink">{column.title}</h2>
-              <p className="mt-1 text-xs text-ink/55">{column.hint}</p>
-              <p className="mt-2 text-xs font-medium text-ink/45">
-                {columnItems.length} {columnItems.length === 1 ? "ficha" : "fichas"}
-              </p>
-              <div className="mt-3 space-y-2">
-                {columnItems.length === 0 ? (
-                  <p className="rounded-xl bg-white/70 px-3 py-4 text-sm text-ink/45">Nenhuma aqui.</p>
-                ) : (
-                  columnItems.map((item) => <KanbanCard key={item.reservation.id} item={item} />)
-                )}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      <ReservasKanbanSearch columns={columns} />
     </div>
   );
 }
