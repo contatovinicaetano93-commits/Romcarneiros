@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createWalkInReservationAction } from "@/app/admin/actions";
 import { AdminSubmitButton } from "@/components/admin/AdminStickySubmit";
 import { SERVICE_CATEGORIES } from "@/lib/catalog";
@@ -44,7 +44,7 @@ export function WalkInReservationForm({
   const today = todayIsoSaoPaulo();
   const otherDay = Boolean(date) && date !== today;
   const [duplicateMessage, setDuplicateMessage] = useState<string | null>(null);
-  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+  const confirmDuplicateRef = useRef(false);
 
   const selectedServices = useMemo(
     () => services.filter((service) => selected.includes(service.id)),
@@ -172,7 +172,7 @@ export function WalkInReservationForm({
         action={createWalkInReservationAction}
         className="mt-4 space-y-4"
         onSubmit={(event) => {
-          if (confirmDuplicate) return;
+          if (confirmDuplicateRef.current) return;
           const form = event.currentTarget;
           const name = String(new FormData(form).get("customerName") ?? "");
           const phone = String(new FormData(form).get("customerPhone") ?? "");
@@ -197,11 +197,11 @@ export function WalkInReservationForm({
                 setDuplicateMessage(json.warning.message);
                 return;
               }
-              setConfirmDuplicate(true);
+              confirmDuplicateRef.current = true;
               form.requestSubmit();
             })
             .catch(() => {
-              setConfirmDuplicate(true);
+              confirmDuplicateRef.current = true;
               form.requestSubmit();
             });
         }}
@@ -560,7 +560,7 @@ export function WalkInReservationForm({
               className="rounded-full bg-olive px-4 py-2 text-xs font-semibold text-foam"
               onClick={(event) => {
                 const form = event.currentTarget.form;
-                setConfirmDuplicate(true);
+                confirmDuplicateRef.current = true;
                 setDuplicateMessage(null);
                 form?.requestSubmit();
               }}

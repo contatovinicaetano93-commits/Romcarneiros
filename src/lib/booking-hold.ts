@@ -32,7 +32,12 @@ export function reservationPixExpirationSeconds(reservation: Reservation): numbe
 }
 
 export function reservationUsesShortHold(reservation: Reservation): boolean {
-  return reservation.pixExpirationSeconds != null && reservation.pixExpirationSeconds > 0;
+  // 3600s é o prazo antigo. Encaixe no WhatsApp grava esse valor e continua com hold de 2h.
+  return (
+    reservation.pixExpirationSeconds != null &&
+    reservation.pixExpirationSeconds > 0 &&
+    reservation.pixExpirationSeconds < LEGACY_PIX_EXPIRATION_SECONDS
+  );
 }
 
 /** Quanto tempo o sinal pendente segura a cadeira. */

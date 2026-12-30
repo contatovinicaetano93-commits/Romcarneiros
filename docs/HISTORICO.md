@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 30/12/2026 — Correções da revisão da pré-reserva
+
+- **O que mudou:** A entrada no balcão volta a gravar a ficha depois do aviso de duplicata. Encaixe com PIX de 1 hora mantém o hold de 2 horas. A troca da pré-reserva confere todos os PIX antes de cancelar e grava a marca de substituição no mesmo cancelamento. Sem preferência, o nome de quem atende só aparece depois de criar a pré-reserva, antes do pagamento.
+- **Por quê:** A revisão do PR #102 encontrou esses furos.
+- **Arquivos principais:** `src/components/admin/WalkInReservationForm.tsx`, `src/lib/booking-hold.ts`, `src/lib/replace-own-holds.ts`, `src/lib/store.ts`, `src/components/site/ReserveForm.tsx`
+
 ## 30/12/2026 — Pré-reserva curta, hold próprio e confirmação só depois do PIX
 
 - **O que mudou:** A reserva do site vira pré-reserva de 15 minutos, com contagem regressiva. A cobrança PIX nova vale 15 minutos e o horário fica seguro por mais 15 minutos, enquanto o banco é consultado. Fichas antigas, sem prazo gravado, seguem a validade de 1 hora e o hold de 2 horas. Se a mesma cliente refaz a reserva no mesmo navegador, o PIX pendente dela não impede a profissional escolhida. Outra pessoa não libera esse hold só com nome e telefone. A preferência fica gravada e aparece no painel. O site avisa antes de criar uma provável duplicata, sem bloquear. Encaixe e balcão mostram a data com destaque, sobretudo quando não é hoje. A confirmação, a agenda do profissional e o e-mail só saem depois do PIX pago, e mostram quem atende cada serviço. WhatsApp deixa de ser tratado como confirmação.

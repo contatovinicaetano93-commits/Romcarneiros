@@ -4,7 +4,10 @@ import {
   LEGACY_PENDING_DEPOSIT_HOLD_MS,
   pendingDepositHoldMs,
   SITE_PIX_EXPIRATION_SECONDS,
+  STAFF_PIX_EXPIRATION_SECONDS,
 } from "../src/lib/booking-hold";
+import { releaseOwnUnpaidHolds } from "../src/lib/replace-own-holds";
+import { getReservation } from "../src/lib/store";
 import { hashBookingToken } from "../src/lib/booking-token";
 import { findDuplicateWarning } from "../src/lib/duplicate-warning";
 import { ownUnpaidSiteHoldIds } from "../src/lib/own-pending-hold";
@@ -90,6 +93,11 @@ describe("pré-reserva e hold próprio", () => {
     const legacy = reservation({ id: "res_antiga", pixExpirationSeconds: undefined });
     assert.equal(pendingDepositHoldMs(fresh), 30 * 60 * 1000);
     assert.equal(pendingDepositHoldMs(legacy), LEGACY_PENDING_DEPOSIT_HOLD_MS);
+    const staff = reservation({
+      id: "res_encaixe",
+      pixExpirationSeconds: STAFF_PIX_EXPIRATION_SECONDS,
+    });
+    assert.equal(pendingDepositHoldMs(staff), LEGACY_PENDING_DEPOSIT_HOLD_MS);
   });
 
   it("não libera ficha antiga antes do prazo antigo", async () => {
@@ -191,6 +199,44 @@ describe("pré-reserva e hold próprio", () => {
     assert.equal(warning?.scope, "phone");
     assert.equal(warning?.message.includes("Outra Pessoa"), false);
     assert.equal(warning?.message.includes("18:00"), false);
+  });
+
+  it("não cancela o primeiro hold se a segunda conferência falhar", async () => {
+    const first = reservation({ id: "res_um" });
+    const second = reservation({
+      id: "res_dois",
+      startTime: "16:30",
+      assignments: [
+        {
+          serviceId: "svc_maquiagem-social",
+          professionalId: "pro_gisele_faglioni",
+          startTime: "16:30",
+          endTime: "17:30",
+        },
+      ],
+    });
+    await addReservation(first);
+    await addReservation(second);
+    await addLedgerEntry(ledger(first.id));
+    await addLedgerEntry(ledger(second.id));
+
+    const result = await releaseOwnUnpaidHolds([first.id, second.id], async (item) =>
+      item.id === second.id ? "unknown" : "unpaid",
+    );
+    assert.equal(result.ok, false);
+    assert.equal(getReservation(first.id)?.status, "pending_deposit");
+    assert.equal(getReservation(second.id)?.status, "pending_deposit");
+  });
+
+  it("marca a substituição no mesmo cancelamento", async () => {
+    const held = reservation({ id: "res_troca" });
+    await addReservation(held);
+    await addLedgerEntry(ledger(held.id));
+    const result = await releaseOwnUnpaidHolds([held.id], async () => "unpaid");
+    assert.equal(result.ok, true);
+    const saved = getReservation(held.id);
+    assert.equal(saved?.status, "cancelled");
+    assert.equal(saved?.notes?.includes("Substituída pela cliente"), true);
   });
 
   it("preferência gravada distingue escolha, sem preferência e ficha antiga", () => {

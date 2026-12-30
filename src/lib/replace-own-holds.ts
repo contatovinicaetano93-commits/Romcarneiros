@@ -5,7 +5,6 @@ import {
   cancelPendingReservation,
   findLedgerByExternalReference,
   getReservation,
-  updateReservation,
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -53,10 +52,16 @@ export async function releaseOwnUnpaidHolds(
   reservationIds: string[],
   prove: ProveDeposit = proveSiteDeposit,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  const pending: Reservation[] = [];
   for (const reservationId of reservationIds) {
     const reservation = getReservation(reservationId);
     if (!reservation || reservation.status !== "pending_deposit") continue;
+    pending.push(reservation);
+  }
 
+  // Confere todas antes de cancelar qualquer uma. Se a segunda consulta falhar,
+  // a primeira continua segurando o horário.
+  for (const reservation of pending) {
     const proof = await prove(reservation);
     if (proof === "paid") {
       return {
@@ -71,21 +76,21 @@ export async function releaseOwnUnpaidHolds(
           "Não deu para conferir o PIX anterior no banco. A reserva anterior continua segura. Tente de novo em instantes.",
       };
     }
+  }
 
-    const cancelled = await cancelPendingReservation(reservationId);
+  for (const reservation of pending) {
+    const cancelled = await cancelPendingReservation(reservation.id, {
+      note: REPLACED_BY_CUSTOMER_NOTE,
+    });
     if (!cancelled) {
-      const live = getReservation(reservationId);
+      const live = getReservation(reservation.id);
       if (live?.status === "confirmed" || live?.status === "completed") {
         return {
           ok: false,
           error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
         };
       }
-      continue;
     }
-
-    const notes = [cancelled.notes, REPLACED_BY_CUSTOMER_NOTE].filter(Boolean).join(" — ");
-    await updateReservation(reservationId, { notes });
   }
 
   return { ok: true };
