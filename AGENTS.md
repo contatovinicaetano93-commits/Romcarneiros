@@ -61,7 +61,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 
 ### APIs (`src/app/api`)
 
-- `availability`: horários livres para uma data e um conjunto de serviços. Valida a data antes de expirar sinais vencidos só daquela data e ainda envia o e-mail de pagamento não realizado. Não devolve dia nem horário que já passou.
+- `availability`: horários livres para uma data e um conjunto de serviços. Valida a data antes de expirar sinais vencidos só daquela data e ainda envia o e-mail de pagamento não realizado. No site, não devolve dia nem horário que já passou. Com sessão do painel, o balcão ainda recebe esses horários.
 - `admin/sync-payments`: depois que a tela do painel abre, concilia PIX no Itaú e expira sinais vencidos.
 - `reservations`: cria a reserva e a cobrança do sinal.
 - `reservations/[id]/deposit-status`: consulta o pagamento enquanto a cliente espera na tela.

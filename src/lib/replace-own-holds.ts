@@ -5,6 +5,7 @@ import {
   cancelPendingReservation,
   findLedgerByExternalReference,
   getReservation,
+  updateReservation,
 } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -101,6 +102,20 @@ export function ownHoldsStillUnpaid(
   return { ok: true };
 }
 
+const PAID_HOLD_ERROR =
+  "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.";
+
+async function restoreReleasedHolds(
+  released: { id: string; notes?: string }[],
+): Promise<void> {
+  for (const item of released) {
+    await updateReservation(item.id, {
+      status: "pending_deposit",
+      notes: item.notes ?? "",
+    });
+  }
+}
+
 /**
  * Cancela holds já conferidos. Sem rede: a trava do dia não espera o Itaú.
  * Se a ficha já tiver sido paga, não cancela.
@@ -111,15 +126,13 @@ export async function cancelProvedUnpaidHolds(
   const stillUnpaid = ownHoldsStillUnpaid(reservationIds);
   if (!stillUnpaid.ok) return stillUnpaid;
 
-  const releasedIds: string[] = [];
+  const released: { id: string; notes?: string }[] = [];
   for (const reservationId of reservationIds) {
     const reservation = getReservation(reservationId);
     if (!reservation) continue;
     if (reservation.status === "confirmed" || reservation.status === "completed") {
-      return {
-        ok: false,
-        error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
-      };
+      await restoreReleasedHolds(released);
+      return { ok: false, error: PAID_HOLD_ERROR };
     }
     if (reservation.status !== "pending_deposit") continue;
 
@@ -127,28 +140,25 @@ export async function cancelProvedUnpaidHolds(
       ? findLedgerByExternalReference(reservation.depositExternalReference)
       : undefined;
     if (ledger?.status === "paid") {
-      return {
-        ok: false,
-        error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
-      };
+      await restoreReleasedHolds(released);
+      return { ok: false, error: PAID_HOLD_ERROR };
     }
 
+    const previousNotes = reservation.notes;
     const cancelled = await cancelPendingReservation(reservationId, {
       note: REPLACED_BY_CUSTOMER_NOTE,
     });
     if (!cancelled) {
       const live = getReservation(reservationId);
       if (live?.status === "confirmed" || live?.status === "completed") {
-        return {
-          ok: false,
-          error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
-        };
+        await restoreReleasedHolds(released);
+        return { ok: false, error: PAID_HOLD_ERROR };
       }
       continue;
     }
-    releasedIds.push(reservationId);
+    released.push({ id: reservationId, notes: previousNotes });
   }
-  return { ok: true, releasedIds };
+  return { ok: true, releasedIds: released.map((item) => item.id) };
 }
 
 /** Atalho de teste: confere e cancela em seguida. A rota separa as duas etapas. */

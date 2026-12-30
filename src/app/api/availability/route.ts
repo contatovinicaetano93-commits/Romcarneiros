@@ -63,8 +63,12 @@ export async function GET(request: Request) {
     );
   }
 
-  const staffSession = await hasAdminSession();
-  if (!staffSession && isPublicBookingDatePast(date)) {
+  // A janela pública vale só para o site. O balcão pede staff=1 e, com sessão
+  // do painel, ainda recebe os horários do dia que já começou.
+  const staffBooking =
+    searchParams.get("staff") === "1" && (await hasAdminSession());
+
+  if (!staffBooking && isPublicBookingDatePast(date)) {
     return NextResponse.json(
       {
         date,
@@ -132,7 +136,7 @@ export async function GET(request: Request) {
     reservations,
     preferredByService: prefs.preferredByService,
     excludeReservationIds,
-  }).filter((slot) => staffSession || !isPublicBookingSlotPast(date, slot));
+  }).filter((slot) => staffBooking || !isPublicBookingSlotPast(date, slot));
 
   const slotAssignments: Record<string, ReturnType<typeof planReservationAssignments>> = {};
   for (const slot of slots) {
