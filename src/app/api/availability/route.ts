@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasAdminSession } from "@/lib/admin-auth";
 import { bookingTokenFromRequest } from "@/lib/booking-token";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
@@ -62,7 +63,8 @@ export async function GET(request: Request) {
     );
   }
 
-  if (isPublicBookingDatePast(date)) {
+  const staffSession = await hasAdminSession();
+  if (!staffSession && isPublicBookingDatePast(date)) {
     return NextResponse.json(
       {
         date,
@@ -130,7 +132,7 @@ export async function GET(request: Request) {
     reservations,
     preferredByService: prefs.preferredByService,
     excludeReservationIds,
-  }).filter((slot) => !isPublicBookingSlotPast(date, slot));
+  }).filter((slot) => staffSession || !isPublicBookingSlotPast(date, slot));
 
   const slotAssignments: Record<string, ReturnType<typeof planReservationAssignments>> = {};
   for (const slot of slots) {

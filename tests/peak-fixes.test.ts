@@ -10,7 +10,7 @@ import {
   isPublicBookingSlotPast,
 } from "../src/lib/public-booking-window";
 import { consumeRateLimit } from "../src/lib/rate-limit";
-import { ownHoldsStillUnpaid } from "../src/lib/replace-own-holds";
+import { cancelProvedUnpaidHolds, ownHoldsStillUnpaid } from "../src/lib/replace-own-holds";
 import {
   addLedgerEntry,
   addReservation,
@@ -123,6 +123,19 @@ describe("correções do pico", () => {
 
     const refunded = await updateLedgerStatus(`led_${item.id}`, "refunded");
     assert.equal(refunded?.status, "refunded");
+  });
+
+  it("não cancela o primeiro hold se o segundo já foi pago", async () => {
+    const first = reservation("res_primeiro");
+    const second = reservation("res_segundo");
+    await addReservation(first);
+    await addReservation(second);
+    await addLedgerEntry(ledger(first.id, "pending"));
+    await addLedgerEntry(ledger(second.id, "paid"));
+    const result = await cancelProvedUnpaidHolds([first.id, second.id]);
+    assert.equal(result.ok, false);
+    assert.equal(getReservation(first.id)?.status, "pending_deposit");
+    assert.equal(getReservation(second.id)?.status, "pending_deposit");
   });
 
   it("conferir hold antigo não cancela a ficha", async () => {

@@ -108,6 +108,9 @@ export function ownHoldsStillUnpaid(
 export async function cancelProvedUnpaidHolds(
   reservationIds: string[],
 ): Promise<{ ok: true; releasedIds: string[] } | { ok: false; error: string }> {
+  const stillUnpaid = ownHoldsStillUnpaid(reservationIds);
+  if (!stillUnpaid.ok) return stillUnpaid;
+
   const releasedIds: string[] = [];
   for (const reservationId of reservationIds) {
     const reservation = getReservation(reservationId);
