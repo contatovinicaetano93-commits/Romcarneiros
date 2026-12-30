@@ -21,6 +21,7 @@ import {
   reservationHoldsSlot,
   slotAssignmentDrawKey,
 } from "../src/lib/scheduling";
+import { confirmReservationAfterPaidDeposit } from "../src/lib/payments/reconcile";
 import { releaseOwnUnpaidHolds } from "../src/lib/replace-own-holds";
 import { addLedgerEntry, addReservation, getReservation } from "../src/lib/store";
 import type { LedgerEntry, Reservation } from "../src/lib/types";
@@ -137,7 +138,7 @@ describe("pré-reserva e hold próprio", () => {
     });
     assert.equal(blocked.includes("16:00"), false);
 
-    const ownIds = ownUnpaidSiteHoldIds([held], TOKEN);
+    const ownIds = ownUnpaidSiteHoldIds([held], TOKEN, "11900000001");
     assert.deepEqual(ownIds, ["res_hold"]);
     const freed = listAvailableSlots({
       date: "2026-12-30",
@@ -148,7 +149,7 @@ describe("pré-reserva e hold próprio", () => {
     });
     assert.equal(freed.includes("16:00"), true);
 
-    const stranger = ownUnpaidSiteHoldIds([held], OTHER_TOKEN);
+    const stranger = ownUnpaidSiteHoldIds([held], OTHER_TOKEN, "11900000001");
     assert.deepEqual(stranger, []);
     const stillBlocked = assertSlotAvailable({
       date: "2026-12-30",
@@ -169,7 +170,15 @@ describe("pré-reserva e hold próprio", () => {
     });
     await addReservation(staff);
     await addLedgerEntry(ledger(staff.id));
-    assert.deepEqual(ownUnpaidSiteHoldIds([staff], TOKEN), []);
+    assert.deepEqual(ownUnpaidSiteHoldIds([staff], TOKEN, "11900000001"), []);
+  });
+
+  it("mesmo aparelho com outro telefone não libera o hold", async () => {
+    const held = reservation({ id: "res_outro_fone" });
+    await addReservation(held);
+    await addLedgerEntry(ledger(held.id));
+    assert.deepEqual(ownUnpaidSiteHoldIds([held], TOKEN, "11900000002"), []);
+    assert.deepEqual(ownUnpaidSiteHoldIds([held], TOKEN, ""), []);
   });
 
   it("aviso público por telefone não revela nome nem horário de outra pessoa", () => {
@@ -257,6 +266,19 @@ describe("pré-reserva e hold próprio", () => {
 
     const old = reservation({ id: "res_old", professionalPreferenceByService: undefined });
     assert.equal(preferenceLabelForService(old, "svc_maquiagem-social"), "Preferência não registrada");
+  });
+
+  it("PIX tardio em ficha substituída não reabre a reserva", async () => {
+    const held = reservation({
+      id: "res_substituida",
+      status: "cancelled",
+      notes: "Substituída pela cliente",
+    });
+    await addReservation(held);
+    await addLedgerEntry(ledger(held.id, "paid"));
+    const confirmed = await confirmReservationAfterPaidDeposit(held.id, held.depositCents);
+    assert.equal(confirmed, false);
+    assert.equal(getReservation(held.id)?.status, "cancelled");
   });
 
   it("a prévia sem preferência usa a mesma semente da ficha gravada", () => {

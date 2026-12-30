@@ -104,6 +104,7 @@ export async function GET(request: Request) {
   const excludeReservationIds = ownUnpaidSiteHoldIds(
     reservations,
     bookingTokenFromRequest(request),
+    request.headers.get("x-rom-booking-phone"),
   );
   const slots = listAvailableSlots({
     date,

@@ -264,7 +264,7 @@ Nenhuma alteração de código aberta no momento.
 | Aguardar 15 minutos após o prazo do PIX antes do aviso de não pagamento | Cobrir atrasos do banco. |
 | Pré-reserva do site com PIX de 15 minutos | Pedido do dono em 30/12/2026. O hold dura a validade mais 15 minutos de folga. Cobrança já emitida sem prazo gravado, e encaixe com PIX de 1 hora, mantêm hold de 2 horas. |
 | Prévia de profissional usa a mesma semente da ficha | Sem preferência, o nome mostrado em `/reservar` precisa ser o mesmo gravado na reserva. |
-| Hold pendente do próprio navegador não bloqueia a cliente | Evita perder a profissional escolhida ao refazer a reserva. Nome e telefone sozinhos não liberam hold de outra pessoa. |
+| Hold pendente do próprio navegador não bloqueia a cliente | Evita perder a profissional escolhida ao refazer a reserva. Nome e telefone sozinhos não liberam hold de outra pessoa. A troca exige o mesmo WhatsApp e confirmação explícita. |
 | Confirmar agenda e profissional só depois do PIX pago | Pedido do dono. WhatsApp não confirma pagamento. |
 | Conciliar por consulta periódica | O webhook do Itaú não chega. |
 | Cada profissional atende uma cliente por vez | Evitar sobreposição. A única exceção é uma sobreposição já gravada em 31/12 às 18:00 com Narcelho Alves. |

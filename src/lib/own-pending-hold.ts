@@ -1,3 +1,4 @@
+import { phoneKey } from "@/lib/customer-identity";
 import {
   isStaffHold,
   reservationMatchesBookingToken,
@@ -39,14 +40,26 @@ export function isOwnUnpaidSiteHold(
   return true;
 }
 
+function samePhone(reservation: Reservation, phone: string | null | undefined): boolean {
+  const key = phoneKey(phone ?? "");
+  if (key.length < 10) return false;
+  return phoneKey(reservation.customerPhone) === key;
+}
+
+/**
+ * Holds deste navegador e deste WhatsApp.
+ * Sem telefone, não libera nada: casal e grupo usam o mesmo aparelho.
+ */
 export function ownUnpaidSiteHoldIds(
   reservations: Reservation[],
   token: string | null,
+  phone: string | null | undefined,
   nowMs = Date.now(),
 ): string[] {
   if (!token) return [];
   return reservations
     .filter((reservation) => isOwnUnpaidSiteHold(reservation, token, nowMs))
+    .filter((reservation) => samePhone(reservation, phone))
     .map((reservation) => reservation.id);
 }
 
@@ -77,17 +90,23 @@ function windowsOverlapReservation(
 export function ownOverlappingHoldIds(input: {
   reservations: Reservation[];
   token: string | null;
+  phone: string | null | undefined;
   date: string;
   startTime: string;
   serviceIds: string[];
   nowMs?: number;
 }): string[] {
-  const nowMs = input.nowMs ?? Date.now();
+  const allowed = new Set(
+    ownUnpaidSiteHoldIds(input.reservations, input.token, input.phone, input.nowMs),
+  );
   return input.reservations
+    .filter((reservation) => allowed.has(reservation.id))
     .filter((reservation) => reservation.date === input.date)
-    .filter((reservation) => isOwnUnpaidSiteHold(reservation, input.token, nowMs))
     .filter((reservation) =>
       windowsOverlapReservation(reservation, input.startTime, input.serviceIds),
     )
     .map((reservation) => reservation.id);
 }
+
+export const REPLACE_HOLD_MESSAGE =
+  "Neste aparelho já existe uma pré-reserva sem pagamento neste horário, com este WhatsApp. Se continuar, essa pré-reserva será cancelada e a nova entra no lugar.";

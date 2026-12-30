@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 30/12/2026 — Substituição de pré-reserva só com confirmação
+
+- **O que mudou:** A pré-reserva de outra pessoa no mesmo celular não é mais cancelada em silêncio. Só entra na troca o hold do mesmo navegador e do mesmo WhatsApp, e a cliente precisa confirmar. A consulta ao Itaú e a criação do PIX saíram da trava do dia. A checagem depois de gravar usa os mesmos holds liberados.
+- **Por quê:** Revisão independente do PR #102. Casal e grupo costumam usar o mesmo telefone e o mesmo aparelho.
+- **Arquivos principais:** `src/app/api/reservations/route.ts`, `src/app/api/availability/route.ts`, `src/lib/own-pending-hold.ts`, `src/lib/replace-own-holds.ts`, `src/components/site/ReserveForm.tsx`
+
 ## 30/12/2026 — Correções da revisão da pré-reserva
 
 - **O que mudou:** A entrada no balcão volta a gravar a ficha depois do aviso de duplicata. Encaixe com PIX de 1 hora mantém o hold de 2 horas. A troca da pré-reserva confere todos os PIX antes de cancelar e grava a marca de substituição no mesmo cancelamento. A prévia de profissional em `/reservar` usa a mesma semente da alocação gravada.

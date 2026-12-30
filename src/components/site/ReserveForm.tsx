@@ -127,6 +127,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
   const [proByService, setProByService] = useState<Record<string, string>>({});
   const [slotAssignments, setSlotAssignments] = useState<Record<string, ServiceAssignment[]>>({});
   const [duplicateMessage, setDuplicateMessage] = useState<string | null>(null);
+  const [pendingReplace, setPendingReplace] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const selectedServices = useMemo(
@@ -196,9 +197,11 @@ export function ReserveForm({ services }: ReserveFormProps) {
           serviceIds: selected.join(","),
         });
         if (prefsQuery) params.set("prefs", prefsQuery);
+        const headers: Record<string, string> = { "x-rom-booking-token": bookingToken() };
+        if (phone.replace(/\D/g, "").length >= 10) headers["x-rom-booking-phone"] = phone;
         const response = await fetch(`/api/availability?${params.toString()}`, {
           cache: "no-store",
-          headers: { "x-rom-booking-token": bookingToken() },
+          headers,
         });
         const json = (await response.json().catch(() => null)) as {
           slots?: string[];
@@ -229,7 +232,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
     return () => {
       cancelled = true;
     };
-  }, [date, selected, prefsQuery]);
+  }, [date, phone, selected, prefsQuery]);
 
   useEffect(() => {
     if (!deposit?.reservationId || paymentConfirmed || !deposit.paymentUrl) return;
@@ -395,7 +398,10 @@ export function ReserveForm({ services }: ReserveFormProps) {
     setDate(next);
   }
 
-  async function onSubmit(e: React.FormEvent, confirmDuplicate = false) {
+  async function onSubmit(
+    e: React.FormEvent,
+    confirms: { duplicate?: boolean; replace?: boolean } = {},
+  ) {
     e.preventDefault();
     if (!name || !phone || !email || !date || !time || selected.length === 0 || sending) return;
 
@@ -432,7 +438,8 @@ export function ReserveForm({ services }: ReserveFormProps) {
       startTime: time,
       professionalByService: preferredByService,
       bookingToken: token,
-      confirmDuplicate,
+      confirmDuplicate: Boolean(confirms.duplicate),
+      confirmReplace: Boolean(confirms.replace),
     };
 
     const serviceNames = selectedServices.map((s) => s.name).join(", ");
@@ -460,6 +467,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
       const json = (await response.json().catch(() => null)) as {
         error?: string;
         needsConfirm?: boolean;
+        confirmReplace?: boolean;
         message?: string;
         reservation?: { id?: string; assignments?: ServiceAssignment[] };
         deposit?: Omit<DepositResult, "reservationId"> & { reservationId?: string };
@@ -467,6 +475,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
 
       if (json?.needsConfirm && json.message) {
         setDuplicateMessage(json.message);
+        setPendingReplace(Boolean(json.confirmReplace));
         setSending(false);
         return;
       }
@@ -861,7 +870,9 @@ export function ReserveForm({ services }: ReserveFormProps) {
             <button
               type="button"
               className="cta-green rounded-full px-4 py-2 text-xs font-semibold"
-              onClick={(event) => void onSubmit(event, true)}
+              onClick={(event) =>
+                void onSubmit(event, { duplicate: true, replace: pendingReplace || true })
+              }
             >
               Sim, quero fazer esta reserva
             </button>

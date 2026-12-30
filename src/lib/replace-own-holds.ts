@@ -44,24 +44,18 @@ async function proveSiteDeposit(reservation: Reservation): Promise<"paid" | "unp
 }
 
 /**
- * Antes de refazer a reserva, confere o PIX antigo.
- * Só cancela depois de prova de que não foi pago.
- * Consulta falhou: não libera o horário.
+ * Confere o PIX antigo fora da trava do dia.
+ * Consulta falhou ou pagamento encontrado: não libera o horário.
  */
-export async function releaseOwnUnpaidHolds(
+export async function proveOwnUnpaidHolds(
   reservationIds: string[],
   prove: ProveDeposit = proveSiteDeposit,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const pending: Reservation[] = [];
+): Promise<{ ok: true; unpaidIds: string[] } | { ok: false; error: string }> {
+  const unpaidIds: string[] = [];
   for (const reservationId of reservationIds) {
     const reservation = getReservation(reservationId);
     if (!reservation || reservation.status !== "pending_deposit") continue;
-    pending.push(reservation);
-  }
 
-  // Confere todas antes de cancelar qualquer uma. Se a segunda consulta falhar,
-  // a primeira continua segurando o horário.
-  for (const reservation of pending) {
     const proof = await prove(reservation);
     if (proof === "paid") {
       return {
@@ -76,22 +70,66 @@ export async function releaseOwnUnpaidHolds(
           "Não deu para conferir o PIX anterior no banco. A reserva anterior continua segura. Tente de novo em instantes.",
       };
     }
+    unpaidIds.push(reservationId);
   }
+  return { ok: true, unpaidIds };
+}
 
-  for (const reservation of pending) {
-    const cancelled = await cancelPendingReservation(reservation.id, {
+/**
+ * Cancela holds já conferidos. Sem rede: a trava do dia não espera o Itaú.
+ * Se a ficha já tiver sido paga, não cancela.
+ */
+export async function cancelProvedUnpaidHolds(
+  reservationIds: string[],
+): Promise<{ ok: true; releasedIds: string[] } | { ok: false; error: string }> {
+  const releasedIds: string[] = [];
+  for (const reservationId of reservationIds) {
+    const reservation = getReservation(reservationId);
+    if (!reservation) continue;
+    if (reservation.status === "confirmed" || reservation.status === "completed") {
+      return {
+        ok: false,
+        error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
+      };
+    }
+    if (reservation.status !== "pending_deposit") continue;
+
+    const ledger = reservation.depositExternalReference
+      ? findLedgerByExternalReference(reservation.depositExternalReference)
+      : undefined;
+    if (ledger?.status === "paid") {
+      return {
+        ok: false,
+        error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
+      };
+    }
+
+    const cancelled = await cancelPendingReservation(reservationId, {
       note: REPLACED_BY_CUSTOMER_NOTE,
     });
     if (!cancelled) {
-      const live = getReservation(reservation.id);
+      const live = getReservation(reservationId);
       if (live?.status === "confirmed" || live?.status === "completed") {
         return {
           ok: false,
           error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
         };
       }
+      continue;
     }
+    releasedIds.push(reservationId);
   }
+  return { ok: true, releasedIds };
+}
 
+/** Atalho de teste: confere e cancela em seguida. A rota separa as duas etapas. */
+export async function releaseOwnUnpaidHolds(
+  reservationIds: string[],
+  prove: ProveDeposit = proveSiteDeposit,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const proved = await proveOwnUnpaidHolds(reservationIds, prove);
+  if (!proved.ok) return proved;
+  const cancelled = await cancelProvedUnpaidHolds(proved.unpaidIds);
+  if (!cancelled.ok) return cancelled;
   return { ok: true };
 }

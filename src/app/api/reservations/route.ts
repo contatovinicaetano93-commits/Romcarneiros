@@ -16,7 +16,11 @@ import { findDuplicateWarning } from "@/lib/duplicate-warning";
 import { isValidEmail } from "@/lib/email/resend";
 import { withBookingDateLock } from "@/lib/booking-lock";
 import { newLedgerId, newReservationId } from "@/lib/ids";
-import { ownOverlappingHoldIds, ownUnpaidSiteHoldIds } from "@/lib/own-pending-hold";
+import {
+  ownOverlappingHoldIds,
+  ownUnpaidSiteHoldIds,
+  REPLACE_HOLD_MESSAGE,
+} from "@/lib/own-pending-hold";
 import { createCharge, depositExternalReference } from "@/lib/payments";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import { preferenceRecordFromChoice } from "@/lib/preference-label";
@@ -25,7 +29,7 @@ import {
   snapshotServicePricesCents,
   sumServicesTotalCents,
 } from "@/lib/pricing";
-import { releaseOwnUnpaidHolds } from "@/lib/replace-own-holds";
+import { cancelProvedUnpaidHolds, proveOwnUnpaidHolds } from "@/lib/replace-own-holds";
 import { assertCustomerAvailable } from "@/lib/customer-schedule";
 import {
   assertProfessionalPreferences,
@@ -73,6 +77,7 @@ export async function POST(request: Request) {
     professionalByService?: Record<string, string>;
     bookingToken?: string;
     confirmDuplicate?: boolean;
+    confirmReplace?: boolean;
   };
 
   if (!body.customerName || !body.customerPhone || !body.serviceIds?.length || !body.date) {
@@ -110,10 +115,11 @@ export async function POST(request: Request) {
   const reservationId = newReservationId();
   const bookingToken =
     bookingTokenFromRequest(request) ?? normalizeBookingToken(body.bookingToken);
-  const ownHoldIds = ownUnpaidSiteHoldIds(listReservations(), bookingToken);
+  const ownHoldIds = ownUnpaidSiteHoldIds(listReservations(), bookingToken, body.customerPhone);
   const overlappingHoldIds = ownOverlappingHoldIds({
     reservations: listReservations(),
     token: bookingToken,
+    phone: body.customerPhone,
     date: body.date,
     startTime,
     serviceIds: body.serviceIds,
@@ -142,6 +148,17 @@ export async function POST(request: Request) {
   });
   if (!customerCheck.ok) {
     return NextResponse.json({ error: customerCheck.error }, { status: 409 });
+  }
+
+  if (overlappingHoldIds.length > 0 && !body.confirmReplace) {
+    return NextResponse.json(
+      {
+        needsConfirm: true,
+        confirmReplace: true,
+        message: REPLACE_HOLD_MESSAGE,
+      },
+      { status: 409 },
+    );
   }
 
   if (!body.confirmDuplicate) {
@@ -185,25 +202,35 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dados incompletos" }, { status: 400 });
   }
 
-  try {
-    return await withBookingDateLock(bookingDate, async () => {
-      // Relê o banco e revalida (corrida entre dois clientes / isolates).
-      await ensureStoreReady();
-
-      const overlappingNow = ownOverlappingHoldIds({
+  const overlappingToProve = body.confirmReplace
+    ? ownOverlappingHoldIds({
         reservations: listReservations(),
         token: bookingToken,
+        phone: customerPhone,
         date: bookingDate,
         startTime,
         serviceIds: bookingServices,
-      });
-      const released = await releaseOwnUnpaidHolds(overlappingNow);
+      })
+    : [];
+  const proved = await proveOwnUnpaidHolds(overlappingToProve);
+  if (!proved.ok) {
+    return NextResponse.json({ error: proved.error }, { status: 409 });
+  }
+
+  let created:
+    | { ok: true; reservation: Reservation; ledgerId: string }
+    | { ok: false; response: NextResponse };
+  try {
+    created = await withBookingDateLock(bookingDate, async () => {
+      // Relê o banco e revalida (corrida entre dois clientes / isolates).
+      await ensureStoreReady();
+
+      const released = await cancelProvedUnpaidHolds(proved.unpaidIds);
       if (!released.ok) {
-        return NextResponse.json({ error: released.error }, { status: 409 });
+        return { ok: false as const, response: NextResponse.json({ error: released.error }, { status: 409 }) };
       }
 
       await ensureStoreReady();
-      const ownHoldIdsNow = ownUnpaidSiteHoldIds(listReservations(), bookingToken);
       const slotRecheck = assertSlotAvailable({
         date: bookingDate,
         startTime,
@@ -211,10 +238,10 @@ export async function POST(request: Request) {
         reservations: listReservations(),
         drawKey: slotAssignmentDrawKey(bookingDate, startTime, bookingServices),
         preferredByService: prefs.preferredByService,
-        excludeReservationIds: ownHoldIdsNow,
+        excludeReservationIds: released.releasedIds,
       });
       if (!slotRecheck.ok) {
-        return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
+        return { ok: false as const, response: NextResponse.json({ error: slotRecheck.error }, { status: 409 }) };
       }
       const customerRecheck = assertCustomerAvailable({
         name: customerName,
@@ -223,10 +250,13 @@ export async function POST(request: Request) {
         startTime,
         serviceIds: bookingServices,
         reservations: listReservations(),
-        excludeReservationIds: ownHoldIdsNow,
+        excludeReservationIds: released.releasedIds,
       });
       if (!customerRecheck.ok) {
-        return NextResponse.json({ error: customerRecheck.error }, { status: 409 });
+        return {
+          ok: false as const,
+          response: NextResponse.json({ error: customerRecheck.error }, { status: 409 }),
+        };
       }
 
       const reservation: Reservation = {
@@ -279,67 +309,20 @@ export async function POST(request: Request) {
         serviceIds: bookingServices,
         reservations: listReservations(),
         excludeReservationId: reservationId,
+        excludeReservationIds: released.releasedIds,
         drawKey: slotAssignmentDrawKey(bookingDate, startTime, bookingServices),
         preferredByService: prefs.preferredByService,
       });
       if (!slotAfterWrite.ok) {
         await cancelPendingReservation(reservationId);
         await updateLedgerStatus(ledgerEntry.id, "cancelled");
-        return NextResponse.json({ error: slotAfterWrite.error }, { status: 409 });
+        return {
+          ok: false as const,
+          response: NextResponse.json({ error: slotAfterWrite.error }, { status: 409 }),
+        };
       }
 
-      const charge = await createCharge({
-        reservationId,
-        kind: "sinal",
-        channel: "pix_conta",
-        amountCents: depositCents,
-        customerName,
-        customerPhone,
-        externalReference,
-        expirationSeconds: pixExpirationSeconds,
-      });
-
-      if (!charge.live || !charge.paymentUrl) {
-        await cancelPendingReservation(reservationId);
-        await updateLedgerStatus(ledgerEntry.id, "cancelled");
-        return NextResponse.json(
-          {
-            error:
-              "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
-          },
-          { status: 502 },
-        );
-      }
-
-      await updateLedgerStatus(ledgerEntry.id, "pending", {
-        providerPaymentId: charge.providerPaymentId,
-      });
-      const saved = await updateReservation(reservationId, {
-        depositPaymentUrl: charge.paymentUrl,
-      });
-      const stored = saved ?? reservation;
-
-      return NextResponse.json(
-        {
-          reservation: stored,
-          deposit: {
-            reservationId,
-            externalReference,
-            providerPaymentId: charge.providerPaymentId,
-            paymentUrl: charge.paymentUrl,
-            amountCents: depositCents,
-            live: charge.live,
-            channel: "pix_conta",
-            pixExpiresAt: pixExpiresAtMs(stored)
-              ? new Date(pixExpiresAtMs(stored)!).toISOString()
-              : null,
-            holdExpiresAt: holdExpiresAtMs(stored)
-              ? new Date(holdExpiresAtMs(stored)!).toISOString()
-              : null,
-          },
-        },
-        { status: 201 },
-      );
+      return { ok: true as const, reservation, ledgerId: ledgerEntry.id };
     });
   } catch (error) {
     if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
@@ -350,4 +333,60 @@ export async function POST(request: Request) {
     }
     throw error;
   }
+
+  if (!created.ok) return created.response;
+
+  // A cobrança fica fora da trava: o Itaú não pode segurar as reservas do dia.
+  const charge = await createCharge({
+    reservationId,
+    kind: "sinal",
+    channel: "pix_conta",
+    amountCents: depositCents,
+    customerName,
+    customerPhone,
+    externalReference,
+    expirationSeconds: pixExpirationSeconds,
+  });
+
+  if (!charge.live || !charge.paymentUrl) {
+    await cancelPendingReservation(reservationId);
+    await updateLedgerStatus(created.ledgerId, "cancelled");
+    return NextResponse.json(
+      {
+        error:
+          "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
+      },
+      { status: 502 },
+    );
+  }
+
+  await updateLedgerStatus(created.ledgerId, "pending", {
+    providerPaymentId: charge.providerPaymentId,
+  });
+  const saved = await updateReservation(reservationId, {
+    depositPaymentUrl: charge.paymentUrl,
+  });
+  const stored = saved ?? created.reservation;
+
+  return NextResponse.json(
+    {
+      reservation: stored,
+      deposit: {
+        reservationId,
+        externalReference,
+        providerPaymentId: charge.providerPaymentId,
+        paymentUrl: charge.paymentUrl,
+        amountCents: depositCents,
+        live: charge.live,
+        channel: "pix_conta",
+        pixExpiresAt: pixExpiresAtMs(stored)
+          ? new Date(pixExpiresAtMs(stored)!).toISOString()
+          : null,
+        holdExpiresAt: holdExpiresAtMs(stored)
+          ? new Date(holdExpiresAtMs(stored)!).toISOString()
+          : null,
+      },
+    },
+    { status: 201 },
+  );
 }
