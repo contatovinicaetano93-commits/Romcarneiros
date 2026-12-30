@@ -8,6 +8,7 @@ import {
   sendEmailWithRetry,
 } from "@/lib/email/resend";
 import { formatBRL, formatDate } from "@/lib/format";
+import { getProfessional } from "@/lib/professionals";
 import { updateReservation } from "@/lib/store";
 import type { Reservation } from "@/lib/types";
 
@@ -15,6 +16,18 @@ function serviceNamesFor(reservation: Reservation): string {
   return reservation.serviceIds
     .map((id) => getServiceById(id)?.name ?? id)
     .join(", ");
+}
+
+function professionalsFor(reservation: Reservation): string {
+  const assignments = reservation.assignments ?? [];
+  if (assignments.length === 0) return "";
+  return assignments
+    .map((assignment) => {
+      const service = getServiceById(assignment.serviceId)?.name ?? assignment.serviceId;
+      const professional = getProfessional(assignment.professionalId)?.name ?? "Equipe";
+      return `${service}: ${professional}`;
+    })
+    .join("; ");
 }
 
 function escapeHtml(value: string): string {
@@ -32,6 +45,7 @@ function buildHtml(input: {
   dateLabel: string;
   time: string;
   services: string;
+  professionals: string;
   depositLabel: string;
   totalLabel: string;
   paidUsd?: string;
@@ -93,6 +107,14 @@ function buildHtml(input: {
                     <td style="padding:6px 0;color:#6b675f;">Serviços</td>
                     <td style="padding:6px 0;text-align:right;"><strong>${escapeHtml(input.services)}</strong></td>
                   </tr>
+                  ${
+                    input.professionals
+                      ? `<tr>
+                    <td style="padding:6px 0;color:#6b675f;">Profissional</td>
+                    <td style="padding:6px 0;text-align:right;"><strong>${escapeHtml(input.professionals)}</strong></td>
+                  </tr>`
+                      : ""
+                  }
                   <tr>
                     <td style="padding:6px 0;color:#6b675f;">${escapeHtml(paymentRowLabel)}</td>
                     <td style="padding:6px 0;text-align:right;"><strong>${escapeHtml(paymentRowValue)}</strong></td>
@@ -123,6 +145,7 @@ function buildText(input: {
   dateLabel: string;
   time: string;
   services: string;
+  professionals: string;
   depositLabel: string;
   totalLabel: string;
   paidUsd?: string;
@@ -158,6 +181,7 @@ function buildText(input: {
     "",
     `Data: ${input.dateLabel} às ${input.time}`,
     `Serviços: ${input.services}`,
+    input.professionals ? `Profissional: ${input.professionals}` : "",
     paymentLine,
     `Total estimado: ${input.totalLabel}`,
     "",
@@ -198,6 +222,7 @@ export async function sendReservationConfirmationEmail(input: {
     input.variant ?? (input.depositCents > 0 ? "deposit" : "pay_on_day");
   const dateLabel = formatDate(input.reservation.date);
   const services = serviceNamesFor(input.reservation);
+  const professionals = professionalsFor(input.reservation);
   const depositLabel = formatBRL(input.depositCents);
   const totalLabel = formatBRL(input.reservation.totalCents);
   const payload = {
@@ -205,6 +230,7 @@ export async function sendReservationConfirmationEmail(input: {
     dateLabel,
     time: input.reservation.startTime,
     services,
+    professionals,
     depositLabel,
     totalLabel,
     paidUsd: input.paidUsd,

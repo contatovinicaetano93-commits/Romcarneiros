@@ -264,11 +264,18 @@ export async function updateReservation(
   return current;
 }
 
-export async function cancelPendingReservation(id: string): Promise<Reservation | undefined> {
+export async function cancelPendingReservation(
+  id: string,
+  options?: { note?: string },
+): Promise<Reservation | undefined> {
   const current = memory().reservations.find((r) => r.id === id);
   if (!current || current.status !== "pending_deposit") return undefined;
 
-  const next: Reservation = { ...current, status: "cancelled" };
+  const note = options?.note?.trim();
+  const notes = note
+    ? [current.notes, note].filter(Boolean).join(" — ")
+    : current.notes;
+  const next: Reservation = { ...current, status: "cancelled", notes };
   const sql = getSql();
   if (sql) {
     await ensureSchema();
@@ -283,6 +290,7 @@ export async function cancelPendingReservation(id: string): Promise<Reservation 
   }
 
   current.status = "cancelled";
+  current.notes = notes;
   return current;
 }
 

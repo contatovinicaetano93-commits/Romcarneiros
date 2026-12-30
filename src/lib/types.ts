@@ -45,6 +45,15 @@ export type Reservation = {
   depositPaymentUrl?: string;
   /** Quem faz cada serviço e em qual faixa (orquestração na criação). */
   assignments?: ServiceAssignment[];
+  /**
+   * Preferência pedida na criação. `null` = sem preferência.
+   * Ausente em fichas antigas.
+   */
+  professionalPreferenceByService?: Record<string, string | null>;
+  /** Hash do token do navegador que criou a pré-reserva do site. */
+  bookingTokenHash?: string;
+  /** Validade da cobrança PIX gravada na criação. Ausente = regra antiga de 1h. */
+  pixExpirationSeconds?: number;
   notes?: string;
   createdAt: string;
   /** Quando o e-mail de confirmação foi aceito pelo envio. */

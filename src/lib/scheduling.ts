@@ -1,3 +1,4 @@
+import { pendingDepositHoldMs } from "@/lib/booking-hold";
 import { OPERATION } from "@/lib/constants";
 import { listPricedServices } from "@/lib/pricing";
 import {
@@ -26,8 +27,19 @@ export {
 /** Intervalo entre horários oferecidos no formulário. */
 export const SLOT_STEP_MINUTES = 30;
 
-/** Sinal pendente segura o horário por este prazo (alinha ao PIX ~1h + folga). */
+/** Hold antigo do sinal pendente. Fichas novas usam o prazo gravado + folga. */
 export const PENDING_DEPOSIT_HOLD_MS = 2 * 60 * 60 * 1000;
+
+export type SlotQueryOptions = {
+  excludeReservationId?: string;
+  excludeReservationIds?: readonly string[];
+  nowMs?: number;
+};
+
+function isExcludedReservation(reservationId: string, options?: SlotQueryOptions): boolean {
+  if (options?.excludeReservationId && reservationId === options.excludeReservationId) return true;
+  return Boolean(options?.excludeReservationIds?.includes(reservationId));
+}
 
 const DEFAULT_DURATION_BY_CATEGORY: Record<ServiceCategory, number> = {
   cabelo: 60,
@@ -101,7 +113,7 @@ export function reservationHoldsSlot(
     if (ledger?.kind === "sinal" && ledger.status === "paid") return true;
     const created = Date.parse(reservation.createdAt);
     if (!Number.isFinite(created)) return true;
-    return nowMs - created < PENDING_DEPOSIT_HOLD_MS;
+    return nowMs - created < pendingDepositHoldMs(reservation);
   }
   return true;
 }
@@ -339,15 +351,11 @@ export function resolveReservationAssignments(
 export function busyBlocksForDate(
   reservations: Reservation[],
   date: string,
-  options?: { excludeReservationId?: string; nowMs?: number },
+  options?: SlotQueryOptions,
 ): BusyBlock[] {
   const holding = reservations
     .filter((reservation) => reservation.date === date)
-    .filter((reservation) =>
-      options?.excludeReservationId
-        ? reservation.id !== options.excludeReservationId
-        : true,
-    )
+    .filter((reservation) => !isExcludedReservation(reservation.id, options))
     .filter((reservation) => reservationHoldsSlot(reservation, options?.nowMs))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
@@ -397,12 +405,22 @@ export function slotConflictsWithBusy(
   );
 }
 
+/** Mesma semente da prévia em /reservar, para o profissional mostrado bater com a ficha. */
+export function slotAssignmentDrawKey(
+  date: string,
+  startTime: string,
+  serviceIds: readonly string[],
+): string {
+  return `${date}|${startTime}|${serviceIds.join(",")}`;
+}
+
 export function planReservationAssignments(input: {
   startTime: string;
   serviceIds: string[];
   reservations: Reservation[];
   date: string;
   excludeReservationId?: string;
+  excludeReservationIds?: readonly string[];
   nowMs?: number;
   /** Semente do sorteio (ex.: id da reserva) — estável entre tentativas. */
   drawKey?: string;
@@ -413,6 +431,7 @@ export function planReservationAssignments(input: {
   if (windows.length === 0) return null;
   const busy = busyBlocksForDate(input.reservations, input.date, {
     excludeReservationId: input.excludeReservationId,
+    excludeReservationIds: input.excludeReservationIds,
     nowMs: input.nowMs,
   });
   const drawKey =
@@ -435,6 +454,7 @@ export function listAvailableSlots(input: {
   serviceIds: string[];
   reservations: Reservation[];
   excludeReservationId?: string;
+  excludeReservationIds?: readonly string[];
   nowMs?: number;
   preferredByService?: Readonly<Record<string, string>>;
 }): string[] {
@@ -451,6 +471,7 @@ export function listAvailableSlots(input: {
       reservations: input.reservations,
       date: input.date,
       excludeReservationId: input.excludeReservationId,
+      excludeReservationIds: input.excludeReservationIds,
       nowMs: input.nowMs,
       preferredByService: input.preferredByService,
     });
@@ -466,6 +487,7 @@ export function assertSlotAvailable(input: {
   serviceIds: string[];
   reservations: Reservation[];
   excludeReservationId?: string;
+  excludeReservationIds?: readonly string[];
   nowMs?: number;
   drawKey?: string;
   preferredByService?: Readonly<Record<string, string>>;

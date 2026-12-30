@@ -223,7 +223,12 @@ export async function createItauCharge(input: CreateChargeInput): Promise<Create
         Accept: "application/json",
       },
       body: JSON.stringify({
-        calendario: { expiracao: Number(process.env.ITAU_PIX_EXPIRACAO_SEGUNDOS || 3600) },
+        calendario: {
+          expiracao:
+            input.expirationSeconds && input.expirationSeconds > 0
+              ? input.expirationSeconds
+              : Number(process.env.ITAU_PIX_EXPIRACAO_SEGUNDOS || 3600),
+        },
         valor: { original: valor },
         chave: pixKey,
         solicitacaoPagador: `Rom Carneiros — ${input.kind} ${input.customerName}`.slice(0, 140),

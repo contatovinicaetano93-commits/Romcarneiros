@@ -1,5 +1,6 @@
 import { priceMultiplierForDate } from "@/lib/constants";
 import { formatBRL } from "@/lib/format";
+import { preferenceLabelForService } from "@/lib/preference-label";
 import { FALLBACK_CHAIR_ID, getProfessional } from "@/lib/professionals";
 import {
   expandReservationServiceWindows,
@@ -23,6 +24,7 @@ export type ReservationMoneyDetail = {
 export type ReservationServiceLine = ServiceWindow & {
   professionalId: string | null;
   professionalName: string;
+  preferenceLabel: string;
 };
 
 export type ReservationDetailModel = {
@@ -160,6 +162,7 @@ export function buildReservationDetail(
       endTime: assignment?.endTime ?? window.endTime,
       professionalId: assignment?.professionalId ?? null,
       professionalName: professionalLabel(assignment?.professionalId),
+      preferenceLabel: preferenceLabelForService(reservation, window.serviceId),
     };
   });
 

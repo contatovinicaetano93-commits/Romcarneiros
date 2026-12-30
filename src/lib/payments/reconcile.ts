@@ -25,6 +25,10 @@ function staffCancelled(reservation: Reservation): boolean {
   return Boolean(reservation.notes?.includes("Cancelada no painel"));
 }
 
+function replacedByCustomer(reservation: Reservation): boolean {
+  return Boolean(reservation.notes?.includes("Substituída pela cliente"));
+}
+
 function slotStillFree(reservation: Reservation): boolean {
   const slot = assertSlotAvailable({
     date: reservation.date,
@@ -99,6 +103,11 @@ export async function confirmReservationAfterPaidDeposit(
   if (reservation.status === "cancelled") {
     // Cancelamento da equipe não volta sozinho quando o PIX cai depois.
     if (staffCancelled(reservation)) return false;
+    // A cliente refez a reserva. O PIX antigo, se cair, fica no caixa e a equipe confere.
+    if (replacedByCustomer(reservation)) {
+      await alertPaidSlotLost(reservation);
+      return false;
+    }
     const slot = assertSlotAvailable({
       date: reservation.date,
       startTime: reservation.startTime,

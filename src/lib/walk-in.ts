@@ -4,6 +4,7 @@ import { newLedgerId, newReservationId } from "@/lib/ids";
 import { isOperationOpenDate } from "@/lib/constants";
 import { sendReservationConfirmationEmail } from "@/lib/email/reservation-confirmation";
 import { depositExternalReference } from "@/lib/payments";
+import { preferenceRecordFromChoice } from "@/lib/preference-label";
 import { ensureRestanteEntry } from "@/lib/payments/reconcile";
 import {
   depositFromTotalCents,
@@ -216,6 +217,10 @@ async function createWalkInReservationLocked(
     totalCents,
     servicePricesCents,
     assignments: slotCheck.assignments,
+    professionalPreferenceByService: preferenceRecordFromChoice(
+      serviceIds,
+      prefs.preferredByService,
+    ),
     notes: notesParts.join(" — "),
     createdAt: now,
   };

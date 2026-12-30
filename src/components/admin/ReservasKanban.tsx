@@ -31,7 +31,7 @@ const COLUMNS: Array<{
   {
     id: "pending",
     title: "Não atender",
-    hint: "Ainda não pagou. O horário cai se o pagamento não entrar.",
+    hint: "Pré-reserva ou encaixe ainda sem pagamento. Não atender como confirmada.",
     match: (status) => status === "pending_deposit",
     tone: "border-amber-200 bg-amber-50",
   },

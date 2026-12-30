@@ -35,6 +35,7 @@ export function assertCustomerAvailable(input: {
   serviceIds: string[];
   reservations: Reservation[];
   excludeReservationId?: string;
+  excludeReservationIds?: readonly string[];
   nowMs?: number;
 }): { ok: true } | { ok: false; error: string } {
   const customer = { customerName: input.name, customerPhone: input.phone };
@@ -43,6 +44,7 @@ export function assertCustomerAvailable(input: {
   for (const reservation of input.reservations) {
     if (reservation.date !== input.date) continue;
     if (input.excludeReservationId && reservation.id === input.excludeReservationId) continue;
+    if (input.excludeReservationIds?.includes(reservation.id)) continue;
     if (!reservationHoldsSlot(reservation, input.nowMs)) continue;
     if (!isSameCustomer(customer, reservation)) continue;
 

@@ -9,6 +9,8 @@ export type CreateChargeInput = {
   customerPhone: string;
   /** txid PIX (26–35 [a-zA-Z0-9]) ou referência de ledger. */
   externalReference: string;
+  /** Validade da cob em segundos. Sem isso, o cliente Itaú usa o prazo da ficha ou 1h. */
+  expirationSeconds?: number;
 };
 
 export type CreateChargeResult = {

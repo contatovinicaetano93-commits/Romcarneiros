@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { holdExpiresAtMs, pixExpiresAtMs } from "@/lib/booking-hold";
 import { alertDepositAmountShort } from "@/lib/email/payment-alerts";
 import { expireUnpaidDeposits, isUnpaidDepositExpired } from "@/lib/payments/expire-deposit";
 import { proveItauDepositPaid } from "@/lib/payments/itau/client";
@@ -123,6 +124,13 @@ export async function GET(_request: Request, context: RouteContext) {
         Boolean(refreshed.status === "cancelled") &&
         status !== "paid" &&
         refreshed.status !== "confirmed",
+      preReservation: refreshed.status === "pending_deposit" && status !== "paid",
+      pixExpiresAt: pixExpiresAtMs(refreshed)
+        ? new Date(pixExpiresAtMs(refreshed)!).toISOString()
+        : null,
+      holdExpiresAt: holdExpiresAtMs(refreshed)
+        ? new Date(holdExpiresAtMs(refreshed)!).toISOString()
+        : null,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

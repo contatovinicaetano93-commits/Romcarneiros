@@ -28,6 +28,8 @@ import type {
   EncaixePaymentMode,
 } from "@/lib/encaixe-types";
 import type { PaymentChannel, Reservation } from "@/lib/types";
+import { STAFF_PIX_EXPIRATION_SECONDS } from "@/lib/booking-hold";
+import { preferenceRecordFromChoice } from "@/lib/preference-label";
 import { createWalkInReservation } from "@/lib/walk-in";
 
 export type { EncaixeChargeView, EncaixePaymentMode };
@@ -265,6 +267,11 @@ async function createPixEncaixeLocked(
     totalCents: prepared.totalCents,
     depositExternalReference: externalReference,
     assignments: slotRecheck.assignments,
+    professionalPreferenceByService: preferenceRecordFromChoice(
+      prepared.serviceIds,
+      prepared.preferredByService,
+    ),
+    pixExpirationSeconds: STAFF_PIX_EXPIRATION_SECONDS,
     notes: "Encaixe — sinal PIX, aguardando pagamento",
     createdAt: now,
   };
@@ -296,6 +303,7 @@ async function createPixEncaixeLocked(
     customerName: prepared.customerName,
     customerPhone: prepared.customerPhone,
     externalReference,
+    expirationSeconds: STAFF_PIX_EXPIRATION_SECONDS,
   });
 
   if (!charge.live || !charge.paymentUrl) {
@@ -358,6 +366,10 @@ async function createMachineEncaixeLocked(
     totalCents: prepared.totalCents,
     depositExternalReference: externalReference,
     assignments: slotRecheck.assignments,
+    professionalPreferenceByService: preferenceRecordFromChoice(
+      prepared.serviceIds,
+      prepared.preferredByService,
+    ),
     notes: "Encaixe — sinal na maquininha Rede, aguardando pagamento",
     createdAt: now,
   };
@@ -421,6 +433,7 @@ export async function loadEncaixeCharge(reservationId: string): Promise<CreateEn
         customerName: reservation.customerName,
         customerPhone: reservation.customerPhone,
         externalReference: reservation.depositExternalReference,
+        expirationSeconds: reservation.pixExpirationSeconds ?? STAFF_PIX_EXPIRATION_SECONDS,
       });
       if (charge.live && charge.paymentUrl) {
         paymentUrl = charge.paymentUrl;
