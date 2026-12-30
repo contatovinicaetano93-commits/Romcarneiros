@@ -6,8 +6,6 @@ import {
   SITE_PIX_EXPIRATION_SECONDS,
   STAFF_PIX_EXPIRATION_SECONDS,
 } from "../src/lib/booking-hold";
-import { releaseOwnUnpaidHolds } from "../src/lib/replace-own-holds";
-import { getReservation } from "../src/lib/store";
 import { hashBookingToken } from "../src/lib/booking-token";
 import { findDuplicateWarning } from "../src/lib/duplicate-warning";
 import { ownUnpaidSiteHoldIds } from "../src/lib/own-pending-hold";
@@ -19,9 +17,12 @@ import {
 import {
   assertSlotAvailable,
   listAvailableSlots,
+  planReservationAssignments,
   reservationHoldsSlot,
+  slotAssignmentDrawKey,
 } from "../src/lib/scheduling";
-import { addLedgerEntry, addReservation } from "../src/lib/store";
+import { releaseOwnUnpaidHolds } from "../src/lib/replace-own-holds";
+import { addLedgerEntry, addReservation, getReservation } from "../src/lib/store";
 import type { LedgerEntry, Reservation } from "../src/lib/types";
 
 const TOKEN = "a".repeat(48);
@@ -91,12 +92,12 @@ describe("pré-reserva e hold próprio", () => {
   it("ficha nova segura o horário por 15 min + folga; ficha antiga segue 2h", () => {
     const fresh = reservation({ id: "res_nova" });
     const legacy = reservation({ id: "res_antiga", pixExpirationSeconds: undefined });
-    assert.equal(pendingDepositHoldMs(fresh), 30 * 60 * 1000);
-    assert.equal(pendingDepositHoldMs(legacy), LEGACY_PENDING_DEPOSIT_HOLD_MS);
     const staff = reservation({
       id: "res_encaixe",
       pixExpirationSeconds: STAFF_PIX_EXPIRATION_SECONDS,
     });
+    assert.equal(pendingDepositHoldMs(fresh), 30 * 60 * 1000);
+    assert.equal(pendingDepositHoldMs(legacy), LEGACY_PENDING_DEPOSIT_HOLD_MS);
     assert.equal(pendingDepositHoldMs(staff), LEGACY_PENDING_DEPOSIT_HOLD_MS);
   });
 
@@ -256,5 +257,24 @@ describe("pré-reserva e hold próprio", () => {
 
     const old = reservation({ id: "res_old", professionalPreferenceByService: undefined });
     assert.equal(preferenceLabelForService(old, "svc_maquiagem-social"), "Preferência não registrada");
+  });
+
+  it("a prévia sem preferência usa a mesma semente da ficha gravada", () => {
+    const preview = planReservationAssignments({
+      date: "2026-12-30",
+      startTime: "16:00",
+      serviceIds: ["svc_maquiagem-social"],
+      reservations: [],
+      drawKey: slotAssignmentDrawKey("2026-12-30", "16:00", ["svc_maquiagem-social"]),
+    });
+    const booked = planReservationAssignments({
+      date: "2026-12-30",
+      startTime: "16:00",
+      serviceIds: ["svc_maquiagem-social"],
+      reservations: [],
+      drawKey: slotAssignmentDrawKey("2026-12-30", "16:00", ["svc_maquiagem-social"]),
+    });
+    assert.ok(preview);
+    assert.deepEqual(preview, booked);
   });
 });

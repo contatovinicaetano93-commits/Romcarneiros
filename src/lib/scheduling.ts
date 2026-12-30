@@ -405,6 +405,15 @@ export function slotConflictsWithBusy(
   );
 }
 
+/** Mesma semente da prévia em /reservar, para o profissional mostrado bater com a ficha. */
+export function slotAssignmentDrawKey(
+  date: string,
+  startTime: string,
+  serviceIds: readonly string[],
+): string {
+  return `${date}|${startTime}|${serviceIds.join(",")}`;
+}
+
 export function planReservationAssignments(input: {
   startTime: string;
   serviceIds: string[];

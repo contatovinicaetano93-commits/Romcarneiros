@@ -27,7 +27,11 @@ import {
 } from "@/lib/pricing";
 import { releaseOwnUnpaidHolds } from "@/lib/replace-own-holds";
 import { assertCustomerAvailable } from "@/lib/customer-schedule";
-import { assertProfessionalPreferences, assertSlotAvailable } from "@/lib/scheduling";
+import {
+  assertProfessionalPreferences,
+  assertSlotAvailable,
+  slotAssignmentDrawKey,
+} from "@/lib/scheduling";
 import {
   addLedgerEntry,
   addReservation,
@@ -120,7 +124,7 @@ export async function POST(request: Request) {
     startTime,
     serviceIds: body.serviceIds,
     reservations: listReservations(),
-    drawKey: reservationId,
+    drawKey: slotAssignmentDrawKey(body.date, startTime, body.serviceIds),
     preferredByService: prefs.preferredByService,
     excludeReservationIds: ownHoldIds,
   });
@@ -205,7 +209,7 @@ export async function POST(request: Request) {
         startTime,
         serviceIds: bookingServices,
         reservations: listReservations(),
-        drawKey: reservationId,
+        drawKey: slotAssignmentDrawKey(bookingDate, startTime, bookingServices),
         preferredByService: prefs.preferredByService,
         excludeReservationIds: ownHoldIdsNow,
       });
@@ -275,7 +279,7 @@ export async function POST(request: Request) {
         serviceIds: bookingServices,
         reservations: listReservations(),
         excludeReservationId: reservationId,
-        drawKey: reservationId,
+        drawKey: slotAssignmentDrawKey(bookingDate, startTime, bookingServices),
         preferredByService: prefs.preferredByService,
       });
       if (!slotAfterWrite.ok) {

@@ -7,6 +7,8 @@ import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import {
   assertProfessionalPreferences,
   listAvailableSlots,
+  planReservationAssignments,
+  slotAssignmentDrawKey,
   sumServicesDurationMinutes,
 } from "@/lib/scheduling";
 import { ensureStoreReady, listReservations } from "@/lib/store";
@@ -111,6 +113,19 @@ export async function GET(request: Request) {
     excludeReservationIds,
   });
 
+  const slotAssignments: Record<string, ReturnType<typeof planReservationAssignments>> = {};
+  for (const slot of slots) {
+    slotAssignments[slot] = planReservationAssignments({
+      startTime: slot,
+      serviceIds,
+      reservations,
+      date,
+      preferredByService: prefs.preferredByService,
+      excludeReservationIds,
+      drawKey: slotAssignmentDrawKey(date, slot, serviceIds),
+    });
+  }
+
   return NextResponse.json(
     {
       date,
@@ -118,6 +133,7 @@ export async function GET(request: Request) {
       preferredByService: prefs.preferredByService,
       durationMinutes: sumServicesDurationMinutes(serviceIds),
       slots,
+      slotAssignments,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

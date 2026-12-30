@@ -125,6 +125,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
   const [dateHint, setDateHint] = useState<string | null>(null);
   /** Preferência por serviço — string vazia = equipe escolhe. */
   const [proByService, setProByService] = useState<Record<string, string>>({});
+  const [slotAssignments, setSlotAssignments] = useState<Record<string, ServiceAssignment[]>>({});
   const [duplicateMessage, setDuplicateMessage] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -202,12 +203,14 @@ export function ReserveForm({ services }: ReserveFormProps) {
         const json = (await response.json().catch(() => null)) as {
           slots?: string[];
           durationMinutes?: number;
+          slotAssignments?: Record<string, ServiceAssignment[]>;
           error?: string;
         } | null;
         if (cancelled) return;
 
         const slots = Array.isArray(json?.slots) ? json.slots : [];
         setAvailableSlots(slots);
+        setSlotAssignments(json?.slotAssignments ?? {});
         setSlotsDurationMinutes(
           typeof json?.durationMinutes === "number" ? json.durationMinutes : null,
         );
@@ -802,24 +805,22 @@ export function ReserveForm({ services }: ReserveFormProps) {
               : "Se você não escolheu profissional, a equipe define quem está livre."}{" "}
             O horário só fica confirmado depois do PIX. Antes disso é uma pré-reserva.
           </p>
-          {time && Object.keys(preferredByService).length > 0 ? (
+          {time && (slotAssignments[time]?.length ?? 0) > 0 ? (
             <ul className="mt-2 space-y-1 text-sm text-ink">
-              {selectedServices.map((service) => {
-                const preferredId = preferredByService[service.id];
-                const pro = preferredId ? getProfessional(preferredId) : null;
+              {slotAssignments[time].map((assignment) => {
+                const service = services.find((item) => item.id === assignment.serviceId);
+                const pro = getProfessional(assignment.professionalId);
                 return (
-                  <li key={service.id}>
-                    {service.name}:{" "}
-                    <strong>{pro?.name ?? "Sem preferência"}</strong>
-                    {preferredId ? " (sua escolha)" : " — o nome aparece antes do pagamento"}
+                  <li key={`${assignment.serviceId}-${assignment.startTime}`}>
+                    {service?.name ?? assignment.serviceId}:{" "}
+                    <strong>{pro?.name ?? "Equipe"}</strong>
+                    {preferredByService[assignment.serviceId]
+                      ? " (sua escolha)"
+                      : " (sem preferência)"}
                   </li>
                 );
               })}
             </ul>
-          ) : time ? (
-            <p className="mt-2 text-sm text-ink">
-              Sem preferência: o nome de quem vai atender aparece na próxima tela, antes do pagamento.
-            </p>
           ) : null}
         </div>
       ) : null}

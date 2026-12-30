@@ -17,7 +17,7 @@ Regras da temporada, definidas em `src/lib/constants.ts`:
 
 - Atendimento de 26/12/2026 a 02/01/2027, das 10h às 22h. Fechado em 01/01.
 - Sinal de 30% na reserva. O restante é pago no local.
-- Pré-reserva do site: PIX de 15 minutos. O horário fica seguro por mais 15 minutos para a confirmação no banco. Fichas antigas seguem 1 hora de PIX e hold de 2 horas.
+- Pré-reserva do site: PIX de 15 minutos. O horário fica seguro por mais 15 minutos para a confirmação no banco. Fichas antigas e encaixe com PIX no WhatsApp seguem 1 hora de PIX e hold de 2 horas.
 - Acréscimo de 20% em 31/12.
 - Tolerância de 10 minutos de atraso. Sinal não reembolsável.
 - Fuso horário: America/Sao_Paulo.
@@ -262,7 +262,8 @@ Nenhuma alteração de código aberta no momento.
 | Só confirmar PIX com cobrança paga consultada no Itaú e valor suficiente | Evitar confirmação sem prova de pagamento. |
 | Nunca cancelar nem confirmar quando o Itaú não responde | Não perder um pagamento já feito. |
 | Aguardar 15 minutos após o prazo do PIX antes do aviso de não pagamento | Cobrir atrasos do banco. |
-| Pré-reserva do site com PIX de 15 minutos | Pedido do dono em 30/12/2026. O hold dura a validade mais 15 minutos de folga. Cobrança já emitida sem prazo gravado mantém 1 hora e hold de 2 horas. |
+| Pré-reserva do site com PIX de 15 minutos | Pedido do dono em 30/12/2026. O hold dura a validade mais 15 minutos de folga. Cobrança já emitida sem prazo gravado, e encaixe com PIX de 1 hora, mantêm hold de 2 horas. |
+| Prévia de profissional usa a mesma semente da ficha | Sem preferência, o nome mostrado em `/reservar` precisa ser o mesmo gravado na reserva. |
 | Hold pendente do próprio navegador não bloqueia a cliente | Evita perder a profissional escolhida ao refazer a reserva. Nome e telefone sozinhos não liberam hold de outra pessoa. |
 | Confirmar agenda e profissional só depois do PIX pago | Pedido do dono. WhatsApp não confirma pagamento. |
 | Conciliar por consulta periódica | O webhook do Itaú não chega. |

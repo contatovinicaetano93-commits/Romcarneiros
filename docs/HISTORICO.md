@@ -4,9 +4,9 @@ Registro das mudanças, da mais recente para a mais antiga. Datas no horário de
 
 ## 30/12/2026 — Correções da revisão da pré-reserva
 
-- **O que mudou:** A entrada no balcão volta a gravar a ficha depois do aviso de duplicata. Encaixe com PIX de 1 hora mantém o hold de 2 horas. A troca da pré-reserva confere todos os PIX antes de cancelar e grava a marca de substituição no mesmo cancelamento. Sem preferência, o nome de quem atende só aparece depois de criar a pré-reserva, antes do pagamento.
+- **O que mudou:** A entrada no balcão volta a gravar a ficha depois do aviso de duplicata. Encaixe com PIX de 1 hora mantém o hold de 2 horas. A troca da pré-reserva confere todos os PIX antes de cancelar e grava a marca de substituição no mesmo cancelamento. A prévia de profissional em `/reservar` usa a mesma semente da alocação gravada.
 - **Por quê:** A revisão do PR #102 encontrou esses furos.
-- **Arquivos principais:** `src/components/admin/WalkInReservationForm.tsx`, `src/lib/booking-hold.ts`, `src/lib/replace-own-holds.ts`, `src/lib/store.ts`, `src/components/site/ReserveForm.tsx`
+- **Arquivos principais:** `src/components/admin/WalkInReservationForm.tsx`, `src/lib/booking-hold.ts`, `src/lib/replace-own-holds.ts`, `src/lib/store.ts`, `src/app/api/reservations/route.ts`, `src/app/api/availability/route.ts`
 
 ## 30/12/2026 — Pré-reserva curta, hold próprio e confirmação só depois do PIX
 
