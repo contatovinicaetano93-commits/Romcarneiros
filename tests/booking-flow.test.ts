@@ -8,7 +8,11 @@ import {
 } from "../src/lib/booking-hold";
 import { hashBookingToken } from "../src/lib/booking-token";
 import { findDuplicateWarning } from "../src/lib/duplicate-warning";
-import { ownUnpaidSiteHoldIds } from "../src/lib/own-pending-hold";
+import {
+  ownOverlappingHoldIds,
+  ownUnpaidSiteHoldIds,
+  REPLACE_HOLD_MESSAGE,
+} from "../src/lib/own-pending-hold";
 import { preferenceLabelForService, preferenceRecordFromChoice } from "../src/lib/preference-label";
 import {
   isUnpaidDepositExpired,
@@ -266,6 +270,34 @@ describe("pré-reserva e hold próprio", () => {
 
     const old = reservation({ id: "res_old", professionalPreferenceByService: undefined });
     assert.equal(preferenceLabelForService(old, "svc_maquiagem-social"), "Preferência não registrada");
+  });
+
+  it("refazer com nome diferente e o mesmo telefone pede confirmação da troca", async () => {
+    const held = reservation({
+      id: "res_refaz",
+      customerName: "Ana e Joao",
+    });
+    await addReservation(held);
+    await addLedgerEntry(ledger(held.id));
+    const ids = ownOverlappingHoldIds({
+      reservations: [held],
+      token: TOKEN,
+      phone: "11900000001",
+      date: "2026-12-30",
+      startTime: "16:00",
+      serviceIds: ["svc_maquiagem-social"],
+    });
+    assert.deepEqual(ids, ["res_refaz"]);
+    assert.match(REPLACE_HOLD_MESSAGE, /pré-reserva sem pagamento/);
+    const otherPhone = ownOverlappingHoldIds({
+      reservations: [held],
+      token: TOKEN,
+      phone: "11900000002",
+      date: "2026-12-30",
+      startTime: "16:00",
+      serviceIds: ["svc_maquiagem-social"],
+    });
+    assert.deepEqual(otherPhone, []);
   });
 
   it("PIX tardio em ficha substituída não reabre a reserva", async () => {

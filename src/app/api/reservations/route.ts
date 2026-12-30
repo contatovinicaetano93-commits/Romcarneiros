@@ -217,17 +217,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: proved.error }, { status: 409 });
   }
 
-  let created:
-    | { ok: true; reservation: Reservation; ledgerId: string }
-    | { ok: false; response: NextResponse };
   try {
-    created = await withBookingDateLock(bookingDate, async () => {
+    return await withBookingDateLock(bookingDate, async () => {
       // Relê o banco e revalida (corrida entre dois clientes / isolates).
       await ensureStoreReady();
 
       const released = await cancelProvedUnpaidHolds(proved.unpaidIds);
       if (!released.ok) {
-        return { ok: false as const, response: NextResponse.json({ error: released.error }, { status: 409 }) };
+        return NextResponse.json({ error: released.error }, { status: 409 });
       }
 
       await ensureStoreReady();
@@ -241,7 +238,7 @@ export async function POST(request: Request) {
         excludeReservationIds: released.releasedIds,
       });
       if (!slotRecheck.ok) {
-        return { ok: false as const, response: NextResponse.json({ error: slotRecheck.error }, { status: 409 }) };
+        return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
       }
       const customerRecheck = assertCustomerAvailable({
         name: customerName,
@@ -253,10 +250,7 @@ export async function POST(request: Request) {
         excludeReservationIds: released.releasedIds,
       });
       if (!customerRecheck.ok) {
-        return {
-          ok: false as const,
-          response: NextResponse.json({ error: customerRecheck.error }, { status: 409 }),
-        };
+        return NextResponse.json({ error: customerRecheck.error }, { status: 409 });
       }
 
       const reservation: Reservation = {
@@ -316,13 +310,63 @@ export async function POST(request: Request) {
       if (!slotAfterWrite.ok) {
         await cancelPendingReservation(reservationId);
         await updateLedgerStatus(ledgerEntry.id, "cancelled");
-        return {
-          ok: false as const,
-          response: NextResponse.json({ error: slotAfterWrite.error }, { status: 409 }),
-        };
+        return NextResponse.json({ error: slotAfterWrite.error }, { status: 409 });
       }
 
-      return { ok: true as const, reservation, ledgerId: ledgerEntry.id };
+      // A criação do PIX continua dentro da trava, como na main.
+      // Falha na cobrança cancela a ficha e o lançamento, sem deixar horário órfão.
+      const charge = await createCharge({
+        reservationId,
+        kind: "sinal",
+        channel: "pix_conta",
+        amountCents: depositCents,
+        customerName,
+        customerPhone,
+        externalReference,
+        expirationSeconds: pixExpirationSeconds,
+      });
+
+      if (!charge.live || !charge.paymentUrl) {
+        await cancelPendingReservation(reservationId);
+        await updateLedgerStatus(ledgerEntry.id, "cancelled");
+        return NextResponse.json(
+          {
+            error:
+              "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
+          },
+          { status: 502 },
+        );
+      }
+
+      await updateLedgerStatus(ledgerEntry.id, "pending", {
+        providerPaymentId: charge.providerPaymentId,
+      });
+      const saved = await updateReservation(reservationId, {
+        depositPaymentUrl: charge.paymentUrl,
+      });
+      const stored = saved ?? reservation;
+
+      return NextResponse.json(
+        {
+          reservation: stored,
+          deposit: {
+            reservationId,
+            externalReference,
+            providerPaymentId: charge.providerPaymentId,
+            paymentUrl: charge.paymentUrl,
+            amountCents: depositCents,
+            live: charge.live,
+            channel: "pix_conta",
+            pixExpiresAt: pixExpiresAtMs(stored)
+              ? new Date(pixExpiresAtMs(stored)!).toISOString()
+              : null,
+            holdExpiresAt: holdExpiresAtMs(stored)
+              ? new Date(holdExpiresAtMs(stored)!).toISOString()
+              : null,
+          },
+        },
+        { status: 201 },
+      );
     });
   } catch (error) {
     if (error instanceof Error && error.message === "BOOKING_LOCK_BUSY") {
@@ -333,60 +377,4 @@ export async function POST(request: Request) {
     }
     throw error;
   }
-
-  if (!created.ok) return created.response;
-
-  // A cobrança fica fora da trava: o Itaú não pode segurar as reservas do dia.
-  const charge = await createCharge({
-    reservationId,
-    kind: "sinal",
-    channel: "pix_conta",
-    amountCents: depositCents,
-    customerName,
-    customerPhone,
-    externalReference,
-    expirationSeconds: pixExpirationSeconds,
-  });
-
-  if (!charge.live || !charge.paymentUrl) {
-    await cancelPendingReservation(reservationId);
-    await updateLedgerStatus(created.ledgerId, "cancelled");
-    return NextResponse.json(
-      {
-        error:
-          "Não foi possível gerar o PIX agora. Tente de novo em instantes ou fale no WhatsApp.",
-      },
-      { status: 502 },
-    );
-  }
-
-  await updateLedgerStatus(created.ledgerId, "pending", {
-    providerPaymentId: charge.providerPaymentId,
-  });
-  const saved = await updateReservation(reservationId, {
-    depositPaymentUrl: charge.paymentUrl,
-  });
-  const stored = saved ?? created.reservation;
-
-  return NextResponse.json(
-    {
-      reservation: stored,
-      deposit: {
-        reservationId,
-        externalReference,
-        providerPaymentId: charge.providerPaymentId,
-        paymentUrl: charge.paymentUrl,
-        amountCents: depositCents,
-        live: charge.live,
-        channel: "pix_conta",
-        pixExpiresAt: pixExpiresAtMs(stored)
-          ? new Date(pixExpiresAtMs(stored)!).toISOString()
-          : null,
-        holdExpiresAt: holdExpiresAtMs(stored)
-          ? new Date(holdExpiresAtMs(stored)!).toISOString()
-          : null,
-      },
-    },
-    { status: 201 },
-  );
 }
