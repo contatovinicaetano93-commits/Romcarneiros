@@ -4,7 +4,7 @@ Registro das mudanças, da mais recente para a mais antiga. Datas no horário de
 
 ## 30/12/2026 — Balcão volta a ver horário já começado; troca falha não solta hold anterior
 
-- **O que mudou:** A consulta de horários continua escondendo dia e hora passados no site. Com a sessão do painel, a entrada no balcão volta a receber os horários do dia que já começou. Se a troca de pré-reserva falhar porque um hold posterior já foi pago, os holds anteriores cancelados no meio do caminho voltam a valer.
+- **O que mudou:** A consulta de horários continua escondendo dia e hora passados no site. Com a sessão do painel, a entrada no balcão volta a receber os horários do dia que já começou. Se a troca de pré-reserva falhar porque um hold posterior já foi pago, os holds anteriores cancelados no meio do caminho voltam a valer, salvo se o PIX desse hold já tiver caído.
 - **Por quê:** A janela pública passou a valer também para o formulário do balcão. A liberação dos holds antigos cancelava um a um e, se o seguinte já estivesse pago, a ficha nova caía e o hold anterior já cancelado não voltava.
 - **Arquivos principais:** `src/app/api/availability/route.ts`, `src/components/admin/WalkInReservationForm.tsx`, `src/lib/replace-own-holds.ts`
 

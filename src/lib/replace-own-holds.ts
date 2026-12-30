@@ -105,10 +105,16 @@ export function ownHoldsStillUnpaid(
 const PAID_HOLD_ERROR =
   "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.";
 
-async function restoreReleasedHolds(
+export async function restoreReleasedHolds(
   released: { id: string; notes?: string }[],
 ): Promise<void> {
   for (const item of released) {
+    const live = getReservation(item.id);
+    if (!live || live.status !== "cancelled") continue;
+    const ledger = live.depositExternalReference
+      ? findLedgerByExternalReference(live.depositExternalReference)
+      : undefined;
+    if (ledger?.status === "paid") continue;
     await updateReservation(item.id, {
       status: "pending_deposit",
       notes: item.notes ?? "",
