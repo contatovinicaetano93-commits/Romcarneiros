@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { ensureSchema, getSql, hasDatabaseUrl } from "@/lib/db";
 
 const LOCK_STALE_MS = 45_000;
+const LOCK_HEARTBEAT_MS = 10_000;
 const LOCK_ATTEMPTS = 8;
 
 function sleep(ms: number): Promise<void> {
@@ -10,9 +11,20 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
+async function renewLock(date: string, token: string): Promise<void> {
+  const sql = getSql();
+  if (!sql) return;
+  await sql`
+    UPDATE booking_locks
+    SET locked_at = NOW()
+    WHERE date = ${date} AND token = ${token}
+  `;
+}
+
 /**
  * Uma reserva por vez em cada data. Sem isso, duas clientes podem
  * passar na checagem do mesmo horário antes de qualquer uma gravar.
+ * Enquanto o pedido vive, a trava é renovada para não vencer no meio do PIX.
  */
 export async function withBookingDateLock<T>(date: string, fn: () => Promise<T>): Promise<T> {
   if (!hasDatabaseUrl()) return fn();
@@ -33,9 +45,15 @@ export async function withBookingDateLock<T>(date: string, fn: () => Promise<T>)
       RETURNING token
     `;
     if (rows[0]?.token === token) {
+      const heartbeat = setInterval(() => {
+        void renewLock(date, token).catch((error) => {
+          console.error("[booking-lock] falha ao renovar trava", date, error);
+        });
+      }, LOCK_HEARTBEAT_MS);
       try {
         return await fn();
       } finally {
+        clearInterval(heartbeat);
         await sql`
           DELETE FROM booking_locks
           WHERE date = ${date} AND token = ${token}

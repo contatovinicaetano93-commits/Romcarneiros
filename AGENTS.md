@@ -61,7 +61,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 
 ### APIs (`src/app/api`)
 
-- `availability`: horários livres para uma data e um conjunto de serviços. Expira sinais vencidos só daquela data e ainda envia o e-mail de pagamento não realizado.
+- `availability`: horários livres para uma data e um conjunto de serviços. Valida a data antes de expirar sinais vencidos só daquela data e ainda envia o e-mail de pagamento não realizado. Não devolve dia nem horário que já passou.
 - `admin/sync-payments`: depois que a tela do painel abre, concilia PIX no Itaú e expira sinais vencidos.
 - `reservations`: cria a reserva e a cobrança do sinal.
 - `reservations/[id]/deposit-status`: consulta o pagamento enquanto a cliente espera na tela.
@@ -69,7 +69,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 - `cron/expire-deposits`: a cada 2 minutos, registra o webhook no Itaú, concilia PIX pagos, cancela sinais vencidos e reenvia e-mails que falharam.
 - `cron/remind-tomorrow`: diariamente às 9h de Brasília, envia lembrete por e-mail das reservas do dia seguinte.
 - `webhooks/itau`, `webhooks/itau/pix`, `webhooks/rede`, `webhooks/paypal`: notificações de pagamento.
-- `payments/paypal/*`: rotas do checkout PayPal, sem uso na interface.
+- `payments/paypal/*` e `webhooks/paypal`: desligadas; respondem indisponível.
 - `health`: estado das integrações e contagens do banco.
 
 ### Componentes e regras de negócio
@@ -89,6 +89,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 | `professionals.ts` | Equipe e serviços que cada pessoa realiza. |
 | `scheduling.ts`, `service-windows.ts` | Duração, sequência de serviços, alocação de profissionais e horários livres. |
 | `booking-hold.ts`, `booking-token.ts`, `own-pending-hold.ts` | Prazo da pré-reserva, token do navegador e liberação do próprio PIX pendente. |
+| `pro-pin.ts`, `public-booking-window.ts`, `rate-limit.ts`, `customer-phone.ts` | PIN do profissional só no servidor, janela pública de horário, limite de tentativas e telefone. |
 | `duplicate-warning.ts`, `preference-label.ts` | Aviso de provável duplicata e texto da preferência de profissional. |
 | `booking-lock.ts` | Uma gravação de reserva por vez em cada data. |
 | `customer-identity.ts`, `customer-schedule.ts` | Identificação da mesma cliente e bloqueio de serviço repetido no mesmo horário. |
@@ -110,6 +111,7 @@ O schema é criado por `ensureSchema()` em `src/lib/db.ts`.
 - `reservations` e `ledger_entries`: `id` e `payload` em texto JSON.
 - `service_prices`: preço e duração alterados no painel. Valor nulo usa o padrão de `catalog.ts`.
 - `booking_locks`: trava por data.
+- `rate_limits`: contagem de tentativas de reserva e login. A prévia não cria esta tabela.
 - `schema_migrations`: migrações executadas uma vez.
 - `ledger_duplicates_archive`: cópia dos restantes duplicados removidos.
 - `international_payments`: pagamentos PayPal, sem uso.
@@ -230,12 +232,12 @@ npm start          # serve o build
 
 ### Em andamento
 
-Nenhuma alteração de código aberta no momento.
+Correções do pico em revisão: acesso `/pro`, horário passado no site, trava de reserva, troca de pré-reserva, caixa e rotas públicas.
 
 ### Backlog
 
 - Remover o código interno do PayPal, que ficou sem uso.
-- Reforçar a segurança dos acessos de `/dono` e `/pro` (ver problemas conhecidos).
+- Reforçar o acesso de `/dono` (senhas padrão quando a variável não existe).
 - Concluir a configuração da Rede, se a sincronização automática for desejada.
 - Ativar lint e testes automatizados do fluxo de reserva e pagamento.
 - Limpar componentes sem uso: `AgendaBoard`, `PresentationBanner`, `StatusBadge`, `Location` e `demo-data.ts`.
@@ -243,8 +245,8 @@ Nenhuma alteração de código aberta no momento.
 ## 9. Problemas conhecidos
 
 - **Webhook do Itaú não chega à Vercel.** A confirmação depende da tela de pagamento aberta, da abertura do painel e do cron de 2 minutos.
-- **Credenciais embutidas no código.** `src/lib/dono-auth.ts` tem senhas padrão quando as variáveis não existem, e `src/lib/professionals.ts` guarda os PINs dos profissionais. O repositório é público. A sessão de `/pro` não é assinada.
-- **Sessões simples.** `/admin` usa uma senha compartilhada, sem limite de tentativas.
+- **Credenciais embutidas no código.** `src/lib/dono-auth.ts` tem senhas padrão quando as variáveis não existem. O repositório é público.
+- **Sessões simples.** `/admin` usa uma senha compartilhada. Há limite folgado de tentativas por origem.
 - **Leitura completa do banco.** `ensureStoreReady()` ainda lê todas as reservas e lançamentos a cada pedido. A fila impede que uma leitura antiga substitua outra.
 - **Funções longe do banco.** A Vercel executa em `iad1` (EUA) e o Neon está em São Paulo. Cada consulta atravessa essa distância. Mudar a região das funções para `gru1` depende de configuração e não foi aplicado.
 - **Neon no plano gratuito, 0,25 CU fixo.** No pico, o banco pode enfileirar leituras. Aumentar o compute depende de plano e custo, e não foi aplicado.
@@ -268,7 +270,10 @@ Nenhuma alteração de código aberta no momento.
 | Confirmar agenda e profissional só depois do PIX pago | Pedido do dono. WhatsApp não confirma pagamento. |
 | Conciliar por consulta periódica | O webhook do Itaú não chega. |
 | Cada profissional atende uma cliente por vez | Evitar sobreposição. A única exceção é uma sobreposição já gravada em 31/12 às 18:00 com Narcelho Alves. |
-| Trava por data no Postgres | Impedir que duas reservas simultâneas ocupem o mesmo horário. |
+| Trava por data no Postgres | Impedir que duas reservas simultâneas ocupem o mesmo horário. A trava é renovada enquanto o pedido ainda cria o PIX. |
+| PIN do profissional derivado da senha do painel | O código antigo ficou público. Os PINs novos aparecem só em Admin → Profissionais e mudam se a senha do painel mudar. |
+| Site público não oferece horário que já passou | A equipe continua lançando atendimento do dia que já começou. A confirmação de PIX pago não usa essa trava. |
+| Troca de pré-reserva só cancela o hold antigo depois da nova cobrança | Se a nova falhar, a cliente não perde o horário anterior. |
 | Mesma cliente exige mesmo nome e mesmo telefone | Famílias e casais costumam usar um único telefone. |
 | Gravar ficha e lançamento antes de criar a cobrança | Nenhuma cobrança fica sem registro. |
 | Calcular preços no servidor | O navegador não define valores. |
@@ -287,7 +292,7 @@ Nenhuma alteração de código aberta no momento.
 | Painel da operação abre sem esperar o Itaú | Cada tela consultava dezenas de PIX cancelados, um a um, e travava o balcão. A prova de pagamento continua no cron, na tela da cliente e na sincronização depois da abertura. |
 | Página inicial estática | Não depende de preço nem de duração editados no painel. Esses valores entram em `/reservar`, que continua dinâmica. |
 | Preços ocultos na página inicial e visíveis na reserva | Decisão de apresentação do site. |
-| PayPal descontinuado | Decisão do cliente em 28/12/2026. |
+| PayPal descontinuado | Decisão do cliente em 28/12/2026. As rotas públicas respondem indisponível. |
 | Textos da marca seguem a copy da assessoria | Definidos em `src/lib/site-copy.ts`. |
 
 ## 11. Manutenção deste contexto

@@ -22,7 +22,7 @@ export function isSameCustomer(
   b: { customerName: string; customerPhone: string },
 ): boolean {
   const phone = phoneKey(a.customerPhone);
-  if (phone.length < 10 || phone !== phoneKey(b.customerPhone)) return false;
+  if (phone.length < 8 || phone !== phoneKey(b.customerPhone)) return false;
   const name = nameKey(a.customerName);
   return name.length > 0 && name === nameKey(b.customerName);
 }

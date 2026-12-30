@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 30/12/2026 — Correções do pico: acesso, horário, trava, caixa e rotas públicas
+
+- **O que mudou:** O PIN do profissional sai do código público e passa a ser visto só no `/admin` autenticado. A sessão de `/pro` fica assinada. O site não oferece dia nem horário que já passou em Brasília. A trava da data é renovada enquanto a reserva ou o encaixe PIX ainda estão em andamento. A troca de pré-reserva só cancela o hold antigo depois que a nova cobrança existe. Lançamento pago não volta para cancelado; estorno continua pelo status próprio. Há limite folgado de tentativas de reserva e login. Telefone estrangeiro é aceito. A consulta de horários valida a data antes de expirar sinal. As rotas públicas do PayPal respondem indisponível.
+- **Por quê:** Revisão de 30/12/2026, com o pico em 31/12.
+- **Arquivos principais:** `src/lib/pro-pin.ts`, `src/lib/pro-auth.ts`, `src/lib/booking-lock.ts`, `src/app/api/reservations/route.ts`, `src/lib/store.ts`, `src/lib/rate-limit.ts`, `src/app/api/availability/route.ts`
+
 ## 30/12/2026 — Substituição de pré-reserva só com confirmação
 
 - **O que mudou:** A pré-reserva de outra pessoa no mesmo celular não é mais cancelada em silêncio. Só entra na troca o hold do mesmo navegador e do mesmo WhatsApp, e a cliente precisa confirmar. A consulta ao Itaú da pré-reserva antiga ficou fora da trava do dia. A criação do PIX continua dentro da trava, como antes. A checagem depois de gravar usa os mesmos holds liberados.

@@ -7,6 +7,7 @@ import {
   listProfessionals,
 } from "@/lib/professionals";
 import { listAgendaForProfessional } from "@/lib/professional-agenda";
+import { professionalAccessPin } from "@/lib/pro-pin";
 import { ensureStoreReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export default async function ProfissionaisPage() {
             >
               <span className="min-w-0 truncate font-medium text-ink">{pro.name}</span>
               <span className="shrink-0 font-mono text-base font-semibold tracking-wider text-olive-deep">
-                {pro.accessPin}
+                {professionalAccessPin(pro.id) ?? "—"}
               </span>
             </li>
           ))}
@@ -68,7 +69,7 @@ export default async function ProfissionaisPage() {
                     serviceNames={pro.serviceIds.map(
                       (id) => servicesById.get(id)?.name ?? id,
                     )}
-                    accessPin={pro.accessPin}
+                    accessPin={professionalAccessPin(pro.id) ?? "—"}
                     panelHref={`/pro/${pro.id}`}
                     agenda={listAgendaForProfessional(pro.id)}
                   />

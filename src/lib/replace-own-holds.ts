@@ -75,6 +75,32 @@ export async function proveOwnUnpaidHolds(
   return { ok: true, unpaidIds };
 }
 
+/** Relê os holds já conferidos. Não cancela: a nova ficha ainda pode falhar. */
+export function ownHoldsStillUnpaid(
+  reservationIds: string[],
+): { ok: true } | { ok: false; error: string } {
+  for (const reservationId of reservationIds) {
+    const reservation = getReservation(reservationId);
+    if (!reservation) continue;
+    if (reservation.status === "confirmed" || reservation.status === "completed") {
+      return {
+        ok: false,
+        error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
+      };
+    }
+    const ledger = reservation.depositExternalReference
+      ? findLedgerByExternalReference(reservation.depositExternalReference)
+      : undefined;
+    if (ledger?.status === "paid") {
+      return {
+        ok: false,
+        error: "O PIX da reserva anterior já foi pago. Essa reserva continua valendo.",
+      };
+    }
+  }
+  return { ok: true };
+}
+
 /**
  * Cancela holds já conferidos. Sem rede: a trava do dia não espera o Itaú.
  * Se a ficha já tiver sido paga, não cancela.

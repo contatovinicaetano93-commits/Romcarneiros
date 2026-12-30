@@ -154,6 +154,16 @@ export async function ensureSchema(): Promise<void> {
           locked_at TIMESTAMPTZ NOT NULL
         )
       `;
+      // Prévia usa o banco real: não cria tabela nova nesse ambiente.
+      if (process.env.VERCEL_ENV !== "preview") {
+        await sql`
+          CREATE TABLE IF NOT EXISTS rate_limits (
+            key TEXT PRIMARY KEY,
+            count INTEGER NOT NULL,
+            window_started_at TIMESTAMPTZ NOT NULL
+          )
+        `;
+      }
     })().catch((error) => {
       schemaReady = null;
       throw error;

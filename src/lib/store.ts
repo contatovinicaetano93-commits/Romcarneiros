@@ -395,16 +395,47 @@ export async function updateLedgerStatus(
 ): Promise<LedgerEntry | undefined> {
   const entry = memory().ledger.find((e) => e.id === id);
   if (!entry) return undefined;
-  entry.status = status;
-  if (extras?.paidAt !== undefined) entry.paidAt = extras.paidAt;
-  if (extras?.nsu !== undefined) entry.nsu = extras.nsu;
-  if (extras?.providerPaymentId !== undefined) {
-    entry.providerPaymentId = extras.providerPaymentId;
+  // Sinal ou restante já pago não volta para cancelado por corrida de expiração.
+  // Estorno legítimo usa o status refunded.
+  if (entry.status === "paid" && status === "cancelled") {
+    return entry;
   }
-  if (extras?.channel !== undefined) entry.channel = extras.channel;
-  if (extras?.amountCents !== undefined) entry.amountCents = extras.amountCents;
-  if (extras?.reconciledAt !== undefined) entry.reconciledAt = extras.reconciledAt;
-  await upsertLedgerRow(entry);
+
+  const next: LedgerEntry = { ...entry, status };
+  if (extras?.paidAt !== undefined) next.paidAt = extras.paidAt;
+  if (extras?.nsu !== undefined) next.nsu = extras.nsu;
+  if (extras?.providerPaymentId !== undefined) {
+    next.providerPaymentId = extras.providerPaymentId;
+  }
+  if (extras?.channel !== undefined) next.channel = extras.channel;
+  if (extras?.amountCents !== undefined) next.amountCents = extras.amountCents;
+  if (extras?.reconciledAt !== undefined) next.reconciledAt = extras.reconciledAt;
+
+  const sql = getSql();
+  if (sql) {
+    await ensureSchema();
+    const rows = await sql`
+      UPDATE ledger_entries
+      SET payload = ${JSON.stringify(next)}
+      WHERE id = ${id}
+        AND NOT (
+          (payload::jsonb ->> 'status') = 'paid'
+          AND ${status} = 'cancelled'
+        )
+      RETURNING payload
+    `;
+    if (rows.length === 0) {
+      const current = await sql`SELECT payload FROM ledger_entries WHERE id = ${id} LIMIT 1`;
+      if (current[0]?.payload) {
+        Object.assign(entry, parseJsonPayload<LedgerEntry>(current[0].payload));
+      }
+      return entry;
+    }
+    Object.assign(entry, parseJsonPayload<LedgerEntry>(rows[0].payload));
+    return entry;
+  }
+
+  Object.assign(entry, next);
   return entry;
 }
 

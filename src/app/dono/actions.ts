@@ -3,10 +3,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { authenticateDono, DONO_COOKIE, donoSessionValue } from "@/lib/dono-auth";
+import { allowLoginAttempt, ipFromServerHeaders } from "@/lib/rate-limit";
 
 export async function signInDono(formData: FormData) {
   const login = String(formData.get("login") ?? "");
   const password = String(formData.get("password") ?? "");
+  if (!(await allowLoginAttempt(await ipFromServerHeaders()))) {
+    redirect("/dono/login?erro=limite");
+  }
   const user = authenticateDono(login, password);
 
   if (!user) {

@@ -5,6 +5,10 @@ import { isOperationOpenDate } from "@/lib/constants";
 import { ownUnpaidSiteHoldIds } from "@/lib/own-pending-hold";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import {
+  isPublicBookingDatePast,
+  isPublicBookingSlotPast,
+} from "@/lib/public-booking-window";
+import {
   assertProfessionalPreferences,
   listAvailableSlots,
   planReservationAssignments,
@@ -35,7 +39,6 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date")?.trim() ?? "";
-  await expireUnpaidDeposits({ date: date || undefined });
   const serviceIds = (searchParams.get("serviceIds") ?? "")
     .split(",")
     .map((id) => id.trim())
@@ -58,6 +61,21 @@ export async function GET(request: Request) {
       { headers: { "Cache-Control": "no-store" } },
     );
   }
+
+  if (isPublicBookingDatePast(date)) {
+    return NextResponse.json(
+      {
+        date,
+        serviceIds,
+        durationMinutes: sumServicesDurationMinutes(serviceIds),
+        slots: [],
+        error: "Esse dia já passou. Escolha outro dia.",
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  await expireUnpaidDeposits({ date });
 
   if (serviceIds.length === 0) {
     return NextResponse.json(
@@ -112,7 +130,7 @@ export async function GET(request: Request) {
     reservations,
     preferredByService: prefs.preferredByService,
     excludeReservationIds,
-  });
+  }).filter((slot) => !isPublicBookingSlotPast(date, slot));
 
   const slotAssignments: Record<string, ReturnType<typeof planReservationAssignments>> = {};
   for (const slot of slots) {

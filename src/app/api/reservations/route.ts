@@ -12,9 +12,12 @@ import {
 } from "@/lib/booking-token";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
+import { isValidCustomerPhone } from "@/lib/customer-phone";
 import { findDuplicateWarning } from "@/lib/duplicate-warning";
 import { isValidEmail } from "@/lib/email/resend";
 import { withBookingDateLock } from "@/lib/booking-lock";
+import { isPublicBookingSlotPast } from "@/lib/public-booking-window";
+import { allowBookingAttempt, ipFromRequest } from "@/lib/rate-limit";
 import { newLedgerId, newReservationId } from "@/lib/ids";
 import {
   ownOverlappingHoldIds,
@@ -29,7 +32,11 @@ import {
   snapshotServicePricesCents,
   sumServicesTotalCents,
 } from "@/lib/pricing";
-import { cancelProvedUnpaidHolds, proveOwnUnpaidHolds } from "@/lib/replace-own-holds";
+import {
+  cancelProvedUnpaidHolds,
+  ownHoldsStillUnpaid,
+  proveOwnUnpaidHolds,
+} from "@/lib/replace-own-holds";
 import { assertCustomerAvailable } from "@/lib/customer-schedule";
 import {
   assertProfessionalPreferences,
@@ -66,6 +73,13 @@ export async function GET() {
 export async function POST(request: Request) {
   await ensureStoreReady();
 
+  if (!(await allowBookingAttempt(ipFromRequest(request)))) {
+    return NextResponse.json(
+      { error: "Muitas tentativas agora. Espere alguns minutos e tente de novo." },
+      { status: 429 },
+    );
+  }
+
   const body = (await request.json()) as Partial<Reservation> & {
     customerName?: string;
     customerPhone?: string;
@@ -84,6 +98,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dados incompletos" }, { status: 400 });
   }
 
+  if (!isValidCustomerPhone(body.customerPhone)) {
+    return NextResponse.json(
+      { error: "Informe um telefone válido, com DDD ou código do país." },
+      { status: 400 },
+    );
+  }
+
   const customerEmail = body.customerEmail?.trim();
   if (!customerEmail || !isValidEmail(customerEmail)) {
     return NextResponse.json(
@@ -95,6 +116,17 @@ export async function POST(request: Request) {
   if (!isOperationOpenDate(body.date)) {
     return NextResponse.json(
       { error: "Data fora dos dias de atendimento (26/12–31/12 e 02/01)." },
+      { status: 400 },
+    );
+  }
+
+  const startTime = body.startTime?.trim() || "";
+  if (!startTime) {
+    return NextResponse.json({ error: "Escolha um horário." }, { status: 400 });
+  }
+  if (isPublicBookingSlotPast(body.date, startTime)) {
+    return NextResponse.json(
+      { error: "Esse dia ou horário já passou. Escolha outro horário." },
       { status: 400 },
     );
   }
@@ -111,7 +143,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: prefs.error }, { status: 400 });
   }
 
-  const startTime = body.startTime?.trim() || "10:00";
   const reservationId = newReservationId();
   const bookingToken =
     bookingTokenFromRequest(request) ?? normalizeBookingToken(body.bookingToken);
@@ -222,10 +253,11 @@ export async function POST(request: Request) {
       // Relê o banco e revalida (corrida entre dois clientes / isolates).
       await ensureStoreReady();
 
-      const released = await cancelProvedUnpaidHolds(proved.unpaidIds);
-      if (!released.ok) {
-        return NextResponse.json({ error: released.error }, { status: 409 });
+      const stillUnpaid = ownHoldsStillUnpaid(proved.unpaidIds);
+      if (!stillUnpaid.ok) {
+        return NextResponse.json({ error: stillUnpaid.error }, { status: 409 });
       }
+      const heldAsideIds = proved.unpaidIds;
 
       await ensureStoreReady();
       const slotRecheck = assertSlotAvailable({
@@ -235,7 +267,7 @@ export async function POST(request: Request) {
         reservations: listReservations(),
         drawKey: slotAssignmentDrawKey(bookingDate, startTime, bookingServices),
         preferredByService: prefs.preferredByService,
-        excludeReservationIds: released.releasedIds,
+        excludeReservationIds: heldAsideIds,
       });
       if (!slotRecheck.ok) {
         return NextResponse.json({ error: slotRecheck.error }, { status: 409 });
@@ -247,7 +279,7 @@ export async function POST(request: Request) {
         startTime,
         serviceIds: bookingServices,
         reservations: listReservations(),
-        excludeReservationIds: released.releasedIds,
+        excludeReservationIds: heldAsideIds,
       });
       if (!customerRecheck.ok) {
         return NextResponse.json({ error: customerRecheck.error }, { status: 409 });
@@ -303,7 +335,7 @@ export async function POST(request: Request) {
         serviceIds: bookingServices,
         reservations: listReservations(),
         excludeReservationId: reservationId,
-        excludeReservationIds: released.releasedIds,
+        excludeReservationIds: heldAsideIds,
         drawKey: slotAssignmentDrawKey(bookingDate, startTime, bookingServices),
         preferredByService: prefs.preferredByService,
       });
@@ -345,6 +377,13 @@ export async function POST(request: Request) {
         depositPaymentUrl: charge.paymentUrl,
       });
       const stored = saved ?? reservation;
+
+      const released = await cancelProvedUnpaidHolds(heldAsideIds);
+      if (!released.ok) {
+        await cancelPendingReservation(reservationId);
+        await updateLedgerStatus(ledgerEntry.id, "cancelled");
+        return NextResponse.json({ error: released.error }, { status: 409 });
+      }
 
       return NextResponse.json(
         {
