@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 30/12/2026 — Pré-reserva curta, hold próprio e confirmação só depois do PIX
+
+- **O que mudou:** A reserva do site vira pré-reserva de 15 minutos, com contagem regressiva. A cobrança PIX nova vale 15 minutos e o horário fica seguro por mais 15 minutos, enquanto o banco é consultado. Fichas antigas, sem prazo gravado, seguem a validade de 1 hora e o hold de 2 horas. Se a mesma cliente refaz a reserva no mesmo navegador, o PIX pendente dela não impede a profissional escolhida. Outra pessoa não libera esse hold só com nome e telefone. A preferência fica gravada e aparece no painel. O site avisa antes de criar uma provável duplicata, sem bloquear. Encaixe e balcão mostram a data com destaque, sobretudo quando não é hoje. A confirmação, a agenda do profissional e o e-mail só saem depois do PIX pago, e mostram quem atende cada serviço. WhatsApp deixa de ser tratado como confirmação.
+- **Por quê:** A operação viu reserva duplicada e profissional diferente do escolhido quando a cliente refez o PIX. O dono pediu para só confirmar depois do pagamento no banco.
+- **Arquivos principais:** `src/app/api/reservations/route.ts`, `src/app/api/availability/route.ts`, `src/components/site/ReserveForm.tsx`, `src/lib/booking-hold.ts`, `src/lib/own-pending-hold.ts`, `src/lib/payments/expire-deposit.ts`, `src/lib/payments/itau/client.ts`
+
 ## 29/12/2026 — Correções da revisão do reagendamento e da agenda
 
 - **O que mudou:** O reagendamento só mexe em preço e restante quando o multiplicador do dia muda, partindo do valor gravado na ficha. Horários do ajuste passam a ser calculados só ao abrir o formulário. Dias que já passaram saem da lista. A confirmação inicial sai só na transição para confirmada. A nova tentativa do e-mail de reagendamento guarda o horário anterior. A migração de durações não roda em prévia. O horário preso por PIX na agenda ganhou o botão Reabrir PIX. Sinal já pago aparece na agenda e na visão geral mesmo se a confirmação ainda não fechou. Encaixe de maquininha volta a contar na visão do dia. Falha do e-mail de reagendamento não apaga uma confirmação que ainda precisa ser reenviada.

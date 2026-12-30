@@ -1,0 +1,214 @@
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+import {
+  LEGACY_PENDING_DEPOSIT_HOLD_MS,
+  pendingDepositHoldMs,
+  SITE_PIX_EXPIRATION_SECONDS,
+} from "../src/lib/booking-hold";
+import { hashBookingToken } from "../src/lib/booking-token";
+import { findDuplicateWarning } from "../src/lib/duplicate-warning";
+import { ownUnpaidSiteHoldIds } from "../src/lib/own-pending-hold";
+import { preferenceLabelForService, preferenceRecordFromChoice } from "../src/lib/preference-label";
+import {
+  isUnpaidDepositExpired,
+  isUnpaidDepositNoticeReady,
+} from "../src/lib/payments/expire-deposit";
+import {
+  assertSlotAvailable,
+  listAvailableSlots,
+  reservationHoldsSlot,
+} from "../src/lib/scheduling";
+import { addLedgerEntry, addReservation } from "../src/lib/store";
+import type { LedgerEntry, Reservation } from "../src/lib/types";
+
+const TOKEN = "a".repeat(48);
+const OTHER_TOKEN = "b".repeat(48);
+
+function resetStore() {
+  globalThis.__romStore = {
+    reservations: [],
+    ledger: [],
+    servicePrices: {},
+    hydrated: true,
+    hydrateChain: Promise.resolve(),
+  };
+}
+
+function reservation(partial: Partial<Reservation> & Pick<Reservation, "id">): Reservation {
+  return {
+    customerName: "Cliente Teste",
+    customerPhone: "11900000001",
+    customerEmail: "teste@example.com",
+    serviceIds: ["svc_maquiagem-social"],
+    date: "2026-12-30",
+    startTime: "16:00",
+    status: "pending_deposit",
+    depositCents: 22500,
+    totalCents: 75000,
+    createdAt: new Date().toISOString(),
+    assignments: [
+      {
+        serviceId: "svc_maquiagem-social",
+        professionalId: "pro_gisele_faglioni",
+        startTime: "16:00",
+        endTime: "17:00",
+      },
+    ],
+    depositExternalReference: `${partial.id}SINAL`,
+    bookingTokenHash: hashBookingToken(TOKEN),
+    pixExpirationSeconds: SITE_PIX_EXPIRATION_SECONDS,
+    professionalPreferenceByService: { "svc_maquiagem-social": "pro_gisele_faglioni" },
+    ...partial,
+  };
+}
+
+function ledger(reservationId: string, status: LedgerEntry["status"] = "pending"): LedgerEntry {
+  return {
+    id: `led_${reservationId}`,
+    reservationId,
+    kind: "sinal",
+    channel: "pix_conta",
+    status,
+    amountCents: 22500,
+    externalReference: `${reservationId}SINAL`,
+    providerPaymentId: null,
+    nsu: null,
+    paidAt: null,
+    reconciledAt: null,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+describe("pré-reserva e hold próprio", () => {
+  beforeEach(() => {
+    delete process.env.DATABASE_URL;
+    resetStore();
+  });
+
+  it("ficha nova segura o horário por 15 min + folga; ficha antiga segue 2h", () => {
+    const fresh = reservation({ id: "res_nova" });
+    const legacy = reservation({ id: "res_antiga", pixExpirationSeconds: undefined });
+    assert.equal(pendingDepositHoldMs(fresh), 30 * 60 * 1000);
+    assert.equal(pendingDepositHoldMs(legacy), LEGACY_PENDING_DEPOSIT_HOLD_MS);
+  });
+
+  it("não libera ficha antiga antes do prazo antigo", async () => {
+    const createdAt = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+    const legacy = reservation({
+      id: "res_antiga",
+      pixExpirationSeconds: undefined,
+      createdAt,
+    });
+    await addReservation(legacy);
+    await addLedgerEntry(ledger(legacy.id));
+    assert.equal(reservationHoldsSlot(legacy), true);
+    assert.equal(isUnpaidDepositExpired(legacy), false);
+  });
+
+  it("ficha nova expira o PIX em 15 min e só avisa depois da folga", async () => {
+    const createdAt = new Date(Date.now() - 16 * 60 * 1000).toISOString();
+    const fresh = reservation({ id: "res_nova", createdAt });
+    await addReservation(fresh);
+    await addLedgerEntry(ledger(fresh.id));
+    assert.equal(isUnpaidDepositExpired(fresh), true);
+    assert.equal(isUnpaidDepositNoticeReady(fresh), false);
+    assert.equal(reservationHoldsSlot(fresh), true);
+  });
+
+  it("o próprio navegador volta a ver a Gisele; outro token não libera o hold", async () => {
+    const held = reservation({ id: "res_hold" });
+    await addReservation(held);
+    await addLedgerEntry(ledger(held.id));
+
+    const blocked = listAvailableSlots({
+      date: "2026-12-30",
+      serviceIds: ["svc_maquiagem-social"],
+      reservations: [held],
+      preferredByService: { "svc_maquiagem-social": "pro_gisele_faglioni" },
+    });
+    assert.equal(blocked.includes("16:00"), false);
+
+    const ownIds = ownUnpaidSiteHoldIds([held], TOKEN);
+    assert.deepEqual(ownIds, ["res_hold"]);
+    const freed = listAvailableSlots({
+      date: "2026-12-30",
+      serviceIds: ["svc_maquiagem-social"],
+      reservations: [held],
+      preferredByService: { "svc_maquiagem-social": "pro_gisele_faglioni" },
+      excludeReservationIds: ownIds,
+    });
+    assert.equal(freed.includes("16:00"), true);
+
+    const stranger = ownUnpaidSiteHoldIds([held], OTHER_TOKEN);
+    assert.deepEqual(stranger, []);
+    const stillBlocked = assertSlotAvailable({
+      date: "2026-12-30",
+      startTime: "16:00",
+      serviceIds: ["svc_maquiagem-social"],
+      reservations: [held],
+      preferredByService: { "svc_maquiagem-social": "pro_gisele_faglioni" },
+      excludeReservationIds: stranger,
+    });
+    assert.equal(stillBlocked.ok, false);
+  });
+
+  it("hold de encaixe da equipe não entra na liberação do navegador", async () => {
+    const staff = reservation({
+      id: "res_1_encaixe",
+      notes: "Encaixe — sinal PIX, aguardando pagamento",
+      bookingTokenHash: hashBookingToken(TOKEN),
+    });
+    await addReservation(staff);
+    await addLedgerEntry(ledger(staff.id));
+    assert.deepEqual(ownUnpaidSiteHoldIds([staff], TOKEN), []);
+  });
+
+  it("aviso público por telefone não revela nome nem horário de outra pessoa", () => {
+    const other = reservation({
+      id: "res_outra",
+      customerName: "Outra Pessoa",
+      startTime: "18:00",
+      bookingTokenHash: hashBookingToken(OTHER_TOKEN),
+      assignments: [
+        {
+          serviceId: "svc_maquiagem-social",
+          professionalId: "pro_anderson_augusto",
+          startTime: "18:00",
+          endTime: "19:00",
+        },
+      ],
+    });
+    const warning = findDuplicateWarning({
+      name: "Cliente Teste",
+      phone: "11900000001",
+      date: "2026-12-30",
+      startTime: "16:00",
+      serviceIds: ["svc_maquiagem-social"],
+      reservations: [other],
+      audience: "public",
+    });
+    assert.ok(warning);
+    assert.equal(warning?.scope, "phone");
+    assert.equal(warning?.message.includes("Outra Pessoa"), false);
+    assert.equal(warning?.message.includes("18:00"), false);
+  });
+
+  it("preferência gravada distingue escolha, sem preferência e ficha antiga", () => {
+    const recorded = preferenceRecordFromChoice(
+      ["svc_maquiagem-social", "svc_escova"],
+      { "svc_maquiagem-social": "pro_gisele_faglioni" },
+    );
+    assert.equal(recorded["svc_maquiagem-social"], "pro_gisele_faglioni");
+    assert.equal(recorded["svc_escova"], null);
+
+    const current = reservation({
+      id: "res_pref",
+      professionalPreferenceByService: recorded,
+    });
+    assert.equal(preferenceLabelForService(current, "svc_maquiagem-social"), "Gisele Faglioni");
+    assert.equal(preferenceLabelForService(current, "svc_escova"), "Sem preferência");
+
+    const old = reservation({ id: "res_old", professionalPreferenceByService: undefined });
+    assert.equal(preferenceLabelForService(old, "svc_maquiagem-social"), "Preferência não registrada");
+  });
+});

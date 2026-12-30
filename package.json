@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "echo \"Lint: use eslint when config is updated for Next 16\""
+    "lint": "echo \"Lint: use eslint when config is updated for Next 16\"",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -27,6 +28,7 @@
     "eslint-config-next": "^16.3.8",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
+    "tsx": "^4.23.18",
     "typescript": "^5"
   }
 }

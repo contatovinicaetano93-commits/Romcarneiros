@@ -115,7 +115,7 @@ export default defineTool({
       ),
       check(
         "paypal-nao-expira-na-janela-pix",
-        expire.includes('ledger?.channel === "paypal"') && expire.includes("PENDING_DEPOSIT_HOLD_MS"),
+        expire.includes('ledger?.channel === "paypal"') && expire.includes("pendingDepositHoldMs"),
         "Reserva PayPal usa a trava de 2 horas, não a janela de 1 hora do PIX.",
       ),
     ];

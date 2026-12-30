@@ -1,7 +1,7 @@
 import type { PaymentChannel, PaymentKind, PaymentStatus, ReservationStatus } from "./types";
 
 export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = {
-  pending_deposit: "Aguardando sinal",
+  pending_deposit: "Pré-reserva — aguardando pagamento",
   confirmed: "Confirmada",
   cancelled: "Cancelada",
   completed: "Concluída",

@@ -1,6 +1,6 @@
 # ROM Carneiros — contexto do projeto
 
-Atualizado em 29/12/2026. O histórico de mudanças está em `docs/HISTORICO.md`.
+Atualizado em 30/12/2026. O histórico de mudanças está em `docs/HISTORICO.md`.
 
 ## 1. O que é e para quem
 
@@ -17,6 +17,7 @@ Regras da temporada, definidas em `src/lib/constants.ts`:
 
 - Atendimento de 26/12/2026 a 02/01/2027, das 10h às 22h. Fechado em 01/01.
 - Sinal de 30% na reserva. O restante é pago no local.
+- Pré-reserva do site: PIX de 15 minutos. O horário fica seguro por mais 15 minutos para a confirmação no banco. Fichas antigas seguem 1 hora de PIX e hold de 2 horas.
 - Acréscimo de 20% em 31/12.
 - Tolerância de 10 minutos de atraso. Sinal não reembolsável.
 - Fuso horário: America/Sao_Paulo.
@@ -87,6 +88,8 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 | `catalog.ts`, `pricing.ts` | Catálogo-base, preços e durações editados no painel. |
 | `professionals.ts` | Equipe e serviços que cada pessoa realiza. |
 | `scheduling.ts`, `service-windows.ts` | Duração, sequência de serviços, alocação de profissionais e horários livres. |
+| `booking-hold.ts`, `booking-token.ts`, `own-pending-hold.ts` | Prazo da pré-reserva, token do navegador e liberação do próprio PIX pendente. |
+| `duplicate-warning.ts`, `preference-label.ts` | Aviso de provável duplicata e texto da preferência de profissional. |
 | `booking-lock.ts` | Uma gravação de reserva por vez em cada data. |
 | `customer-identity.ts`, `customer-schedule.ts` | Identificação da mesma cliente e bloqueio de serviço repetido no mesmo horário. |
 | `walk-in.ts` | Reserva no balcão, com sinal ou pagamento integral. |
@@ -175,7 +178,7 @@ npm start          # serve o build
 | `ITAU_API_BASE_URL` | Opcional. Endereço da API Itaú. |
 | `ITAU_TOKEN_URL` | Opcional. Endereço de emissão do token Itaú. |
 | `ITAU_PIX_COB_PATH` | Opcional. Caminho da cobrança PIX. |
-| `ITAU_PIX_EXPIRACAO_SEGUNDOS` | Opcional. Prazo da cobrança PIX. |
+| `ITAU_PIX_EXPIRACAO_SEGUNDOS` | Opcional. Prazo da cobrança PIX nova do site. Sem ela, 900 segundos. Fichas antigas não usam este valor. |
 | `ITAU_WEBHOOK_TOKEN` | Protege o webhook Itaú em formato interno. |
 | `ITAU_WEBHOOK_URL` | Opcional. Endereço cadastrado no Itaú. |
 | `REDE_CLIENT_ID` | Credencial OAuth da Rede. |
@@ -259,6 +262,9 @@ Nenhuma alteração de código aberta no momento.
 | Só confirmar PIX com cobrança paga consultada no Itaú e valor suficiente | Evitar confirmação sem prova de pagamento. |
 | Nunca cancelar nem confirmar quando o Itaú não responde | Não perder um pagamento já feito. |
 | Aguardar 15 minutos após o prazo do PIX antes do aviso de não pagamento | Cobrir atrasos do banco. |
+| Pré-reserva do site com PIX de 15 minutos | Pedido do dono em 30/12/2026. O hold dura a validade mais 15 minutos de folga. Cobrança já emitida sem prazo gravado mantém 1 hora e hold de 2 horas. |
+| Hold pendente do próprio navegador não bloqueia a cliente | Evita perder a profissional escolhida ao refazer a reserva. Nome e telefone sozinhos não liberam hold de outra pessoa. |
+| Confirmar agenda e profissional só depois do PIX pago | Pedido do dono. WhatsApp não confirma pagamento. |
 | Conciliar por consulta periódica | O webhook do Itaú não chega. |
 | Cada profissional atende uma cliente por vez | Evitar sobreposição. A única exceção é uma sobreposição já gravada em 31/12 às 18:00 com Narcelho Alves. |
 | Trava por data no Postgres | Impedir que duas reservas simultâneas ocupem o mesmo horário. |

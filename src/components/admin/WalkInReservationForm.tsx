@@ -5,7 +5,7 @@ import { createWalkInReservationAction } from "@/app/admin/actions";
 import { AdminSubmitButton } from "@/components/admin/AdminStickySubmit";
 import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
-import { formatBRL, formatDate } from "@/lib/format";
+import { formatBRL, formatDate, todayIsoSaoPaulo } from "@/lib/format";
 import { depositFromTotalCents, type PricedService } from "@/lib/pricing";
 import { professionalsForService } from "@/lib/professionals";
 
@@ -41,6 +41,10 @@ export function WalkInReservationForm({
   /** Preferência por serviço — string vazia = equipe escolhe. */
   const [proByService, setProByService] = useState<Record<string, string>>({});
   const isIntegral = paymentMode === "integral";
+  const today = todayIsoSaoPaulo();
+  const otherDay = Boolean(date) && date !== today;
+  const [duplicateMessage, setDuplicateMessage] = useState<string | null>(null);
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
 
   const selectedServices = useMemo(
     () => services.filter((service) => selected.includes(service.id)),
@@ -164,7 +168,44 @@ export function WalkInReservationForm({
         e cobrar o total depois.
       </p>
 
-      <form action={createWalkInReservationAction} className="mt-4 space-y-4">
+      <form
+        action={createWalkInReservationAction}
+        className="mt-4 space-y-4"
+        onSubmit={(event) => {
+          if (confirmDuplicate) return;
+          const form = event.currentTarget;
+          const name = String(new FormData(form).get("customerName") ?? "");
+          const phone = String(new FormData(form).get("customerPhone") ?? "");
+          if (!name || !phone || !date || !time || selected.length === 0) return;
+          event.preventDefault();
+          void fetch("/api/admin/duplicate-check", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              customerName: name,
+              customerPhone: phone,
+              date,
+              startTime: time,
+              serviceIds: selected,
+            }),
+          })
+            .then(async (response) => {
+              const json = (await response.json().catch(() => null)) as {
+                warning?: { message?: string } | null;
+              } | null;
+              if (json?.warning?.message) {
+                setDuplicateMessage(json.warning.message);
+                return;
+              }
+              setConfirmDuplicate(true);
+              form.requestSubmit();
+            })
+            .catch(() => {
+              setConfirmDuplicate(true);
+              form.requestSubmit();
+            });
+        }}
+      >
         <input type="hidden" name="next" value={nextPath} />
         <input type="hidden" name="paymentMode" value={paymentMode} />
         {Object.entries(preferredByService).map(([serviceId, professionalId]) => (
@@ -345,6 +386,17 @@ export function WalkInReservationForm({
           </fieldset>
         ) : null}
 
+        <p
+          className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+            otherDay
+              ? "border border-amber-300 bg-amber-50 text-ink"
+              : "bg-olive/10 text-olive-deep"
+          }`}
+        >
+          Data do atendimento: {date ? formatDate(date) : "escolha a data"}
+          {date && otherDay ? " — não é hoje. Confira o dia antes de salvar." : date ? " — hoje" : ""}
+        </p>
+
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm text-ink/60">
             Data
@@ -499,6 +551,24 @@ export function WalkInReservationForm({
             autoComplete="off"
           />
         </label>
+
+        {duplicateMessage ? (
+          <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-ink">
+            <p>{duplicateMessage}</p>
+            <button
+              type="button"
+              className="rounded-full bg-olive px-4 py-2 text-xs font-semibold text-foam"
+              onClick={(event) => {
+                const form = event.currentTarget.form;
+                setConfirmDuplicate(true);
+                setDuplicateMessage(null);
+                form?.requestSubmit();
+              }}
+            >
+              Confirmar e criar mesmo assim
+            </button>
+          </div>
+        ) : null}
 
         <AdminSubmitButton
           label={isIntegral ? "Criar ficha (paga depois)" : "Criar ficha e registrar sinal"}

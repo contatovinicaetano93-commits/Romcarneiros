@@ -1,10 +1,18 @@
+import {
+  LEGACY_PENDING_DEPOSIT_HOLD_MS,
+  LEGACY_PIX_EXPIRATION_SECONDS,
+  PAYMENT_CONFIRMATION_GRACE_MS,
+  pendingDepositHoldMs,
+  reservationPixExpirationSeconds,
+  reservationUsesShortHold,
+} from "@/lib/booking-hold";
+import { reservationWasReplacedByCustomer } from "@/lib/own-pending-hold";
 import { sendPaymentNotCompletedEmail } from "@/lib/email/payment-not-completed";
 import { isItauConfigured, proveItauDepositPaid } from "@/lib/payments/itau/client";
 import {
   applyItauPaymentEvent,
   confirmReservationAfterPaidDeposit,
 } from "@/lib/payments/reconcile";
-import { PENDING_DEPOSIT_HOLD_MS } from "@/lib/scheduling";
 import {
   cancelPendingReservation,
   ensureStoreReady,
@@ -16,13 +24,14 @@ import {
 import type { Reservation } from "@/lib/types";
 
 /** Espera depois do prazo do PIX antes de dizer que não confirmou. Cobre atraso do banco. */
-export const PAYMENT_CONFIRMATION_GRACE_MS = 15 * 60 * 1000;
+export { PAYMENT_CONFIRMATION_GRACE_MS };
 
-/** Janela do PIX (cob) — alinhada ao Itaú; default 1h. */
-export function depositPaymentWindowMs(): number {
-  const seconds = Number(process.env.ITAU_PIX_EXPIRACAO_SEGUNDOS || 3600);
-  if (!Number.isFinite(seconds) || seconds <= 0) return 60 * 60 * 1000;
-  return Math.round(seconds * 1000);
+/** Janela do PIX (cob). Fichas novas gravam o prazo; as antigas seguem 1h. */
+export function depositPaymentWindowMs(reservation?: { pixExpirationSeconds?: number }): number {
+  if (reservation?.pixExpirationSeconds != null && reservation.pixExpirationSeconds > 0) {
+    return reservation.pixExpirationSeconds * 1000;
+  }
+  return LEGACY_PIX_EXPIRATION_SECONDS * 1000;
 }
 
 function depositLedger(reservation: Reservation) {
@@ -53,10 +62,11 @@ export function isUnpaidDepositExpired(
   }
   if (ledger?.status === "paid") return false;
 
+  const holdMs = pendingDepositHoldMs(reservation);
   const windowMs =
     ledger?.channel === "paypal"
-      ? PENDING_DEPOSIT_HOLD_MS
-      : Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
+      ? holdMs
+      : Math.min(depositPaymentWindowMs(reservation), holdMs);
   return nowMs - created >= windowMs;
 }
 
@@ -73,8 +83,11 @@ export function isUnpaidDepositNoticeReady(
   if (ledger?.channel === "paypal") return true;
   const created = Date.parse(reservation.createdAt);
   if (!Number.isFinite(created)) return false;
-  const windowMs = Math.min(depositPaymentWindowMs(), PENDING_DEPOSIT_HOLD_MS);
-  const noticeAt = Math.min(windowMs + PAYMENT_CONFIRMATION_GRACE_MS, PENDING_DEPOSIT_HOLD_MS);
+  const holdMs = reservationUsesShortHold(reservation)
+    ? pendingDepositHoldMs(reservation)
+    : LEGACY_PENDING_DEPOSIT_HOLD_MS;
+  const windowMs = Math.min(reservationPixExpirationSeconds(reservation) * 1000, holdMs);
+  const noticeAt = Math.min(windowMs + PAYMENT_CONFIRMATION_GRACE_MS, holdMs);
   return nowMs - created >= noticeAt;
 }
 
@@ -195,7 +208,9 @@ export async function expireUnpaidDeposits(options?: {
     if (closed === "unknown") continue;
 
     expired.push(live.id);
-    await sendPaymentNotCompletedEmail({ reservation: live });
+    if (!reservationWasReplacedByCustomer(live)) {
+      await sendPaymentNotCompletedEmail({ reservation: live });
+    }
   }
 
   if (options?.repairCancelled || options?.reservationId) {
@@ -272,7 +287,10 @@ async function closeCancelledPendingPix(
     if (closed !== "unpaid") continue;
 
     expired.push(current.id);
-    if (!current.notes?.includes("Cancelada no painel")) {
+    if (
+      !current.notes?.includes("Cancelada no painel") &&
+      !reservationWasReplacedByCustomer(current)
+    ) {
       await sendPaymentNotCompletedEmail({ reservation: current });
     }
   }

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { EncaixeChargePanel } from "@/components/admin/EncaixeChargePanel";
 import type { EncaixeChargeView, EncaixePaymentMode } from "@/lib/encaixe-types";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, formatDate, todayIsoSaoPaulo } from "@/lib/format";
 import { depositFromTotalCents } from "@/lib/pricing";
 
 export type EncaixeServiceOption = {
@@ -51,6 +51,8 @@ export function EncaixeForm({
   const [charge, setCharge] = useState<EncaixeChargeView | null>(null);
   const selected = available.find((service) => service.id === serviceId);
   const depositCents = depositFromTotalCents(selected?.priceCents ?? null);
+  const today = todayIsoSaoPaulo();
+  const otherDay = date !== today;
 
   async function submit() {
     if (!serviceId || !customerName.trim() || !customerPhone.trim()) {
@@ -59,6 +61,31 @@ export function EncaixeForm({
     }
     setSaving(true);
     setError(null);
+    try {
+      const check = await fetch("/api/admin/duplicate-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName,
+          customerPhone,
+          date,
+          startTime: time,
+          serviceIds: [serviceId],
+        }),
+      });
+      const checkJson = (await check.json().catch(() => null)) as {
+        warning?: { message?: string } | null;
+      } | null;
+      if (checkJson?.warning?.message) {
+        const proceed = window.confirm(`${checkJson.warning.message}\n\nContinuar mesmo assim?`);
+        if (!proceed) {
+          setSaving(false);
+          return;
+        }
+      }
+    } catch {
+      // Sem o aviso, a trava rígida do servidor continua valendo.
+    }
     try {
       const response = await fetch("/api/admin/encaixe", {
         method: "POST",
@@ -116,8 +143,18 @@ export function EncaixeForm({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-olive">Encaixe</p>
+            <p
+              className={`mt-2 rounded-xl px-3 py-2 text-base font-semibold ${
+                otherDay
+                  ? "border border-amber-300 bg-amber-50 text-ink"
+                  : "bg-olive/10 text-olive-deep"
+              }`}
+            >
+              Data do encaixe: {formatDate(date)} ({dateLabel})
+              {otherDay ? " — não é hoje. Confira o dia antes de salvar." : " — hoje"}
+            </p>
             <h2 className="mt-1 font-sans text-xl font-semibold text-ink">
-              {professionalName} · {dateLabel} às {time}
+              {professionalName} · {time}
             </h2>
             <p className="mt-1 text-sm text-ink/60">
               Preencha só o essencial. O sistema confere se o horário ainda está livre.

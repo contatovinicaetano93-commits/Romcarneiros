@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import { bookingTokenFromRequest } from "@/lib/booking-token";
 import { assertBookableServiceIds } from "@/lib/catalog";
 import { isOperationOpenDate } from "@/lib/constants";
+import { ownUnpaidSiteHoldIds } from "@/lib/own-pending-hold";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import {
   assertProfessionalPreferences,
   listAvailableSlots,
+  planReservationAssignments,
   sumServicesDurationMinutes,
 } from "@/lib/scheduling";
 import { ensureStoreReady, listReservations } from "@/lib/store";
@@ -96,12 +99,31 @@ export async function GET(request: Request) {
     );
   }
 
+  const reservations = listReservations();
+  const excludeReservationIds = ownUnpaidSiteHoldIds(
+    reservations,
+    bookingTokenFromRequest(request),
+  );
   const slots = listAvailableSlots({
     date,
     serviceIds,
-    reservations: listReservations(),
+    reservations,
     preferredByService: prefs.preferredByService,
+    excludeReservationIds,
   });
+
+  const slotAssignments: Record<string, ReturnType<typeof planReservationAssignments>> = {};
+  for (const slot of slots) {
+    slotAssignments[slot] = planReservationAssignments({
+      startTime: slot,
+      serviceIds,
+      reservations,
+      date,
+      preferredByService: prefs.preferredByService,
+      excludeReservationIds,
+      drawKey: `${date}|${slot}|${serviceIds.join(",")}`,
+    });
+  }
 
   return NextResponse.json(
     {
@@ -110,6 +132,7 @@ export async function GET(request: Request) {
       preferredByService: prefs.preferredByService,
       durationMinutes: sumServicesDurationMinutes(serviceIds),
       slots,
+      slotAssignments,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

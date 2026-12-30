@@ -58,6 +58,9 @@ export function ReservationDetailBody({
                   <span className="mt-0.5 block text-xs font-medium text-olive">
                     Profissional: {window.professionalName}
                   </span>
+                  <span className="mt-0.5 block text-xs text-ink/50">
+                    Preferência: {window.preferenceLabel}
+                  </span>
                 </span>
                 <span className="text-xs text-ink/55">
                   {window.startTime}–{window.endTime}

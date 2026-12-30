@@ -6,6 +6,16 @@ export function formatBRL(cents: number | null | undefined): string {
   }).format(cents / 100);
 }
 
+/** Data de hoje em America/Sao_Paulo (AAAA-MM-DD). Pode ir para componente de cliente. */
+export function todayIsoSaoPaulo(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export function formatDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-");
   if (!year || !month || !day) return isoDate;

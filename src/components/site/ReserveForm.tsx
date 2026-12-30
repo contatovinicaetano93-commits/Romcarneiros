@@ -24,12 +24,33 @@ type DepositResult = {
   amountCents: number;
   live: boolean;
   externalReference: string;
+  pixExpiresAt?: string | null;
+  holdExpiresAt?: string | null;
 };
 
 type ReserveFormProps = {
   /** Catálogo com overrides do admin (preço/duração). */
   services: PricedService[];
 };
+
+const BOOKING_TOKEN_STORAGE_KEY = "rom_booking_token";
+
+function bookingToken(): string {
+  const existing = window.localStorage.getItem(BOOKING_TOKEN_STORAGE_KEY)?.trim() ?? "";
+  if (/^[a-f0-9]{32,128}$/i.test(existing)) return existing.toLowerCase();
+  const bytes = new Uint8Array(24);
+  window.crypto.getRandomValues(bytes);
+  const created = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  window.localStorage.setItem(BOOKING_TOKEN_STORAGE_KEY, created);
+  return created;
+}
+
+function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
 function buildReservationWhatsappText({
   customerName,
@@ -39,6 +60,7 @@ function buildReservationWhatsappText({
   serviceNames,
   depositCents,
   paymentConfirmed,
+  professionals,
 }: {
   customerName: string;
   customerPhone: string;
@@ -47,37 +69,37 @@ function buildReservationWhatsappText({
   serviceNames: string;
   depositCents?: number | null;
   paymentConfirmed: boolean;
+  professionals?: string;
 }) {
   const when = `${formatDate(date)} às ${time}`;
   const depositLine =
     depositCents != null && depositCents > 0
       ? `\nSinal: ${formatBRL(depositCents)}`
       : "";
+  const professionalLine = professionals ? `\nProfissional: ${professionals}` : "";
 
   if (paymentConfirmed) {
     return [
       `Olá! Sou ${customerName}.`,
-      "Já paguei o sinal e minha reserva no Rom Carneiros está confirmada.",
+      "Minha reserva no Rom Carneiros já está confirmada pelo pagamento do sinal.",
       "",
       `Nome: ${customerName}`,
       `Telefone: ${customerPhone}`,
       `Data: ${when}`,
-      `Serviços: ${serviceNames}${depositLine}`,
+      `Serviços: ${serviceNames}${professionalLine}${depositLine}`,
       "",
-      "Qualquer dúvida, fico por aqui no WhatsApp.",
+      "Escrevo só se precisar de ajuda. A confirmação não depende desta mensagem.",
     ].join("\n");
   }
 
   return [
     `Olá! Sou ${customerName}.`,
-    "Quero confirmar minha reserva no Rom Carneiros.",
+    "Preciso de ajuda com uma pré-reserva no Rom Carneiros. Ainda não paguei o sinal, então o horário não está confirmado.",
     "",
     `Nome: ${customerName}`,
     `Telefone: ${customerPhone}`,
     `Data: ${when}`,
     `Serviços: ${serviceNames}${depositLine}`,
-    "",
-    "Fico por aqui no WhatsApp caso ainda surjam dúvidas.",
   ].join("\n");
 }
 
@@ -103,6 +125,9 @@ export function ReserveForm({ services }: ReserveFormProps) {
   const [dateHint, setDateHint] = useState<string | null>(null);
   /** Preferência por serviço — string vazia = equipe escolhe. */
   const [proByService, setProByService] = useState<Record<string, string>>({});
+  const [slotAssignments, setSlotAssignments] = useState<Record<string, ServiceAssignment[]>>({});
+  const [duplicateMessage, setDuplicateMessage] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const selectedServices = useMemo(
     () => services.filter((s) => selected.includes(s.id)),
@@ -173,16 +198,19 @@ export function ReserveForm({ services }: ReserveFormProps) {
         if (prefsQuery) params.set("prefs", prefsQuery);
         const response = await fetch(`/api/availability?${params.toString()}`, {
           cache: "no-store",
+          headers: { "x-rom-booking-token": bookingToken() },
         });
         const json = (await response.json().catch(() => null)) as {
           slots?: string[];
           durationMinutes?: number;
+          slotAssignments?: Record<string, ServiceAssignment[]>;
           error?: string;
         } | null;
         if (cancelled) return;
 
         const slots = Array.isArray(json?.slots) ? json.slots : [];
         setAvailableSlots(slots);
+        setSlotAssignments(json?.slotAssignments ?? {});
         setSlotsDurationMinutes(
           typeof json?.durationMinutes === "number" ? json.durationMinutes : null,
         );
@@ -223,8 +251,12 @@ export function ReserveForm({ services }: ReserveFormProps) {
           paidUnconfirmed?: boolean;
           amountMismatch?: boolean;
           bankCheck?: "paid" | "unpaid" | "unknown" | "short" | "skipped";
+          pixExpiresAt?: string | null;
           deposit?: { paidAt?: string | null; amountCents?: number };
         } | null;
+        if (json?.pixExpiresAt) {
+          setDeposit((prev) => (prev ? { ...prev, pixExpiresAt: json.pixExpiresAt } : prev));
+        }
 
         if (cancelled) return;
         if (json?.amountMismatch) {
@@ -271,6 +303,10 @@ export function ReserveForm({ services }: ReserveFormProps) {
             serviceNames,
             depositCents: paidCents,
             paymentConfirmed: true,
+            professionals: assignments
+              .map((assignment) => getProfessional(assignment.professionalId)?.name ?? "")
+              .filter(Boolean)
+              .join(", "),
           });
           setWhatsappUrl(
             `https://wa.me/${brand.whatsappE164}?text=${encodeURIComponent(confirmedText)}`,
@@ -303,7 +339,13 @@ export function ReserveForm({ services }: ReserveFormProps) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [brand.whatsappE164, date, deposit, name, paymentConfirmed, phone, selectedServices, time]);
+  }, [assignments, brand.whatsappE164, date, deposit, name, paymentConfirmed, phone, selectedServices, time]);
+
+  useEffect(() => {
+    if (!deposit?.pixExpiresAt || paymentConfirmed) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [deposit?.pixExpiresAt, paymentConfirmed]);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -353,7 +395,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
     setDate(next);
   }
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent, confirmDuplicate = false) {
     e.preventDefault();
     if (!name || !phone || !email || !date || !time || selected.length === 0 || sending) return;
 
@@ -375,10 +417,12 @@ export function ReserveForm({ services }: ReserveFormProps) {
 
     setSending(true);
     setError(null);
+    setDuplicateMessage(null);
     setPaymentConfirmed(false);
     setPaidAt(null);
     setAssignments([]);
 
+    const token = bookingToken();
     const payload = {
       customerName: name,
       customerPhone: phone,
@@ -387,6 +431,8 @@ export function ReserveForm({ services }: ReserveFormProps) {
       date,
       startTime: time,
       professionalByService: preferredByService,
+      bookingToken: token,
+      confirmDuplicate,
     };
 
     const serviceNames = selectedServices.map((s) => s.name).join(", ");
@@ -405,14 +451,25 @@ export function ReserveForm({ services }: ReserveFormProps) {
     try {
       const response = await fetch("/api/reservations", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-rom-booking-token": token,
+        },
         body: JSON.stringify(payload),
       });
       const json = (await response.json().catch(() => null)) as {
         error?: string;
+        needsConfirm?: boolean;
+        message?: string;
         reservation?: { id?: string; assignments?: ServiceAssignment[] };
         deposit?: Omit<DepositResult, "reservationId"> & { reservationId?: string };
       } | null;
+
+      if (json?.needsConfirm && json.message) {
+        setDuplicateMessage(json.message);
+        setSending(false);
+        return;
+      }
 
       if (!response.ok || !json?.deposit) {
         setError(json?.error || "Não foi possível registrar a reserva. Fale no WhatsApp.");
@@ -445,6 +502,8 @@ export function ReserveForm({ services }: ReserveFormProps) {
         amountCents: json.deposit.amountCents,
         live: json.deposit.live,
         externalReference: json.deposit.externalReference,
+        pixExpiresAt: json.deposit.pixExpiresAt,
+        holdExpiresAt: json.deposit.holdExpiresAt,
       });
     } catch {
       setError("Falha de conexão. Tente de novo ou fale no WhatsApp.");
@@ -511,11 +570,24 @@ export function ReserveForm({ services }: ReserveFormProps) {
             target="_blank"
             rel="noreferrer"
           >
-            Falar no WhatsApp (opcional)
+            Falar no WhatsApp se precisar de ajuda
           </a>
           <p className="text-xs text-ink/50">
-            Só se quiser tirar dúvida — a reserva já está confirmada com o PIX.
+            A reserva já está confirmada pelo pagamento. A mensagem no WhatsApp não confirma nada.
           </p>
+          {assignments.length > 0 ? (
+            <ul className="rounded-xl border border-ink/10 bg-mist px-3 py-2 text-left text-xs text-ink">
+              {assignments.map((assignment) => {
+                const service = services.find((item) => item.id === assignment.serviceId);
+                const pro = getProfessional(assignment.professionalId);
+                return (
+                  <li key={`${assignment.serviceId}-${assignment.startTime}`}>
+                    {service?.name ?? assignment.serviceId}: {pro?.name ?? "Equipe"}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </div>
       </div>
     );
@@ -731,8 +803,25 @@ export function ReserveForm({ services }: ReserveFormProps) {
             {Object.keys(preferredByService).length > 0
               ? "Mantemos sua preferência de profissional sempre que o horário permitir."
               : "Se você não escolheu profissional, a equipe define quem está livre."}{" "}
-            Em seguida, é só pagar o sinal de {OPERATION.depositPercent}% para garantir o horário.
+            O horário só fica confirmado depois do PIX. Antes disso é uma pré-reserva.
           </p>
+          {time && (slotAssignments[time]?.length ?? 0) > 0 ? (
+            <ul className="mt-2 space-y-1 text-sm text-ink">
+              {slotAssignments[time].map((assignment) => {
+                const service = services.find((item) => item.id === assignment.serviceId);
+                const pro = getProfessional(assignment.professionalId);
+                return (
+                  <li key={`${assignment.serviceId}-${assignment.startTime}`}>
+                    {service?.name ?? assignment.serviceId}:{" "}
+                    <strong>{pro?.name ?? "Equipe"}</strong>
+                    {preferredByService[assignment.serviceId]
+                      ? " (sua escolha)"
+                      : " (sem preferência)"}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 
@@ -764,15 +853,45 @@ export function ReserveForm({ services }: ReserveFormProps) {
         </button>
       </div>
 
+      {duplicateMessage ? (
+        <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-ink">
+          <p className="font-medium">Confira antes de continuar</p>
+          <p>{duplicateMessage}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="cta-green rounded-full px-4 py-2 text-xs font-semibold"
+              onClick={(event) => void onSubmit(event, true)}
+            >
+              Sim, quero fazer esta reserva
+            </button>
+            <button
+              type="button"
+              className="rounded-full border border-ink/15 px-4 py-2 text-xs font-semibold"
+              onClick={() => setDuplicateMessage(null)}
+            >
+              Voltar
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {error ? <p className="text-center text-sm text-coral">{error}</p> : null}
 
       {deposit ? (
         <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-ink">
-          <p className="font-medium">Horário separado por enquanto.</p>
+          <p className="font-medium">Pré-reserva — ainda não está confirmada.</p>
           <p className="text-ink/70">
-            A reserva só fica confirmada depois que o PIX do sinal for pago. Se o QR falhar ou o
-            pagamento não concluir, o horário é liberado.
+            O horário fica separado enquanto você paga. A reserva só entra na agenda depois que o
+            banco confirmar o PIX. Mensagem no WhatsApp não confirma o pagamento.
           </p>
+          {deposit.pixExpiresAt ? (
+            <p className="text-sm font-semibold text-ink">
+              {Date.parse(deposit.pixExpiresAt) > nowMs
+                ? `Pague o PIX em ${formatCountdown(Date.parse(deposit.pixExpiresAt) - nowMs)}.`
+                : "O prazo do PIX acabou. Ainda estamos conferindo o banco — não pague de novo."}
+            </p>
+          ) : null}
           {assignments.length > 0 ? (
             <ul className="space-y-1.5 rounded-xl border border-ink/10 bg-foam/80 px-3 py-2 text-xs">
               {assignments.map((assignment) => {
@@ -841,9 +960,19 @@ export function ReserveForm({ services }: ReserveFormProps) {
               target="_blank"
               rel="noreferrer"
             >
-              Confirmar no WhatsApp ({brand.whatsappDisplay})
+              Pedir ajuda no WhatsApp ({brand.whatsappDisplay})
             </a>
           )}
+          {deposit.paymentUrl ? (
+            <a
+              href={whatsappUrl}
+              className="inline-flex text-xs font-semibold text-ink underline"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Preciso de ajuda no WhatsApp
+            </a>
+          ) : null}
         </div>
       ) : null}
     </form>
