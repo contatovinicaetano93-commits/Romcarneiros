@@ -86,6 +86,10 @@ describe("correções do pico", () => {
     assert.equal(pin?.length, 6);
     assert.equal(pinMatches("pro_alex_mello", pin ?? ""), true);
     assert.equal(pinMatches("pro_alex_mello", "0000"), false);
+    const pins = PROFESSIONALS.map((pro) => professionalAccessPin(pro.id));
+    assert.equal(pins.every((value) => value && value.length === 6), true);
+    assert.equal(new Set(pins).size, pins.length);
+    assert.equal(professionalAccessPin("pro_alex_mello"), pin);
 
     const session = proSessionValue("pro_alex_mello");
     assert.ok(session);

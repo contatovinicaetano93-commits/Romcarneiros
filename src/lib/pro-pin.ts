@@ -27,10 +27,11 @@ export function professionalAccessPin(proId: string): string | null {
   const used = new Set<string>();
   for (const pro of listProfessionals()) {
     let pin = "";
-    for (let salt = 0; salt < 32; salt += 1) {
+    for (let salt = 0; salt < 256; salt += 1) {
       pin = pinFromDigest(digestFor(secret, pro.id, salt));
       if (!used.has(pin)) break;
     }
+    if (!pin || used.has(pin)) return null;
     used.add(pin);
     if (pro.id === proId) return pin;
   }

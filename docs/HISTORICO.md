@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 30/12/2026 — Limite folgado e PIN único antes de publicar
+
+- **O que mudou:** O limite de reserva e login ficou mais folgado para o Wi-Fi do salão. Sem origem identificada, o pedido segue. Os PINs continuam únicos mesmo se dois códigos coincidirem na primeira conta.
+- **Por quê:** Revisão final antes de publicar: login e reserva legítima não podem travar no pico.
+- **Arquivos principais:** `src/lib/rate-limit.ts`, `src/lib/pro-pin.ts`
+
 ## 30/12/2026 — Balcão volta a ver horário já começado; troca falha não solta hold anterior
 
 - **O que mudou:** A consulta de horários continua escondendo dia e hora passados no site. Com a sessão do painel, a entrada no balcão volta a receber os horários do dia que já começou. Se a troca de pré-reserva falhar porque um hold posterior já foi pago, os holds anteriores cancelados no meio do caminho voltam a valer, salvo se o PIX desse hold já tiver caído.

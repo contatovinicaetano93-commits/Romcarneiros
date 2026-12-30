@@ -5,9 +5,9 @@ type MemoryBucket = { count: number; startedAt: number };
 
 const memoryBuckets = new Map<string, MemoryBucket>();
 
-export const BOOKING_RATE_LIMIT = 80;
+export const BOOKING_RATE_LIMIT = 400;
 export const BOOKING_RATE_WINDOW_MS = 15 * 60 * 1000;
-export const LOGIN_RATE_LIMIT = 40;
+export const LOGIN_RATE_LIMIT = 80;
 export const LOGIN_RATE_WINDOW_MS = 15 * 60 * 1000;
 
 function pruneMemory(now: number): void {
@@ -88,10 +88,16 @@ export async function ipFromServerHeaders(): Promise<string> {
   return ipFromHeaderList(await headers());
 }
 
+function unknownOrigin(ip: string): boolean {
+  return !ip || ip === "unknown";
+}
+
 export async function allowBookingAttempt(ip: string): Promise<boolean> {
+  if (unknownOrigin(ip)) return true;
   return consumeRateLimit(`book:${ip}`, BOOKING_RATE_LIMIT, BOOKING_RATE_WINDOW_MS);
 }
 
 export async function allowLoginAttempt(ip: string): Promise<boolean> {
+  if (unknownOrigin(ip)) return true;
   return consumeRateLimit(`login:${ip}`, LOGIN_RATE_LIMIT, LOGIN_RATE_WINDOW_MS);
 }
