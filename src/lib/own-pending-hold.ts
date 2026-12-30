@@ -42,7 +42,7 @@ export function isOwnUnpaidSiteHold(
 
 function samePhone(reservation: Reservation, phone: string | null | undefined): boolean {
   const key = phoneKey(phone ?? "");
-  if (key.length < 10) return false;
+  if (key.length < 8) return false;
   return phoneKey(reservation.customerPhone) === key;
 }
 

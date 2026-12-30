@@ -75,7 +75,7 @@ export function findDuplicateWarning(input: {
 }): DuplicateWarning | null {
   const own = new Set(input.ownReservationIds ?? []);
   const phone = phoneKey(input.phone);
-  if (phone.length < 10) return null;
+  if (phone.length < 8) return null;
 
   const holding = input.reservations.filter(
     (reservation) =>

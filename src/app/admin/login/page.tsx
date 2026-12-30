@@ -7,6 +7,7 @@ function loginErrorMessage(erro: string | string[] | undefined): string | null {
   const value = Array.isArray(erro) ? erro[0] : erro;
   if (value === "config") return "Defina ADMIN_PASSWORD no Vercel para liberar o painel.";
   if (value === "1") return "Senha incorreta.";
+  if (value === "limite") return "Muitas tentativas agora. Espere alguns minutos e tente de novo.";
   return null;
 }
 

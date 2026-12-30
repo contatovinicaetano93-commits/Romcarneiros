@@ -5,7 +5,7 @@ import { PixQrCode } from "@/components/site/PixQrCode";
 import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
 import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
-import { formatBRL, formatDate } from "@/lib/format";
+import { formatBRL, formatDate, todayIsoSaoPaulo } from "@/lib/format";
 import type { PricedService } from "@/lib/pricing";
 import { getProfessional, professionalsForService } from "@/lib/professionals";
 import { expandServiceWindowsFromItems } from "@/lib/service-windows";
@@ -198,7 +198,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
         });
         if (prefsQuery) params.set("prefs", prefsQuery);
         const headers: Record<string, string> = { "x-rom-booking-token": bookingToken() };
-        if (phone.replace(/\D/g, "").length >= 10) headers["x-rom-booking-phone"] = phone;
+        if (phone.replace(/\D/g, "").length >= 8) headers["x-rom-booking-phone"] = phone;
         const response = await fetch(`/api/availability?${params.toString()}`, {
           cache: "no-store",
           headers,
@@ -391,6 +391,12 @@ export function ReserveForm({ services }: ReserveFormProps) {
           ? `${formatDate(next)} estamos fechados. Escolha outro dia (26/12 a 02/01, exceto 1º).`
           : "Data fora dos dias de atendimento.",
       );
+      return;
+    }
+    if (next < todayIsoSaoPaulo()) {
+      setDate("");
+      setTime("");
+      setDateHint("Esse dia já passou. Escolha outro dia.");
       return;
     }
     setDateHint(null);
@@ -732,7 +738,11 @@ export function ReserveForm({ services }: ReserveFormProps) {
           <input
             required
             type="date"
-            min={OPERATION.startDate}
+            min={
+              todayIsoSaoPaulo() > OPERATION.startDate
+                ? todayIsoSaoPaulo()
+                : OPERATION.startDate
+            }
             max={OPERATION.endDate}
             value={date}
             onInput={(e) => applyDateSelection((e.target as HTMLInputElement).value)}

@@ -2,6 +2,24 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 30/12/2026 — Limite folgado e PIN único antes de publicar
+
+- **O que mudou:** O limite de reserva e login ficou mais folgado para o Wi-Fi do salão. Sem origem identificada, o pedido segue. Os PINs continuam únicos mesmo se dois códigos coincidirem na primeira conta.
+- **Por quê:** Revisão final antes de publicar: login e reserva legítima não podem travar no pico.
+- **Arquivos principais:** `src/lib/rate-limit.ts`, `src/lib/pro-pin.ts`
+
+## 30/12/2026 — Balcão volta a ver horário já começado; troca falha não solta hold anterior
+
+- **O que mudou:** A consulta de horários continua escondendo dia e hora passados no site. Com a sessão do painel, a entrada no balcão volta a receber os horários do dia que já começou. Se a troca de pré-reserva falhar porque um hold posterior já foi pago, os holds anteriores cancelados no meio do caminho voltam a valer, salvo se o PIX desse hold já tiver caído.
+- **Por quê:** A janela pública passou a valer também para o formulário do balcão. A liberação dos holds antigos cancelava um a um e, se o seguinte já estivesse pago, a ficha nova caía e o hold anterior já cancelado não voltava.
+- **Arquivos principais:** `src/app/api/availability/route.ts`, `src/components/admin/WalkInReservationForm.tsx`, `src/lib/replace-own-holds.ts`
+
+## 30/12/2026 — Correções do pico: acesso, horário, trava, caixa e rotas públicas
+
+- **O que mudou:** O PIN do profissional sai do código público e passa a ser visto só no `/admin` autenticado. A sessão de `/pro` fica assinada. O site não oferece dia nem horário que já passou em Brasília. A equipe autenticada continua vendo horário do dia que já começou. A trava da data é renovada enquanto a reserva ou o encaixe PIX ainda estão em andamento. A troca de pré-reserva só cancela o hold antigo depois que a nova cobrança existe, e não cancela o primeiro hold se outro da mesma troca já foi pago. Lançamento pago não volta para cancelado; estorno continua pelo status próprio. Há limite folgado de tentativas de reserva e login. Telefone estrangeiro é aceito. A consulta de horários valida a data antes de expirar sinal. As rotas públicas do PayPal respondem indisponível.
+- **Por quê:** Revisão de 30/12/2026, com o pico em 31/12.
+- **Arquivos principais:** `src/lib/pro-pin.ts`, `src/lib/pro-auth.ts`, `src/lib/booking-lock.ts`, `src/app/api/reservations/route.ts`, `src/lib/store.ts`, `src/lib/rate-limit.ts`, `src/app/api/availability/route.ts`
+
 ## 30/12/2026 — Substituição de pré-reserva só com confirmação
 
 - **O que mudou:** A pré-reserva de outra pessoa no mesmo celular não é mais cancelada em silêncio. Só entra na troca o hold do mesmo navegador e do mesmo WhatsApp, e a cliente precisa confirmar. A consulta ao Itaú da pré-reserva antiga ficou fora da trava do dia. A criação do PIX continua dentro da trava, como antes. A checagem depois de gravar usa os mesmos holds liberados.

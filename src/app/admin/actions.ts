@@ -16,7 +16,8 @@ import { formatDate } from "@/lib/format";
 import { proveItauDepositPaid } from "@/lib/payments/itau/client";
 import { confirmReservationAfterPaidDeposit, ensureRestanteEntry } from "@/lib/payments/reconcile";
 import { settleRestanteManually } from "@/lib/payments/settle";
-import { normalizePin, pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
+import { pinMatches, PRO_COOKIE, proSessionValue } from "@/lib/pro-auth";
+import { allowLoginAttempt, ipFromServerHeaders } from "@/lib/rate-limit";
 import {
   deleteLedgerEntry,
   ensureStoreReady,
@@ -33,6 +34,10 @@ export async function signInAdmin(formData: FormData) {
   const token = sessionToken();
   const nextRaw = String(formData.get("next") ?? "/admin");
   const next = nextRaw.startsWith("/admin") ? nextRaw : "/admin";
+
+  if (!(await allowLoginAttempt(await ipFromServerHeaders()))) {
+    redirect(`/admin/login?erro=limite&next=${encodeURIComponent(next)}`);
+  }
 
   if (!token || !passwordMatches(given)) {
     redirect(token ? `/admin/login?erro=1&next=${encodeURIComponent(next)}` : "/admin/login?erro=config");
@@ -500,12 +505,21 @@ export async function signInProfessional(formData: FormData) {
   const proId = String(formData.get("proId") ?? "").trim();
   const pin = String(formData.get("pin") ?? "").trim();
 
+  if (!(await allowLoginAttempt(await ipFromServerHeaders()))) {
+    redirect(`/pro/login?erro=limite&pro=${encodeURIComponent(proId)}`);
+  }
+
   if (!pinMatches(proId, pin)) {
     redirect(`/pro/login?erro=1&pro=${encodeURIComponent(proId)}`);
   }
 
+  const session = proSessionValue(proId);
+  if (!session) {
+    redirect(`/pro/login?erro=1&pro=${encodeURIComponent(proId)}`);
+  }
+
   const jar = await cookies();
-  jar.set(PRO_COOKIE, proSessionValue(proId, normalizePin(pin)), {
+  jar.set(PRO_COOKIE, session, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

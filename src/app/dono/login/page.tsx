@@ -30,7 +30,9 @@ export default async function DonoLoginPage({
 
       {erro ? (
         <p className="mt-4 rounded-xl border border-coral/30 bg-coral/10 px-4 py-3 text-sm text-coral">
-          Login ou senha incorretos. Tente de novo.
+          {erro === "limite"
+            ? "Muitas tentativas agora. Espere alguns minutos e tente de novo."
+            : "Login ou senha incorretos. Tente de novo."}
         </p>
       ) : null}
 

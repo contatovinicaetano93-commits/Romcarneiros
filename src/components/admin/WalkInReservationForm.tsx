@@ -93,6 +93,7 @@ export function WalkInReservationForm({
     const params = new URLSearchParams({
       date,
       serviceIds: selected.join(","),
+      staff: "1",
     });
     if (prefsQuery) params.set("prefs", prefsQuery);
 
