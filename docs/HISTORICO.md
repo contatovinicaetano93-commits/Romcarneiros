@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 31/12/2026 — Site público esgota 31/12
+
+- **O que mudou:** O site deixa de oferecer horário de 31/12/2026. A listagem pública devolve o dia esgotado e a criação de reserva ou PIX pelo site recusa essa data. Quem já gerou PIX continua pagando e confirmando. Encaixe, balcão, `/pro`, `/dono` e os crons seguem iguais. 02/01 continua aberto no site. Para reabrir 31/12, tire a data de `publicSoldOutDates` em `src/lib/constants.ts` e publique de novo.
+- **Por quê:** Pedido urgente do Vini no pico: clientes não podem mais reservar online nenhum horário de hoje.
+- **Arquivos principais:** `src/lib/constants.ts`, `src/app/api/availability/route.ts`, `src/app/api/reservations/route.ts`, `src/components/site/ReserveForm.tsx`
+
 ## 31/12/2026 — Visão consolidada da temporada no painel dos sócios
 
 - **O que mudou:** O `/dono` ganha a seção **Temporada toda**, visível para Henrique, Romeu e Waltter. Mostra clientes confirmados ou concluídos, já recebido, falta receber, previsto, valor retido de canceladas à parte, tabela por dia com total e resumo por profissional. Os números do dia seguem as mesmas regras do painel diário. Holds sem pagamento e o serviço de teste ficam de fora. A leitura continua a mesma do `/dono`, sem consulta extra ao banco. O valor por profissional usa a mesma alocação da agenda e os preços do painel quando a ficha não guarda o snapshot. O aviso de falta só fala em valor recebido quando houve pagamento.

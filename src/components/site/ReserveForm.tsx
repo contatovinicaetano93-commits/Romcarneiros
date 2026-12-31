@@ -4,7 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { PixQrCode } from "@/components/site/PixQrCode";
 import { SERVICE_CATEGORIES } from "@/lib/catalog";
 import { getBrand } from "@/lib/brand";
-import { isOperationOpenDate, OPERATION, priceMultiplierForDate } from "@/lib/constants";
+import {
+  isOperationOpenDate,
+  isPublicSoldOutDate,
+  OPERATION,
+  priceMultiplierForDate,
+  PUBLIC_SOLD_OUT_MESSAGE,
+} from "@/lib/constants";
 import { formatBRL, formatDate, todayIsoSaoPaulo } from "@/lib/format";
 import type { PricedService } from "@/lib/pricing";
 import { getProfessional, professionalsForService } from "@/lib/professionals";
@@ -180,10 +186,11 @@ export function ReserveForm({ services }: ReserveFormProps) {
   }, [time, selectedServices]);
 
   useEffect(() => {
-    if (!date || selected.length === 0 || !isOperationOpenDate(date)) {
+    if (!date || selected.length === 0 || !isOperationOpenDate(date) || isPublicSoldOutDate(date)) {
       setAvailableSlots([]);
       setSlotsDurationMinutes(null);
       setTime("");
+      setSlotsLoading(false);
       return;
     }
 
@@ -399,6 +406,13 @@ export function ReserveForm({ services }: ReserveFormProps) {
       setDateHint("Esse dia já passou. Escolha outro dia.");
       return;
     }
+    if (isPublicSoldOutDate(next)) {
+      setDateHint(`${formatDate(next)} está esgotado no site. Escolha outro dia.`);
+      setError(null);
+      setDate(next);
+      setTime("");
+      return;
+    }
     setDateHint(null);
     setError(null);
     setDate(next);
@@ -413,6 +427,11 @@ export function ReserveForm({ services }: ReserveFormProps) {
 
     if (!isOperationOpenDate(date)) {
       setError("Atendimento de 26/12 a 02/01, exceto 01/01 (fechado).");
+      return;
+    }
+
+    if (isPublicSoldOutDate(date)) {
+      setError(PUBLIC_SOLD_OUT_MESSAGE);
       return;
     }
 
@@ -750,7 +769,7 @@ export function ReserveForm({ services }: ReserveFormProps) {
             className="mt-1 w-full rounded-xl border border-ink/10 bg-mist px-3 py-2.5 outline-none ring-olive focus:ring-2"
           />
           <span className="mt-1 block text-xs text-ink/45">
-            26/12 a 02/01 · fechado em 01/01
+            26/12 a 02/01 · 31/12 esgotado no site · fechado em 01/01
             {priceMultiplierForDate(date) > 1
               ? ` · ${formatDate(date)} com acréscimo de 20%`
               : ""}
@@ -763,6 +782,10 @@ export function ReserveForm({ services }: ReserveFormProps) {
             <p className="mt-2 text-sm text-ink/45">Buscando horários livres…</p>
           ) : !date || selected.length === 0 ? (
             <p className="mt-2 text-sm text-ink/45">Escolha serviços e data para ver a grade.</p>
+          ) : isPublicSoldOutDate(date) ? (
+            <p className="mt-2 text-sm text-coral">
+              {PUBLIC_SOLD_OUT_MESSAGE} Escolha 02/01.
+            </p>
           ) : availableSlots.length === 0 ? (
             <p className="mt-2 text-sm text-coral">
               Neste dia não há horário disponível para esses serviços juntos. Escolha outra data ou

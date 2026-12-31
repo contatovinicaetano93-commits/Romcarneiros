@@ -20,6 +20,12 @@ export const OPERATION = {
   /** Dias sem atendimento dentro do intervalo (ex.: 01/01). */
   closedDates: ["2027-01-01"] as readonly string[],
   /**
+   * Dias esgotados só no site público. O salão continua aberto:
+   * o painel, o encaixe, o balcão e a confirmação de PIX já emitido seguem.
+   * Para reabrir, tire a data desta lista e publique de novo.
+   */
+  publicSoldOutDates: ["2026-12-31"] as readonly string[],
+  /**
    * Multiplicador de preço por data.
    * 26–30/12 e 02/01 = tabela base; 31/12 = +20%.
    */
@@ -42,6 +48,14 @@ export function isOperationOpenDate(date: string): boolean {
   if (date < OPERATION.startDate || date > OPERATION.endDate) return false;
   return !OPERATION.closedDates.includes(date);
 }
+
+/** Reserva online esgotada neste dia. Não fecha o atendimento no painel. */
+export function isPublicSoldOutDate(date: string): boolean {
+  return OPERATION.publicSoldOutDates.includes(date);
+}
+
+export const PUBLIC_SOLD_OUT_MESSAGE =
+  "Este dia está esgotado no site. Não há horários para reserva online.";
 
 /** Multiplicador da tabela Amanda: 31/12 = 1,2; demais dias abertos = 1. */
 export function priceMultiplierForDate(date: string | undefined | null): number {

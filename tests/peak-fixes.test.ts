@@ -5,6 +5,7 @@ import { isSameCustomer } from "../src/lib/customer-identity";
 import { PROFESSIONALS } from "../src/lib/professionals";
 import { parseProSession, pinMatches, proSessionValue } from "../src/lib/pro-auth";
 import { professionalAccessPin } from "../src/lib/pro-pin";
+import { isOperationOpenDate, isPublicSoldOutDate } from "../src/lib/constants";
 import {
   isPublicBookingDatePast,
   isPublicBookingSlotPast,
@@ -119,6 +120,14 @@ describe("correções do pico", () => {
     assert.equal(isPublicBookingSlotPast("2026-12-30", "18:00", now), true);
     assert.equal(isPublicBookingSlotPast("2026-12-30", "18:30", now), false);
     assert.equal(isPublicBookingSlotPast("2026-12-31", "10:00", now), false);
+  });
+
+  it("esgota 31/12 só no site e mantém o dia aberto para a operação", () => {
+    assert.equal(isPublicSoldOutDate("2026-12-31"), true);
+    assert.equal(isPublicSoldOutDate("2027-01-02"), false);
+    assert.equal(isOperationOpenDate("2026-12-31"), true);
+    assert.equal(isOperationOpenDate("2027-01-01"), false);
+    assert.equal(isOperationOpenDate("2027-01-02"), true);
   });
 
   it("não troca lançamento pago por cancelado e ainda aceita estorno", async () => {

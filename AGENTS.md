@@ -16,6 +16,7 @@ Públicos:
 Regras da temporada, definidas em `src/lib/constants.ts`:
 
 - Atendimento de 26/12/2026 a 02/01/2027, das 10h às 22h. Fechado em 01/01.
+- 31/12/2026 está esgotado só no site público (`publicSoldOutDates`). O salão segue aberto para o painel.
 - Sinal de 30% na reserva. O restante é pago no local.
 - Pré-reserva do site: PIX de 15 minutos. O horário fica seguro por mais 15 minutos para a confirmação no banco. Fichas antigas e encaixe com PIX no WhatsApp seguem 1 hora de PIX e hold de 2 horas.
 - Acréscimo de 20% em 31/12.
@@ -294,6 +295,7 @@ Correções do pico em revisão: acesso `/pro`, horário passado no site, trava 
 | Preços ocultos na página inicial e visíveis na reserva | Decisão de apresentação do site. |
 | PayPal descontinuado | Decisão do cliente em 28/12/2026. As rotas públicas respondem indisponível. |
 | Textos da marca seguem a copy da assessoria | Definidos em `src/lib/site-copy.ts`. |
+| 31/12 esgotado só no site público | Pedido do Vini em 31/12/2026. `closedDates` fecharia também o painel. `publicSoldOutDates` tira o dia da reserva online e da API pública, sem mexer em PIX já emitido, encaixe ou balcão. |
 
 ## 11. Manutenção deste contexto
 

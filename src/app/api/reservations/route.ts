@@ -11,7 +11,11 @@ import {
   normalizeBookingToken,
 } from "@/lib/booking-token";
 import { assertBookableServiceIds } from "@/lib/catalog";
-import { isOperationOpenDate } from "@/lib/constants";
+import {
+  isOperationOpenDate,
+  isPublicSoldOutDate,
+  PUBLIC_SOLD_OUT_MESSAGE,
+} from "@/lib/constants";
 import { isValidCustomerPhone } from "@/lib/customer-phone";
 import { findDuplicateWarning } from "@/lib/duplicate-warning";
 import { isValidEmail } from "@/lib/email/resend";
@@ -118,6 +122,10 @@ export async function POST(request: Request) {
       { error: "Data fora dos dias de atendimento (26/12–31/12 e 02/01)." },
       { status: 400 },
     );
+  }
+
+  if (isPublicSoldOutDate(body.date)) {
+    return NextResponse.json({ error: PUBLIC_SOLD_OUT_MESSAGE }, { status: 400 });
   }
 
   const startTime = body.startTime?.trim() || "";
