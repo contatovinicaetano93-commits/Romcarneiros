@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { hasAdminSession } from "@/lib/admin-auth";
 import { bookingTokenFromRequest } from "@/lib/booking-token";
 import { assertBookableServiceIds } from "@/lib/catalog";
-import { isOperationOpenDate } from "@/lib/constants";
+import {
+  isOperationOpenDate,
+  isPublicSoldOutDate,
+  PUBLIC_SOLD_OUT_MESSAGE,
+} from "@/lib/constants";
 import { ownUnpaidSiteHoldIds } from "@/lib/own-pending-hold";
 import { expireUnpaidDeposits } from "@/lib/payments/expire-deposit";
 import {
@@ -50,7 +54,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Informe a data" }, { status: 400 });
   }
 
-  if (!isOperationOpenDate(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isOperationOpenDate(date)) {
     return NextResponse.json(
       {
         date,
@@ -76,6 +80,19 @@ export async function GET(request: Request) {
         durationMinutes: sumServicesDurationMinutes(serviceIds),
         slots: [],
         error: "Esse dia já passou. Escolha outro dia.",
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (!staffBooking && isPublicSoldOutDate(date)) {
+    return NextResponse.json(
+      {
+        date,
+        serviceIds,
+        durationMinutes: sumServicesDurationMinutes(serviceIds),
+        slots: [],
+        error: PUBLIC_SOLD_OUT_MESSAGE,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
