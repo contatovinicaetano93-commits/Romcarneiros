@@ -4,9 +4,9 @@ Registro das mudanças, da mais recente para a mais antiga. Datas no horário de
 
 ## 31/12/2026 — Reserva online exige data canônica
 
-- **O que mudou:** `POST /api/reservations` passa a aceitar só data no formato `AAAA-MM-DD`, depois de tirar espaços. Variantes como espaço no fim ou horário ISO deixam de furar o esgotamento de 31/12 e de gravar ficha fora da agenda do dia.
-- **Por quê:** O bloqueio de 31/12 comparava a string exata, e a checagem de dia aberto aceitava texto próximo. Uma chamada direta à API conseguia criar o PIX com data não canônica.
-- **Arquivos principais:** `src/app/api/reservations/route.ts`
+- **O que mudou:** `POST /api/reservations` e `GET /api/availability` passam a aceitar só data no formato `AAAA-MM-DD`, depois de tirar espaços. Variantes como espaço no fim ou horário ISO deixam de furar o esgotamento de 31/12, de listar horário nesse dia e de gravar ficha fora da agenda.
+- **Por quê:** O bloqueio de 31/12 comparava a string exata, e a checagem de dia aberto aceitava texto próximo. Uma chamada direta à API conseguia ver horário e seguir com data não canônica.
+- **Arquivos principais:** `src/app/api/reservations/route.ts`, `src/app/api/availability/route.ts`
 
 ## 31/12/2026 — Site público esgota 31/12
 
