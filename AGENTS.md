@@ -1,6 +1,6 @@
 # ROM Carneiros — contexto do projeto
 
-Atualizado em 30/12/2026. O histórico de mudanças está em `docs/HISTORICO.md`.
+Atualizado em 31/12/2026. O histórico de mudanças está em `docs/HISTORICO.md`.
 
 ## 1. O que é e para quem
 
@@ -57,7 +57,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 | `/admin/insights` | Indicadores de reservas, pagamentos e carga da equipe. |
 | `/admin/imprimir` | Folha do dia para impressão, preenchida ou em branco, e planilha. |
 | `/pro/login`, `/pro/[proId]` | Painel individual do profissional. |
-| `/dono` | Resumo para os sócios. |
+| `/dono` | Resumo para os sócios: movimento do dia e a seção **Temporada toda**. |
 
 ### APIs (`src/app/api`)
 
@@ -97,7 +97,7 @@ O gerenciador de pacotes é o npm. As fontes são Fraunces e Outfit, carregadas 
 | `encaixe-payment.ts` | Encaixe com PIX por WhatsApp, maquininha ou pagamento posterior. |
 | `change-professional.ts`, `reschedule-reservation.ts` | Troca de profissional e ajuste de dia e horário. |
 | `cancel-reservation.ts`, `mark-no-show.ts` | Cancelamento e marcação de falta pelo painel. |
-| `ops-board.ts`, `day-overview.ts`, `reservation-detail.ts`, `professional-agenda.ts`, `dono-overview.ts`, `insights.ts` | Montagem dos dados de cada tela. |
+| `ops-board.ts`, `day-overview.ts`, `reservation-detail.ts`, `professional-agenda.ts`, `dono-overview.ts`, `insights.ts` | Montagem dos dados de cada tela. O `/dono` consolida a temporada com as mesmas regras do dia. |
 | `payments/` | Cobrança PIX, prova de pagamento, conciliação, expiração, extrato e baixa. |
 | `email/` | Confirmação, reagendamento, pagamento não realizado, lembrete, alertas e novas tentativas. |
 | `admin-auth.ts`, `pro-auth.ts`, `dono-auth.ts`, `webhook-auth.ts` | Controle de acesso. |

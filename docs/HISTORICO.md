@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 31/12/2026 — Visão consolidada da temporada no painel dos sócios
+
+- **O que mudou:** O `/dono` ganha a seção **Temporada toda**, visível para Henrique, Romeu e Waltter. Mostra clientes confirmados ou concluídos, já recebido, falta receber, previsto, valor retido de canceladas à parte, tabela por dia com total e resumo por profissional. Os números do dia seguem as mesmas regras do painel diário. Holds sem pagamento e o serviço de teste ficam de fora. A leitura continua a mesma do `/dono`, sem consulta extra ao banco. O valor por profissional usa a mesma alocação da agenda e os preços do painel quando a ficha não guarda o snapshot. O aviso de falta só fala em valor recebido quando houve pagamento.
+- **Por quê:** O Waltter pediu a visão consolidada da operação inteira, além do movimento de cada dia.
+- **Arquivos principais:** `src/lib/dono-overview.ts`, `src/components/dono/DonoSeasonSection.tsx`, `src/app/dono/(protected)/page.tsx`
+
 ## 30/12/2026 — Limite folgado e PIN único antes de publicar
 
 - **O que mudou:** O limite de reserva e login ficou mais folgado para o Wi-Fi do salão. Sem origem identificada, o pedido segue. Os PINs continuam únicos mesmo se dois códigos coincidirem na primeira conta.

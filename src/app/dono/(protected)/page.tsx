@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { signOutDono } from "@/app/dono/actions";
+import { DonoSeasonSection } from "@/components/dono/DonoSeasonSection";
 import { OPERATION } from "@/lib/constants";
 import { getDonoSession } from "@/lib/dono-auth";
 import { buildDonoSnapshot, resolveDonoDate } from "@/lib/dono-overview";
-import { formatBRL, formatDate } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { ensureStoreReady } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -156,6 +157,8 @@ export default async function DonoHomePage({
         </div>
       </section>
 
+      <DonoSeasonSection season={snapshot.season} />
+
       <section className="mt-8">
         <h2 className="font-sans text-lg font-semibold text-ink">Quem vem neste dia</h2>
         {confirmedTimeline.length === 0 ? (
@@ -225,30 +228,6 @@ export default async function DonoHomePage({
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="mt-8 rounded-3xl border border-ink/10 bg-foam px-5 py-5">
-        <h2 className="font-sans text-lg font-semibold text-ink">A temporada inteira</h2>
-        <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-          <div>
-            <p className="text-3xl font-bold text-ink">{snapshot.seasonClients}</p>
-            <p className="mt-1 text-xs text-ink/50">clientes</p>
-          </div>
-          <div>
-            <p className="text-2xl font-bold text-ink">{snapshot.seasonPaidLabel}</p>
-            <p className="mt-1 text-xs text-ink/50">já entrou</p>
-          </div>
-          <div>
-            <p className="text-2xl font-bold text-ink">{snapshot.seasonPendingLabel}</p>
-            <p className="mt-1 text-xs text-ink/50">falta receber</p>
-          </div>
-        </div>
-        <p className="mt-4 text-sm text-ink/50">
-          {formatDate(OPERATION.startDate)} a {formatDate(OPERATION.endDate)} · Villa Mouton
-          {snapshot.seasonPendingCents > 0
-            ? ` · previsto em aberto ${formatBRL(snapshot.seasonPendingCents)}`
-            : ""}
-        </p>
       </section>
     </main>
   );
