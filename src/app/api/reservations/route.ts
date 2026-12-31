@@ -98,7 +98,8 @@ export async function POST(request: Request) {
     confirmReplace?: boolean;
   };
 
-  if (!body.customerName || !body.customerPhone || !body.serviceIds?.length || !body.date) {
+  const date = typeof body.date === "string" ? body.date.trim() : "";
+  if (!body.customerName || !body.customerPhone || !body.serviceIds?.length || !date) {
     return NextResponse.json({ error: "Dados incompletos" }, { status: 400 });
   }
 
@@ -117,14 +118,14 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isOperationOpenDate(body.date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isOperationOpenDate(date)) {
     return NextResponse.json(
       { error: "Data fora dos dias de atendimento (26/12–31/12 e 02/01)." },
       { status: 400 },
     );
   }
 
-  if (isPublicSoldOutDate(body.date)) {
+  if (isPublicSoldOutDate(date)) {
     return NextResponse.json({ error: PUBLIC_SOLD_OUT_MESSAGE }, { status: 400 });
   }
 
@@ -132,14 +133,14 @@ export async function POST(request: Request) {
   if (!startTime) {
     return NextResponse.json({ error: "Escolha um horário." }, { status: 400 });
   }
-  if (isPublicBookingSlotPast(body.date, startTime)) {
+  if (isPublicBookingSlotPast(date, startTime)) {
     return NextResponse.json(
       { error: "Esse dia ou horário já passou. Escolha outro horário." },
       { status: 400 },
     );
   }
 
-  await expireUnpaidDeposits({ date: body.date });
+  await expireUnpaidDeposits({ date });
 
   const bookable = assertBookableServiceIds(body.serviceIds);
   if (!bookable.ok) {
@@ -159,17 +160,17 @@ export async function POST(request: Request) {
     reservations: listReservations(),
     token: bookingToken,
     phone: body.customerPhone,
-    date: body.date,
+    date,
     startTime,
     serviceIds: body.serviceIds,
   });
 
   const slotCheck = assertSlotAvailable({
-    date: body.date,
+    date,
     startTime,
     serviceIds: body.serviceIds,
     reservations: listReservations(),
-    drawKey: slotAssignmentDrawKey(body.date, startTime, body.serviceIds),
+    drawKey: slotAssignmentDrawKey(date, startTime, body.serviceIds),
     preferredByService: prefs.preferredByService,
     excludeReservationIds: ownHoldIds,
   });
@@ -179,7 +180,7 @@ export async function POST(request: Request) {
   const customerCheck = assertCustomerAvailable({
     name: body.customerName,
     phone: body.customerPhone,
-    date: body.date,
+    date,
     startTime,
     serviceIds: body.serviceIds,
     reservations: listReservations(),
@@ -204,7 +205,7 @@ export async function POST(request: Request) {
     const duplicate = findDuplicateWarning({
       name: body.customerName,
       phone: body.customerPhone,
-      date: body.date,
+      date,
       startTime,
       serviceIds: body.serviceIds,
       reservations: listReservations(),
@@ -217,7 +218,7 @@ export async function POST(request: Request) {
   }
 
   // Nunca confiar em totalCents do cliente — só catálogo + overrides do admin.
-  const totalCents = sumServicesTotalCents(body.serviceIds, body.date);
+  const totalCents = sumServicesTotalCents(body.serviceIds, date);
   if (totalCents == null || totalCents <= 0) {
     return NextResponse.json(
       { error: "Preços indisponíveis para estes serviços. Tente de novo ou fale no WhatsApp." },
@@ -232,7 +233,7 @@ export async function POST(request: Request) {
     );
   }
   const externalReference = depositExternalReference(reservationId);
-  const bookingDate = body.date;
+  const bookingDate = date;
   const bookingServices = body.serviceIds;
   const customerName = body.customerName;
   const customerPhone = body.customerPhone;

@@ -2,6 +2,12 @@
 
 Registro das mudanças, da mais recente para a mais antiga. Datas no horário de Brasília. Novas entradas devem ser adicionadas no topo.
 
+## 31/12/2026 — Reserva online exige data canônica
+
+- **O que mudou:** `POST /api/reservations` passa a aceitar só data no formato `AAAA-MM-DD`, depois de tirar espaços. Variantes como espaço no fim ou horário ISO deixam de furar o esgotamento de 31/12 e de gravar ficha fora da agenda do dia.
+- **Por quê:** O bloqueio de 31/12 comparava a string exata, e a checagem de dia aberto aceitava texto próximo. Uma chamada direta à API conseguia criar o PIX com data não canônica.
+- **Arquivos principais:** `src/app/api/reservations/route.ts`
+
 ## 31/12/2026 — Site público esgota 31/12
 
 - **O que mudou:** O site deixa de oferecer horário de 31/12/2026. A listagem pública devolve o dia esgotado e a criação de reserva ou PIX pelo site recusa essa data. Quem já gerou PIX continua pagando e confirmando. Encaixe, balcão, `/pro`, `/dono` e os crons seguem iguais. 02/01 continua aberto no site. Para reabrir 31/12, tire a data de `publicSoldOutDates` em `src/lib/constants.ts` e publique de novo.
