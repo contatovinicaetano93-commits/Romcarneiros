@@ -4,7 +4,7 @@ Registro das mudanças, da mais recente para a mais antiga. Datas no horário de
 
 ## 31/12/2026 — Visão consolidada da temporada no painel dos sócios
 
-- **O que mudou:** O `/dono` ganha a seção **Temporada toda**, visível para Henrique, Romeu e Waltter. Mostra clientes confirmados ou concluídos, já recebido, falta receber, previsto, valor retido de canceladas à parte, tabela por dia com total e resumo por profissional. Os números do dia seguem as mesmas regras do painel diário. Holds sem pagamento e o serviço de teste ficam de fora. A leitura continua a mesma do `/dono`, sem consulta extra ao banco.
+- **O que mudou:** O `/dono` ganha a seção **Temporada toda**, visível para Henrique, Romeu e Waltter. Mostra clientes confirmados ou concluídos, já recebido, falta receber, previsto, valor retido de canceladas à parte, tabela por dia com total e resumo por profissional. Os números do dia seguem as mesmas regras do painel diário. Holds sem pagamento e o serviço de teste ficam de fora. A leitura continua a mesma do `/dono`, sem consulta extra ao banco. O valor por profissional usa a mesma alocação da agenda e os preços do painel quando a ficha não guarda o snapshot. O aviso de falta só fala em valor recebido quando houve pagamento.
 - **Por quê:** O Waltter pediu a visão consolidada da operação inteira, além do movimento de cada dia.
 - **Arquivos principais:** `src/lib/dono-overview.ts`, `src/components/dono/DonoSeasonSection.tsx`, `src/app/dono/(protected)/page.tsx`
 

@@ -72,7 +72,9 @@ export function DonoSeasonSection({ season }: { season: DonoSeasonOverview }) {
       {season.noShowCount > 0 ? (
         <p className="mt-3 text-sm text-ink/55">
           {season.noShowCount === 1 ? "1 falta marcada" : `${season.noShowCount} faltas marcadas`}.
-          O sinal continua no já recebido, como no painel do dia.
+          {season.noShowPaidCents > 0
+            ? ` O valor já pago (${season.noShowPaidLabel}) continua no já recebido, como no painel do dia.`
+            : ""}
         </p>
       ) : null}
 

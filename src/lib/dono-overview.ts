@@ -1,13 +1,13 @@
-import { SERVICES } from "@/lib/catalog";
 import { OPERATION, isOperationOpenDate, priceMultiplierForDate } from "@/lib/constants";
 import { buildDayOverview, type DayOverview } from "@/lib/day-overview";
 import { formatBRL } from "@/lib/format";
+import { listPricedServices } from "@/lib/pricing";
 import { listAgendaForProfessional } from "@/lib/professional-agenda";
 import { listProfessionals } from "@/lib/professionals";
 import { todayIsoSaoPaulo } from "@/lib/payments/rede/sync";
-import { reservationAppearsOnAgenda } from "@/lib/scheduling";
+import { reservationAppearsOnAgenda, resolveReservationAssignments } from "@/lib/scheduling";
 import { findPendingRestante, listLedgerEntries, listReservations } from "@/lib/store";
-import type { Reservation } from "@/lib/types";
+import type { Reservation, ServiceAssignment } from "@/lib/types";
 
 export type DonoSeasonPhase = "before" | "during" | "after";
 
@@ -65,6 +65,8 @@ export type DonoSeasonOverview = {
   cancelledRetainedRestanteCents: number;
   cancelledRetainedRestanteLabel: string;
   noShowCount: number;
+  noShowPaidCents: number;
+  noShowPaidLabel: string;
   days: DonoSeasonDayRow[];
   professionals: DonoSeasonProfessionalRow[];
 };
@@ -86,7 +88,6 @@ export type DonoSnapshot = {
 };
 
 const TEST_SERVICE_ID = "svc_teste";
-const CATALOG_PRICE_BY_ID = new Map(SERVICES.map((service) => [service.id, service.priceCents]));
 
 function greetingSaoPaulo(now = new Date()): string {
   const hour = Number(
@@ -155,23 +156,39 @@ function pendingRestanteCentsForDay(reservation: Reservation): number {
   return pending.amountCents;
 }
 
-function catalogWeightCents(serviceId: string, date: string): number {
-  const base = CATALOG_PRICE_BY_ID.get(serviceId);
+function pricedWeightCents(
+  serviceId: string,
+  date: string,
+  pricedById: Map<string, number | null>,
+): number {
+  const base = pricedById.get(serviceId);
   if (base == null) return 0;
   return Math.round(base * priceMultiplierForDate(date));
 }
 
-function assignmentWeightCents(reservation: Reservation, serviceId: string): number {
+function assignmentWeightCents(
+  reservation: Reservation,
+  serviceId: string,
+  pricedById: Map<string, number | null>,
+): number {
   const stored = reservation.servicePricesCents?.[serviceId];
   if (typeof stored === "number") return stored;
-  return catalogWeightCents(serviceId, reservation.date);
+  return pricedWeightCents(serviceId, reservation.date, pricedById);
+}
+
+function assignmentsForReservation(
+  reservation: Reservation,
+  peers: Reservation[],
+): ServiceAssignment[] {
+  return resolveReservationAssignments(reservation, peers);
 }
 
 /** Rateia o total gravado na ficha entre os profissionais alocados. */
 function allocateReservationValue(
   reservation: Reservation,
+  assignments: ServiceAssignment[],
+  pricedById: Map<string, number | null>,
 ): Array<{ professionalId: string; cents: number }> {
-  const assignments = reservation.assignments ?? [];
   const total = reservation.totalCents ?? 0;
   if (assignments.length === 0 || total <= 0) return [];
   if (assignments.length === 1) {
@@ -179,7 +196,7 @@ function allocateReservationValue(
   }
 
   const weights = assignments.map((assignment) =>
-    Math.max(0, assignmentWeightCents(reservation, assignment.serviceId)),
+    Math.max(0, assignmentWeightCents(reservation, assignment.serviceId, pricedById)),
   );
   const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
   const shares =
@@ -277,9 +294,17 @@ export function buildDonoSeasonOverview(): DonoSeasonOverview {
   }
   cancelledWithRetainedCount = cancelledPaidIds.size;
 
-  const noShowCount = reservations.filter(
+  const noShowReservations = reservations.filter(
     (reservation) => reservation.status === "no_show" && days.has(reservation.date),
-  ).length;
+  );
+  const noShowCount = noShowReservations.length;
+  const noShowIds = new Set(noShowReservations.map((reservation) => reservation.id));
+  let noShowPaidCents = 0;
+  for (const entry of ledger) {
+    if (!noShowIds.has(entry.reservationId)) continue;
+    if (entry.status !== "paid") continue;
+    noShowPaidCents += entry.amountCents;
+  }
 
   const dayRows = seasonDates.map((date) => {
     const day = days.get(date) ?? emptySeasonDay(date);
@@ -296,13 +321,28 @@ export function buildDonoSeasonOverview(): DonoSeasonOverview {
   const pendingCents = dayRows.reduce((sum, day) => sum + day.pendingCents, 0);
   const expectedCents = dayRows.reduce((sum, day) => sum + day.expectedCents, 0);
 
+  const pricedById = new Map(
+    listPricedServices().map((service) => [service.id, service.priceCents]),
+  );
+  const clientReservations = reservations.filter(
+    (reservation) => isDonoDayClient(reservation) && days.has(reservation.date),
+  );
+  const peersByDate = new Map<string, Reservation[]>();
+  for (const reservation of clientReservations) {
+    const list = peersByDate.get(reservation.date) ?? [];
+    list.push(reservation);
+    peersByDate.set(reservation.date, list);
+  }
+
   const professionalValue = new Map<string, number>();
   const countedReservationIds = new Set<string>();
-  for (const reservation of reservations) {
-    if (!isDonoDayClient(reservation)) continue;
-    if (!days.has(reservation.date)) continue;
+  for (const reservation of clientReservations) {
     countedReservationIds.add(reservation.id);
-    for (const part of allocateReservationValue(reservation)) {
+    const assignments = assignmentsForReservation(
+      reservation,
+      peersByDate.get(reservation.date) ?? [reservation],
+    );
+    for (const part of allocateReservationValue(reservation, assignments, pricedById)) {
       professionalValue.set(
         part.professionalId,
         (professionalValue.get(part.professionalId) ?? 0) + part.cents,
@@ -350,6 +390,8 @@ export function buildDonoSeasonOverview(): DonoSeasonOverview {
     cancelledRetainedRestanteCents,
     cancelledRetainedRestanteLabel: formatBRL(cancelledRetainedRestanteCents),
     noShowCount,
+    noShowPaidCents,
+    noShowPaidLabel: formatBRL(noShowPaidCents),
     days: dayRows,
     professionals,
   };
